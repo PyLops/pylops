@@ -502,12 +502,12 @@ def test_lipschitz(par):
 
     # largest singular value of a diagonal (padded) matrix is the largest
     # entry of the diagonal
-    lipschitz = Op.Lipschitz()
-    lipschitz_np = np.abs(diag).max()
-    assert_array_almost_equal(lipschitz, lipschitz_np, decimal=3)
+    lipschitz = Op.lipschitz(backend=backend)
+    lipschitz_ana = np.abs(diag).max()
+    assert_array_almost_equal(lipschitz, lipschitz_ana, decimal=3)
 
     # square=True returns the square of the Lipschitz constant
-    lipschitz_sq = Op.Lipschitz(square=True)
+    lipschitz_sq = Op.lipschitz(square=True, backend=backend)
     assert_array_almost_equal(lipschitz_sq, lipschitz**2, decimal=3)
 
     # same result against a non-diagonal operator via the singular values
@@ -515,9 +515,9 @@ def test_lipschitz(par):
         "imag"
     ] * np.ones((par["ny"], par["nx"]))
     Op = MatrixMult(M, dtype=par["dtype"])
-    lipschitz = Op.Lipschitz()
-    lipschitz_np = np.linalg.svd(M, compute_uv=False)[0]
-    assert_array_almost_equal(lipschitz, lipschitz_np, decimal=3)
+    lipschitz = Op.lipschitz(backend=backend)
+    lipschitz_dense = np.linalg.svd(M, compute_uv=False)[0]
+    assert_array_almost_equal(lipschitz, lipschitz_dense, decimal=3)
 
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1j), (par2j)])
