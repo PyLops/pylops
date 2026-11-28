@@ -380,10 +380,11 @@ def test_eigs_square_hermitian(par, explicit):
     """Eigenvalues and conditioning number estimate of complex-valued
     hermitian matrix with known (real-valued) eigenvalues
     """
+    np.random.seed(0)
+
     nx = 5 * par["nx"]
 
     # hermitian matrix A = U diag(eigs) U^H with U unitary
-    np.random.seed(0)
     U, _ = np.linalg.qr(
         np.random.normal(size=(nx, nx)) + 1j * np.random.normal(size=(nx, nx))
     )
@@ -490,6 +491,20 @@ def test_eigs_non_square(par):
         # CuPy gives wrong answer (seems to be a bug in CuPy's lobpcg)
         cond = Op.cond(uselobpcg=True, niter=200, backend=backend)
         assert_array_almost_equal(np.real(cond), nx, decimal=3)
+
+
+@pytest.mark.parametrize("par", [(par1), (par2), (par1j), (par2j)])
+def test_lipschitz(par):
+    """Lipschitz constant (and its square) of a generic linear operator -
+    compare against singular value decomposition"""
+    np.random.seed()
+    M = np.random.normal(0.0, 1.0, par["ny"] * par["nx"]).reshape(
+        par["ny"], par["nx"]
+    ) + par["imag"] * np.random.normal(0.0, 1.0, (par["ny"], par["nx"]))
+    Op = MatrixMult(M, dtype=par["dtype"])
+    lipschitz = Op.lipschitz(backend=backend)
+    lipschitz_dense = np.linalg.svd(M, compute_uv=False)[0]
+    assert_array_almost_equal(lipschitz, lipschitz_dense, decimal=3)
 
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1j), (par2j)])
@@ -712,12 +727,11 @@ def test_counts(par):
 @pytest.mark.parametrize("parallel_kind", ["multiproc", "multithread"])
 def test_matmat_multiproc_multithread(par, parallel_kind):
     """Single and multiprocess/multithreading consistency for matmat/rmatmat"""
+    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
-    np.random.seed(0)
-    nproc = 2
-
     # create pool
+    nproc = 2
     if parallel_kind == "multiproc":
         pool = mp.Pool(processes=nproc)
     else:
@@ -764,12 +778,11 @@ def test_matmat_multiproc_multithread(par, parallel_kind):
 def test_matmat_sparse_multiproc_multithread(par, parallel_kind):
     """Single and multiprocess/multithreading consistency for matmat/rmatmat
     with sparse X"""
+    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
-    np.random.seed(0)
-    nproc = 2
-
     # create pool
+    nproc = 2
     if parallel_kind == "multiproc":
         pool = mp.Pool(processes=nproc)
     else:
