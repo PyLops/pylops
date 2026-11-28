@@ -1393,16 +1393,14 @@ class LinearOperator(_LinearOperator):
         i.e. the square root of the largest eigenvalue of the normal operator
         :math:`\mathbf{A}^H\mathbf{A}`. This is the constant that appears in
         the convergence condition of many gradient- and proximal-based solvers,
-        so it is frequently needed to select a step size (for example
-        :math:`\alpha = 1/L^2` in :func:`pylops.optimization.sparsity.ista`).
+        so it is frequently needed to select a step size.
 
         Parameters
         ----------
         square : :obj:`bool`, optional
             Return the square of the Lipschitz constant
             :math:`\lambda_{max}(\mathbf{A}^H\mathbf{A})` (``True``) instead of
-            the Lipschitz constant itself (``False``). The squared value can be
-            used directly where solvers need :math:`\lambda_{max}`.
+            the Lipschitz constant itself (``False``).
         power_iter : :obj:`bool`, optional
             Use power iteration to compute the largest eigenvalue of the normal
             operator :math:`\mathbf{A}^H\mathbf{A}`.
@@ -1433,7 +1431,7 @@ class LinearOperator(_LinearOperator):
                 **kwargs_eig,
             )[0]
         else:
-            maxeig = Op1.eigs(neigs=1, symmetric=True, **kwargs_eig)[0]
+            maxeig = Op1.eigs(neigs=1, symmetric=True, backend=backend, **kwargs_eig)[0]
         maxeig = ncp.abs(maxeig)
         lip = float(maxeig) if square else float(ncp.sqrt(maxeig))
         return lip
