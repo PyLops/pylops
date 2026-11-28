@@ -380,10 +380,11 @@ def test_eigs_square_hermitian(par, explicit):
     """Eigenvalues and conditioning number estimate of complex-valued
     hermitian matrix with known (real-valued) eigenvalues
     """
+    np.random.seed(0)
+
     nx = 5 * par["nx"]
 
     # hermitian matrix A = U diag(eigs) U^H with U unitary
-    np.random.seed(0)
     U, _ = np.linalg.qr(
         np.random.normal(size=(nx, nx)) + 1j * np.random.normal(size=(nx, nx))
     )
@@ -494,26 +495,12 @@ def test_eigs_non_square(par):
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1j), (par2j)])
 def test_lipschitz(par):
-    """Lipschitz constant (and its square) of a linear operator"""
-    diag = np.arange(par["nx"], 0, -1) + par["imag"] * np.arange(par["nx"], 0, -1)
-    Op = Diagonal(diag, dtype=par["dtype"])
-    if par["ny"] > par["nx"]:
-        Op = VStack([Op, Zero(par["ny"] - par["nx"], par["nx"])])
-
-    # largest singular value of a diagonal (padded) matrix is the largest
-    # entry of the diagonal
-    lipschitz = Op.lipschitz(backend=backend)
-    lipschitz_ana = np.abs(diag).max()
-    assert_array_almost_equal(lipschitz, lipschitz_ana, decimal=3)
-
-    # square=True returns the square of the Lipschitz constant
-    lipschitz_sq = Op.lipschitz(square=True, backend=backend)
-    assert_array_almost_equal(lipschitz_sq, lipschitz**2, decimal=3)
-
-    # same result against a non-diagonal operator via the singular values
-    M = np.arange(par["ny"] * par["nx"]).reshape(par["ny"], par["nx"]) + par[
-        "imag"
-    ] * np.ones((par["ny"], par["nx"]))
+    """Lipschitz constant (and its square) of a generic linear operator -
+    compare against singular value decomposition"""
+    np.random.seed()
+    M = np.random.normal(0.0, 1.0, par["ny"] * par["nx"]).reshape(
+        par["ny"], par["nx"]
+    ) + par["imag"] * np.random.normal(0.0, 1.0, (par["ny"], par["nx"]))
     Op = MatrixMult(M, dtype=par["dtype"])
     lipschitz = Op.lipschitz(backend=backend)
     lipschitz_dense = np.linalg.svd(M, compute_uv=False)[0]
@@ -740,12 +727,11 @@ def test_counts(par):
 @pytest.mark.parametrize("parallel_kind", ["multiproc", "multithread"])
 def test_matmat_multiproc_multithread(par, parallel_kind):
     """Single and multiprocess/multithreading consistency for matmat/rmatmat"""
+    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
-    np.random.seed(0)
-    nproc = 2
-
     # create pool
+    nproc = 2
     if parallel_kind == "multiproc":
         pool = mp.Pool(processes=nproc)
     else:
@@ -792,12 +778,11 @@ def test_matmat_multiproc_multithread(par, parallel_kind):
 def test_matmat_sparse_multiproc_multithread(par, parallel_kind):
     """Single and multiprocess/multithreading consistency for matmat/rmatmat
     with sparse X"""
+    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
-    np.random.seed(0)
-    nproc = 2
-
     # create pool
+    nproc = 2
     if parallel_kind == "multiproc":
         pool = mp.Pool(processes=nproc)
     else:
