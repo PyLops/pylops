@@ -162,32 +162,36 @@ plt.tight_layout()
 #   performs inversion of an operator
 # * ``Op.eigs()``: estimates the eigenvalues of the operator
 # * ``Op.cond()``: estimates the condition number of the operator
+# * ``Op.lipschitz()``: estimates the Lipschitz constant of the operator
 # * ``Op.conj()``: create complex conjugate operator
 
 Dop = pylops.Diagonal(d)
 
 # +
-print(Dop + Dop)
+print("Sum: ", Dop + Dop)
 
 # -
-print(-Dop)
-print(Dop - 0.5 * Dop)
+print("Negation: ", -Dop)
+print("Difference: ", Dop - 0.5 * Dop)
 
 # **
-print(Dop**3)
+print("Power of 3: ", Dop**3)
 
 # * and /
 y = Dop @ x
-print(Dop / y)
+print("Inverse: ", Dop / y)
 
 # eigs
-print(Dop.eigs(neigs=3))
+print("3 largest eigenvalues: ", Dop.eigs(neigs=3))
 
 # cond
-print(Dop.cond())
+print("Conditioning number: ", Dop.cond())
+
+# lipschitz
+print("Lipschitz const.: ", Dop.lipschitz())
 
 # conj
-print(Dop.conj())
+print("Complex conjugate: ", Dop.conj())
 
 ###############################################################################
 # To understand the effect of ``conj`` we need to look into a problem with an

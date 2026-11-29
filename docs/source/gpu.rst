@@ -240,6 +240,10 @@ GPU with CuPy, and GPU with JAX):
      - |:white_check_mark:|
      - |:white_check_mark:|
      - |:red_circle:|
+   * - :meth:`pylops.LinearOperator.lipschitz`
+     - |:white_check_mark:|
+     - |:white_check_mark:|
+     - |:white_check_mark:|
    * - :meth:`pylops.LinearOperator.todense`
      - |:white_check_mark:|
      - |:white_check_mark:|
