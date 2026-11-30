@@ -498,13 +498,22 @@ def test_lipschitz(par):
     """Lipschitz constant (and its square) of a generic linear operator -
     compare against singular value decomposition"""
     np.random.seed()
+
+    # MatrixMult operator
     M = np.random.normal(0.0, 1.0, par["ny"] * par["nx"]).reshape(
         par["ny"], par["nx"]
     ) + par["imag"] * np.random.normal(0.0, 1.0, (par["ny"], par["nx"]))
     Op = MatrixMult(M, dtype=par["dtype"])
-    lipschitz = Op.lipschitz(backend=backend)
-    lipschitz_dense = np.linalg.svd(M, compute_uv=False)[0]
-    assert_array_almost_equal(lipschitz, lipschitz_dense, decimal=3)
+
+    lip = Op.lipschitz(backend=backend)
+    lip_dense = np.linalg.svd(M, compute_uv=False)[0]
+    assert lip == pytest.approx(lip_dense)
+
+    # VStack with Zero operator
+    Op1 = VStack([Op, Zero(par["ny"], par["nx"])])
+
+    lip = Op1.lipschitz(backend=backend)
+    assert lip == pytest.approx(lip_dense)
 
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1j), (par2j)])

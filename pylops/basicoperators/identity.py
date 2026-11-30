@@ -3,13 +3,13 @@ __all__ = ["Identity"]
 
 import numpy as np
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils.backend import get_array_module, inplace_set
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
-class Identity(LinearOperator):
+class Identity(OrthogonalOperator):
     r"""Identity operator.
 
     Simply move model to data in forward model and viceversa in adjoint mode if
@@ -64,6 +64,8 @@ class Identity(LinearOperator):
         and ``data`` for :math:`M > N`.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------
@@ -148,6 +150,13 @@ class Identity(LinearOperator):
                 self._sliceM = slice(0, M)
         elif isinstance(N, (tuple, list)) and isinstance(M, (tuple, list)):
             # N and M are tuples (nd-arrays)
+            super().__init__(
+                dtype=np.dtype(dtype),
+                dims=M,
+                dimsd=N,
+                forceflat=forceflat,
+                name=name,
+            )
             # First check that all elements in N and M are the same or that
             # all elements of either N or M are bigger than the other one and
             # raise error is not the case
@@ -167,9 +176,6 @@ class Identity(LinearOperator):
                     "and some values are larger in N and some in M"
                 )
                 raise ValueError(msg)
-            super().__init__(
-                dtype=np.dtype(dtype), dims=M, dimsd=N, forceflat=forceflat, name=name
-            )
         else:
             msg = (
                 "N and M must have same type and equal to "
@@ -178,6 +184,13 @@ class Identity(LinearOperator):
             )
             raise NotImplementedError(msg)
         self.inplace = inplace
+        # real identity is orthogonal, padding (N>M) is an isometry,
+        # and truncation (N<M) is a coisometry
+        self.ortkind = {
+            "same": "full",
+            "data": "isometry",
+            "model": "coisometry",
+        }[self.mode]
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:

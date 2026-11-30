@@ -6,7 +6,7 @@ from collections.abc import Sequence
 import numpy as np
 import numpy.ma as np_ma
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import (
     get_array_module,
@@ -19,7 +19,7 @@ from pylops.utils.typing import DTypeLike, InputDimsLike, IntNDArray, NDArray
 logger = logging.getLogger(__name__)
 
 
-class Restriction(LinearOperator):
+class Restriction(OrthogonalOperator):
     r"""Restriction (or sampling) operator.
 
     Extract subset of values from input vector at locations ``iava``
@@ -73,6 +73,8 @@ class Restriction(LinearOperator):
         Indicates whether there are repeated indices in ``iava``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     See Also
     --------
@@ -152,6 +154,15 @@ class Restriction(LinearOperator):
 
         # check whether any index in iava is repeated
         self.repeated = ncp.unique(self.iava).size != self.iava.size
+
+        # restriction without repeated indices is a coisometry (orthogonal
+        # when all indices are selected, i.e., a permutation)
+        if self.repeated:
+            self.ortkind = None
+        elif self.shape[0] == self.shape[1]:
+            self.ortkind = "full"
+        else:
+            self.ortkind = "coisometry"
 
     def _matvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)

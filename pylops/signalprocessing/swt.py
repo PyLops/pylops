@@ -5,13 +5,13 @@ from math import ceil
 
 import numpy as np
 
-from pylops import LinearOperator
 from pylops.basicoperators import Pad
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
-from .dwt import _adjointwavelet, _checklevel, _checkwavelet
+from .dwt import _adjointwavelet, _checklevel, _checkwavelet, _orthogonalwavelet
 
 pywt_message = deps.pywt_import("the swt module")
 
@@ -19,7 +19,7 @@ if pywt_message is None:
     import pywt
 
 
-class SWT(LinearOperator):
+class SWT(OrthogonalOperator):
     """One dimensional Stationary Wavelet operator.
 
     Apply 1D-Stationary Wavelet Transform along an ``axis`` of a
@@ -63,6 +63,8 @@ class SWT(LinearOperator):
         For example, ``y_reshaped = (Op * x.ravel()).reshape(Op.dimsd)``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------
@@ -120,6 +122,12 @@ class SWT(LinearOperator):
         self.dimspad[self.axis] = ndimpad
         dimsd = [level + 1] + self.dimspad
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
+        # stationary transforms with orthogonal wavelets are tight frames
+        self.ortkind = (
+            ("full" if self.shape[0] == self.shape[1] else "isometry")
+            if _orthogonalwavelet(wavelet)
+            else None
+        )
 
         self.wavelet = wavelet
         self.waveletadj = _adjointwavelet(wavelet)

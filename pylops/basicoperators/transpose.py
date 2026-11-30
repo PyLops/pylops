@@ -2,14 +2,14 @@ __all__ = ["Transpose"]
 
 import numpy as np
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import get_normalize_axis_index
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
-class Transpose(LinearOperator):
+class Transpose(OrthogonalOperator):
     r"""Transpose operator.
 
     Transpose axes of a multi-dimensional array. This operator works with
@@ -44,6 +44,8 @@ class Transpose(LinearOperator):
         For example, ``y_reshaped = (Op * x.ravel()).reshape(Op.dimsd)``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------

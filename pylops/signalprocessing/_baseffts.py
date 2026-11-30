@@ -1,10 +1,11 @@
 import warnings
 from collections.abc import Sequence
 from enum import Enum, auto
+from functools import reduce
 
 import numpy as np
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator, _product_orthogonality
 from pylops.utils._internal import (
     _raise_on_wrong_dtype,
     _value_or_sized_to_array,
@@ -15,7 +16,7 @@ from pylops.utils.backend import (
     get_normalize_axis_index,
     get_real_dtype,
 )
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, Torthogonality
 
 
 class _FFTNorms(Enum):
@@ -24,7 +25,59 @@ class _FFTNorms(Enum):
     ONE_OVER_N = auto()
 
 
-class _BaseFFT(LinearOperator):
+def _fft_orthogonality(
+    dims: Sequence[int],
+    nffts: Sequence[int],
+    norm: _FFTNorms,
+    real: bool,
+    clinear: bool,
+) -> Torthogonality | None:
+    """Orthogonality of FFT operators
+
+    FFT operators are orthogonal only for ``norm="ortho"``. Along each axis,
+    the transform is ``"full"`` when ``nfft=n``, an ``"isometry"`` (zero-padding
+    followed by FFT) when ``nfft>n``, and a ``"coisometry"`` (truncation
+    followed by FFT) when ``nfft<n``, whilst the real FFT along the last axis
+    is an ``"isometry"`` when ``nfft>=n`` and is not orthogonal otherwise.
+    The orthogonality of the N-dimensional transform is obtained by combining
+    that of each axis. Finally, an operator acting on real-valued inputs
+    (``clinear=False``) cannot span the entire complex-valued data space,
+    so it is at most an ``"isometry"``.
+
+    Parameters
+    ----------
+    dims : :obj:`list`
+        Number of samples along each axis where the FFT is applied
+    nffts : :obj:`list`
+        Number of samples in the Fourier domain along each axis
+    norm : :obj:`_FFTNorms`
+        Normalization of the FFT
+    real : :obj:`bool`
+        Real FFT along the last axis
+    clinear : :obj:`bool`
+        Operator is complex-linear
+
+    Returns
+    -------
+    orthogonality : :obj:`str` or :obj:`None`
+        Orthogonality of the operator
+
+    """
+    if norm is not _FFTNorms.ORTHO:
+        return None
+    orthogonalities: list[Torthogonality | None] = [
+        "full" if nfft == n else "isometry" if nfft > n else "coisometry"
+        for n, nfft in zip(dims, nffts, strict=True)
+    ]
+    if real:
+        orthogonalities[-1] = "isometry" if nffts[-1] >= dims[-1] else None
+    orthogonality = reduce(_product_orthogonality, orthogonalities)
+    if not clinear:
+        orthogonality = _product_orthogonality(orthogonality, "isometry")
+    return orthogonality
+
+
+class _BaseFFT(OrthogonalOperator):
     """Base class for one dimensional Fast-Fourier Transform"""
 
     def __init__(
@@ -120,6 +173,9 @@ class _BaseFFT(LinearOperator):
         self.cdtype = get_complex_dtype(dtype)
         clinear = False if self.real or np.issubdtype(dtype, np.floating) else True
         super().__init__(dtype=self.cdtype, dims=dims, dimsd=dimsd, clinear=clinear)
+        self.ortkind = _fft_orthogonality(
+            [dims[self.axis]], [self.nfft], self.norm, self.real, clinear
+        )
 
     def _matvec(self, x: NDArray) -> NDArray:
         msg = "_BaseFFT does not provide _matvec. It must be implemented separately."
@@ -130,7 +186,7 @@ class _BaseFFT(LinearOperator):
         raise NotImplementedError(msg)
 
 
-class _BaseFFTND(LinearOperator):
+class _BaseFFTND(OrthogonalOperator):
     """Base class for N-dimensional fast Fourier Transform"""
 
     def __init__(
@@ -280,6 +336,9 @@ class _BaseFFTND(LinearOperator):
         self.cdtype = get_complex_dtype(dtype)
         clinear = False if self.real or np.issubdtype(dtype, np.floating) else True
         super().__init__(dtype=self.cdtype, dims=dims, dimsd=dimsd, clinear=clinear)
+        self.ortkind = _fft_orthogonality(
+            [dims[ax] for ax in self.axes], self.nffts, self.norm, self.real, clinear
+        )
 
     def _matvec(self, x: NDArray) -> NDArray:
         msg = "_BaseFFT does not provide _matvec. It must be implemented separately."

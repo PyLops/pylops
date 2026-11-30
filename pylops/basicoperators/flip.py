@@ -3,13 +3,13 @@ __all__ = ["Flip"]
 
 import numpy as np
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
-class Flip(LinearOperator):
+class Flip(OrthogonalOperator):
     r"""Flip along an axis.
 
     Flip a multi-dimensional array along ``axis``.
@@ -40,6 +40,8 @@ class Flip(LinearOperator):
         this case, same as ``dims``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Notes
     -----

@@ -64,6 +64,7 @@ Ttaper = Literal["hanning", "cosine", "cosine_square"]
 Tbackend = Literal["numpy", "cupy"]
 Tirlskind = Literal["data", "model", "datamodel"]
 Tmemunit = Literal["B", "KB", "MB", "GB"]
+Torthogonality = Literal["full", "isometry", "coisometry"]
 Tsolverengine = Literal["scipy", "pylops"]
 Tthreshkind = Literal[
     "hard",
