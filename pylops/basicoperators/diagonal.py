@@ -127,18 +127,16 @@ class Diagonal(LinearOperator):
         return densemat
 
     def todense(self) -> NDArray:
-        """Fast implementation of todense based on known structure of the
-        operator
+        """Return the dense matrix of the full operator.
+
+        The diagonal entries follow the flattened model order, with weights
+        broadcast across the model dimensions when needed.
 
         Returns
         -------
-        densemat : :obj:`numpy.ndarray`
-            Dense matrix.
+        densemat : :obj:`numpy.ndarray` or :obj:`cupy.ndarray`
+            Dense matrix with shape ``self.shape``.
+
         """
-        if self.diag.ndim == 1:
-            return self.matrix()
-        else:
-            dims = list(self.dims)
-            dims[self.axis] = 1
-            matrix = np.diag(np.tile(self.diag, dims).ravel())
-            return matrix
+        ncp = get_array_module(self.diag)
+        return ncp.diag(ncp.broadcast_to(self.diag, self.dims).ravel())

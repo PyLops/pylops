@@ -26,7 +26,26 @@ par1j = {
     "dtype": "complex128",
 }  # complex (cp128)
 
+par_dense_single = {"shape": (1,), "dims": None, "axis": -1}
+par_dense_nd = {"shape": (2, 3), "dims": None, "axis": -1}
+par_dense_broadcast = {"shape": (1,), "dims": (2, 1, 3), "axis": -2}
+
 np.random.seed(10)
+
+
+@pytest.mark.parametrize("par", [par_dense_single, par_dense_nd, par_dense_broadcast])
+def test_Diagonal_todense(par):
+    """Check the dense matrix against the operator on the canonical basis."""
+    diag = np.random.normal(size=par["shape"]) + 1j * np.random.normal(
+        size=par["shape"]
+    )
+    Dop = Diagonal(diag, dims=par["dims"], axis=par["axis"], dtype=diag.dtype)
+    assert dottest(Dop, *Dop.shape, complexflag=3, backend=backend)
+
+    expected = Dop.matmat(np.eye(Dop.shape[1], dtype=diag.dtype))
+    dense = Dop.todense()
+    assert dense.shape == Dop.shape
+    assert_array_almost_equal(dense, expected)
 
 
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j)])
