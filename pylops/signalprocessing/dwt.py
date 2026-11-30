@@ -4,8 +4,8 @@ from math import ceil, log
 
 import numpy as np
 
-from pylops import LinearOperator
 from pylops.basicoperators import Pad
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
@@ -31,6 +31,16 @@ def _checklevel(level: int, minlevel: int = 0) -> None:
         raise ValueError(msg)
 
 
+def _orthogonalwavelet(wavelet: str) -> bool:
+    """Check if wavelet is orthogonal
+
+    The discrete Meyer wavelet (``dmey``) is excluded, as its FIR
+    approximation is only approximately orthogonal.
+
+    """
+    return bool(pywt.Wavelet(wavelet).orthogonal) and wavelet != "dmey"
+
+
 def _adjointwavelet(wavelet: str) -> str:
     """Define adjoint wavelet"""
     waveletadj = wavelet
@@ -41,7 +51,7 @@ def _adjointwavelet(wavelet: str) -> str:
     return waveletadj
 
 
-class DWT(LinearOperator):
+class DWT(OrthogonalOperator):
     """One dimensional Wavelet operator.
 
     Apply 1D-Wavelet Transform along an ``axis`` of a
@@ -92,6 +102,8 @@ class DWT(LinearOperator):
         For example, ``y_reshaped = (Op * x.ravel()).reshape(Op.dimsd)``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------
@@ -139,6 +151,12 @@ class DWT(LinearOperator):
         dimsd = list(dims)
         dimsd[self.axis] = ndimpow2
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
+        # orthogonal wavelets are orthogonal (isometry when padding is applied)
+        self.ortkind = (
+            ("full" if self.shape[0] == self.shape[1] else "isometry")
+            if _orthogonalwavelet(wavelet)
+            else None
+        )
 
         # apply transform to find out slices
         _, self.sl = pywt.coeffs_to_array(

@@ -5,13 +5,13 @@ from typing import Literal
 import numpy as np
 from scipy import fft
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
-class DCT(LinearOperator):
+class DCT(OrthogonalOperator):
     r"""Discrete Cosine Transform.
 
     Apply 1D or ND-Cosine Transform along one or more ``axes`` of a multi-dimensional
@@ -48,6 +48,8 @@ class DCT(LinearOperator):
         this case, same as ``dims``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------

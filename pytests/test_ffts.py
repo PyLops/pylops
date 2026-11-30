@@ -14,6 +14,7 @@ else:
 import numpy as npp
 import pytest
 
+from pylops import LinearOperator
 from pylops.optimization.basic import lsqr
 from pylops.signalprocessing import FFT, FFT2D, FFTND
 from pylops.utils import dottest, mkl_fft_enabled
@@ -419,6 +420,10 @@ def test_FFT_small_real(par):
         assert dottest(
             FFTop, len(y), len(x), complexflag=2, rtol=10 ** (-decimal), backend=backend
         )
+        FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+        lip = FFTop.lipschitz(power_iter=True)
+        lip1 = FFTop1.lipschitz(power_iter=True)
+        assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
 
         x_inv = FFTop / y
         x_inv = x_inv.reshape(x.shape)
@@ -482,6 +487,12 @@ def test_FFT_random_real(par):
     assert dottest(FFTop, nr, nc, complexflag=0, rtol=10 ** (-decimal), backend=backend)
     assert dottest(FFTop, nr, nc, complexflag=2, rtol=10 ** (-decimal), backend=backend)
 
+    # Lipschitz constant test
+    FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+    lip = FFTop.lipschitz(power_iter=True)
+    lip1 = FFTop1.lipschitz(power_iter=True)
+    assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
+
 
 dtype_precision_cpx = [
     (np.complex64, 4),
@@ -538,12 +549,20 @@ def test_FFT_small_complex(par):
         x0 = -np.ceil(x.shape[0] / 2)
         y_true *= np.exp(2 * np.pi * 1j * np.asarray(FFTop.f) * x0)
 
-    # Compute FFT with FFTop and compare with y_true
-    y = FFTop * x.ravel()
-    assert_array_almost_equal(y, y_true, decimal=decimal)
+    # Dot tests
     assert dottest(
         FFTop, *FFTop.shape, complexflag=3, rtol=10 ** (-decimal), backend=backend
     )
+
+    # Lipschitz constant test
+    FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+    lip = FFTop.lipschitz(power_iter=True)
+    lip1 = FFTop1.lipschitz(power_iter=True)
+    assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
+
+    # Compute FFT with FFTop and compare with y_true
+    y = FFTop * x.ravel()
+    assert_array_almost_equal(y, y_true, decimal=decimal)
 
     x_inv = FFTop / y
     x_inv = x_inv.reshape(x.shape)
@@ -645,6 +664,12 @@ def test_FFT_random_complex(par):
                 FFTop, nr, nc, complexflag=3, rtol=10 ** (-decimal), backend=backend
             )
 
+        # Lipschitz constant test
+        FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+        lip = FFTop.lipschitz(power_iter=True)
+        lip1 = FFTop1.lipschitz(power_iter=True)
+        assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
+
 
 par_lists_fft2d_random_real = dict(
     shape=[
@@ -709,6 +734,12 @@ def test_FFT2D_random_real(par):
         assert dottest(
             FFTop, nr, nc, complexflag=2, rtol=10 ** (-decimal), backend=backend
         )
+
+        # Lipschitz constant test
+        FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+        lip = FFTop.lipschitz(power_iter=True)
+        lip1 = FFTop1.lipschitz(power_iter=True)
+        assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
 
 
 par_lists_fft2d_random_cpx = dict(
@@ -797,6 +828,12 @@ def test_FFT2D_random_complex(par):
                 FFTop, nr, nc, complexflag=3, rtol=10 ** (-decimal), backend=backend
             )
 
+        # Lipschitz constant test
+        FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+        lip = FFTop.lipschitz(power_iter=True)
+        lip1 = FFTop1.lipschitz(power_iter=True)
+        assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
+
 
 par_lists_fftnd_random_real = dict(
     shape=[
@@ -858,6 +895,12 @@ def test_FFTND_random_real(par):
         assert dottest(
             FFTop, nr, nc, complexflag=2, rtol=10 ** (-decimal), backend=backend
         )
+
+        # Lipschitz constant test
+        FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+        lip = FFTop.lipschitz(power_iter=True)
+        lip1 = FFTop1.lipschitz(power_iter=True)
+        assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
 
 
 par_lists_fftnd_random_cpx = dict(
@@ -941,6 +984,12 @@ def test_FFTND_random_complex(par):
             FFTop, nr, nc, complexflag=3, rtol=10 ** (-decimal), backend=backend
         )
 
+    # Lipschitz constant test
+    FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+    lip = FFTop.lipschitz(power_iter=True)
+    lip1 = FFTop1.lipschitz(power_iter=True)
+    assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
+
 
 par_lists_fft2dnd_small_cpx = dict(
     dtype_precision=dtype_precision_cpx,
@@ -992,13 +1041,21 @@ def test_FFT2D_small_complex(par):
     elif norm == "1/n":
         y_true /= 16
 
+    # Dot test
+    assert dottest(
+        FFTop, *FFTop.shape, complexflag=3, rtol=10 ** (-decimal), backend=backend
+    )
+
+    # Lipschitz constant test
+    FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+    lip = FFTop.lipschitz(power_iter=True)
+    lip1 = FFTop1.lipschitz(power_iter=True)
+    assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
+
     # Compute FFT with FFTop and compare with y_true
     y = FFTop * x.ravel()
     y = y.reshape(FFTop.dimsd)
     assert_array_almost_equal(y, y_true, decimal=decimal)
-    assert dottest(
-        FFTop, *FFTop.shape, complexflag=3, rtol=10 ** (-decimal), backend=backend
-    )
 
     x_inv = FFTop / y.ravel()
     x_inv = x_inv.reshape(x.shape)
@@ -1044,13 +1101,21 @@ def test_FFTND_small_complex(par):
     elif norm == "1/n":
         y_true /= 16
 
+    # Dot test
+    assert dottest(
+        FFTop, *FFTop.shape, complexflag=3, rtol=10 ** (-decimal), backend=backend
+    )
+
+    # Lipschitz constant test
+    FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+    lip = FFTop.lipschitz(power_iter=True)
+    lip1 = FFTop1.lipschitz(power_iter=True)
+    assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
+
     # Compute FFT with FFTop and compare with y_true
     y = FFTop * x.ravel()
     y = y.reshape(FFTop.dimsd)
     assert_array_almost_equal(y, y_true, decimal=decimal)
-    assert dottest(
-        FFTop, *FFTop.shape, complexflag=3, rtol=10 ** (-decimal), backend=backend
-    )
 
     x_inv = FFTop / y.ravel()
     x_inv = x_inv.reshape(x.shape)
@@ -1109,6 +1174,7 @@ def test_FFT_1dsignal(par):
         **par["kwargs"],
     )
 
+    # Dot tests
     if par["real"]:
         assert dottest(
             FFTop,
@@ -1135,6 +1201,12 @@ def test_FFT_1dsignal(par):
             rtol=10 ** (-decimal),
             backend=backend,
         )
+
+    # Lipschitz constant test
+    FFTop1 = LinearOperator(Op=FFTop)  # forces calling base lipschitz
+    lip = FFTop.lipschitz(power_iter=True)
+    lip1 = FFTop1.lipschitz(power_iter=True)
+    assert lip == pytest.approx(lip1, rel=10 ** (-decimal))
 
     y = FFTop * x
     xadj = FFTop.H * y  # adjoint is same as inverse for fft
