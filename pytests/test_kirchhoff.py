@@ -68,7 +68,7 @@ wav, _, wavc = ricker(t[:21], f0=40)
 
 par1 = {"mode": "analytic", "dynamic": False}
 par2 = {"mode": "eikonal", "dynamic": False}
-par3 = {"mode": "byot", "dynamic": False}
+par3 = {"mode": "byot", "dynamic": False, "single": True}
 par1d = {"mode": "analytic", "dynamic": True}
 par2d = {"mode": "eikonal", "dynamic": True}
 par3d = {"mode": "byot", "dynamic": True}
@@ -145,9 +145,19 @@ par3pd = {
 }
 
 
+# defaults of the keys of ``par`` used by ``_kirchhoff_paired``
+PAR_DEFAULT = {
+    "single": False,
+    "aperture": None,
+    "angleaperture": 90,
+    "wavfilter": False,
+}
+
+
 def _kirchhoff_paired(srcs, recs, par, dtype, paired, engine="numpy"):
     """Kirchhoff operator for the paired=True tests (all pairs if paired=False)"""
     ndims = srcs.shape[0]
+    par = {**PAR_DEFAULT, **par}
     yy = None if ndims == 2 else y
     shape = (PAR["nx"], PAR["nz"]) if ndims == 2 else (PAR["ny"], PAR["nx"], PAR["nz"])
     trav, amp = None, None
@@ -182,7 +192,7 @@ def _kirchhoff_paired(srcs, recs, par, dtype, paired, engine="numpy"):
         srcs.astype(dtype),
         recs.astype(dtype),
         v0 * npp.ones(shape, dtype=dtype) if par["mode"] == "eikonal" else v0,
-        wav.astype(dtype),
+        np.asarray(wav.astype(dtype)),
         wavc,
         y=None if yy is None else yy.astype(dtype),
         mode=par["mode"],
@@ -196,6 +206,18 @@ def _kirchhoff_paired(srcs, recs, par, dtype, paired, engine="numpy"):
         dtype=dtype,
         paired=paired,
     )
+
+
+def _to_backend(Dop, par):
+    """Move the traveltime (and amplitude) tables of ``Dop`` to the backend"""
+    if par["mode"] == "byot" and par.get("single", False):
+        Dop.trav = np.asarray(Dop.trav)
+    else:
+        Dop.trav_srcs = np.asarray(Dop.trav_srcs)
+        Dop.trav_recs = np.asarray(Dop.trav_recs)
+    if par["dynamic"]:
+        Dop.amp_srcs = np.asarray(Dop.amp_srcs)
+        Dop.amp_recs = np.asarray(Dop.amp_recs)
 
 
 @pytest.mark.skipif(
@@ -450,48 +472,16 @@ def test_kirchhoff2d(par, dtype):
     """Dot-test for Kirchhoff operator"""
     if backend == "cupy" and par["mode"] == "byot":
         pytest.skip("cuda engine not available for single trav table")
-    vel = v0 * np.ones((PAR["nx"], PAR["nz"]), dtype=dtype)
-
-    if par["mode"] == "byot":
-        trav_srcs, trav_recs, _, _, _, _ = Kirchhoff._traveltime_table(
-            z, x, s2d, r2d, v0, mode="analytic"
-        )
-        trav_srcs = trav_srcs.astype(dtype)
-        trav_recs = trav_recs.astype(dtype)
-        trav = trav_srcs.reshape(
-            PAR["nx"] * PAR["nz"], PAR["nsx"], 1
-        ) + trav_recs.reshape(PAR["nx"] * PAR["nz"], 1, PAR["nrx"])
-        trav = trav.reshape(PAR["nx"] * PAR["nz"], PAR["nsx"] * PAR["nrx"])
-        amp = None
-    else:
-        trav = None
-        amp = None
-
     if skfmm_enabled or par["mode"] != "eikonal":
-        Dop = Kirchhoff(
-            z.astype(dtype),
-            x.astype(dtype),
-            t.astype(dtype),
-            s2d.astype(dtype),
-            r2d.astype(dtype),
-            vel if par["mode"] == "eikonal" else v0,
-            np.asarray(wav.astype(dtype)),
-            wavc,
-            y=None,
-            trav=trav,
-            amp=amp,
-            mode=par["mode"],
+        Dop = _kirchhoff_paired(
+            s2d,
+            r2d,
+            par,
+            dtype,
+            paired=False,
             engine="numpy" if backend == "numpy" else "cuda",
-            dtype=dtype,
         )
-        if par["mode"] == "byot":
-            Dop.trav = np.asarray(Dop.trav)
-        else:
-            Dop.trav_srcs = np.asarray(Dop.trav_srcs)
-            Dop.trav_recs = np.asarray(Dop.trav_recs)
-        if par["mode"] == "dynamic":
-            Dop.amp_srcs = np.asarray(Dop.amp_srcs)
-            Dop.amp_recs = np.asarray(Dop.amp_recs)
+        _to_backend(Dop, par)
 
         assert dottest(
             Dop,
@@ -508,53 +498,22 @@ def test_kirchhoff2d(par, dtype):
         assert xadj.dtype == dtype
 
 
-@pytest.mark.parametrize("par", [(par1), (par2), (par3)])
+@pytest.mark.parametrize("par", [(par1), (par2), (par3), (par1d), (par2d), (par3d)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_kirchhoff3d(par, dtype):
     """Dot-test for Kirchhoff operator"""
     if backend == "cupy" and par["mode"] == "byot":
         pytest.skip("cuda engine not available for single trav table")
-    vel = v0 * np.ones((PAR["ny"], PAR["nx"], PAR["nz"]), dtype=dtype)
-
-    if par["mode"] == "byot":
-        trav_srcs, trav_recs, _, _, _, _ = Kirchhoff._traveltime_table(
-            z, x, s3d, r3d, v0, y=y, mode="analytic"
-        )
-        trav_srcs = trav_srcs.astype(dtype)
-        trav_recs = trav_recs.astype(dtype)
-        trav = trav_srcs.reshape(
-            PAR["ny"] * PAR["nx"] * PAR["nz"], PAR["nsy"] * PAR["nsx"], 1
-        ) + trav_recs.reshape(
-            PAR["ny"] * PAR["nx"] * PAR["nz"], 1, PAR["nry"] * PAR["nrx"]
-        )
-        trav = trav.reshape(
-            PAR["ny"] * PAR["nx"] * PAR["nz"],
-            PAR["nsy"] * PAR["nry"] * PAR["nsx"] * PAR["nrx"],
-        )
-    else:
-        trav = None
-
     if skfmm_enabled or par["mode"] != "eikonal":
-        Dop = Kirchhoff(
-            z.astype(dtype),
-            x.astype(dtype),
-            t.astype(dtype),
-            s3d.astype(dtype),
-            r3d.astype(dtype),
-            vel if par["mode"] == "eikonal" else v0,
-            np.asarray(wav.astype(dtype)),
-            wavc,
-            y=y.astype(dtype),
-            trav=trav,
-            mode=par["mode"],
+        Dop = _kirchhoff_paired(
+            s3d,
+            r3d,
+            par,
+            dtype,
+            paired=False,
             engine="numpy" if backend == "numpy" else "cuda",
-            dtype=dtype,
         )
-        if par["mode"] == "byot":
-            Dop.trav = np.asarray(Dop.trav)
-        else:
-            Dop.trav_srcs = np.asarray(Dop.trav_srcs)
-            Dop.trav_recs = np.asarray(Dop.trav_recs)
+        _to_backend(Dop, par)
 
         assert dottest(
             Dop,
@@ -738,10 +697,6 @@ def test_kirchhoff2d_paired(par, dtype):
         rtol=1e-4 if dtype == np.float32 else 1e-6,
     )
 
-    if dtype == np.float32 and par["wavfilter"]:
-        pytest.xfail(
-            "wavfilter=True returns float64 data for float32 (also paired=False)"
-        )
     xx = np.random.normal(0, 1, PAR["nx"] * PAR["nz"]).astype(dtype)
     yy = Dop * xx
     xadj = Dop.H * yy
@@ -769,10 +724,6 @@ def test_kirchhoff3d_paired(par, dtype):
         rtol=1e-4 if dtype == np.float32 else 1e-6,
     )
 
-    if dtype == np.float32 and par["wavfilter"]:
-        pytest.xfail(
-            "wavfilter=True returns float64 data for float32 (also paired=False)"
-        )
     xx = np.random.normal(0, 1, PAR["ny"] * PAR["nx"] * PAR["nz"]).astype(dtype)
     yy = Dop * xx
     xadj = Dop.H * yy

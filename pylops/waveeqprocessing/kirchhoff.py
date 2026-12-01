@@ -82,9 +82,10 @@ class Kirchhoff(LinearOperator):
         Apply dynamic weights in computations (``True``) or not (``False``). This includes both the amplitude
         terms of the Green's function and the reflectivity-related scaling term (see equations below).
     trav : :obj:`numpy.ndarray` or :obj:`tuple`, optional
-        Traveltime table of size
-        :math:`\lbrack (n_y) n_x n_z \times n_s n_r \rbrack` or pair of traveltime tables
-        of size :math:`\lbrack (n_y) n_x n_z \times n_s \rbrack` and :math:`\lbrack (n_y) n_x n_z \times n_r \rbrack`
+        Pair of traveltime tables of size
+        :math:`\lbrack (n_y) n_x n_z \times n_s \rbrack` and :math:`\lbrack (n_y) n_x n_z \times n_r \rbrack`
+        or traveltime table of size :math:`\lbrack (n_y) n_x n_z \times n_s n_r \rbrack`
+        (for ``paired=False``) or :math:`\lbrack (n_y) n_x n_z \times n_s \rbrack` (for ``paired=True``)
         (to be provided if ``mode='byot'``). Note that the latter approach is recommended as less memory demanding
         than the former. Moreover, ``mode='dynamic'`` and ``engine='cuda'`` are only possible when traveltimes are
         provided in the latter form.
@@ -128,14 +129,13 @@ class Kirchhoff(LinearOperator):
 
         Name of operator (to be used by :func:`pylops.utils.describe.describe`)
     paired : :obj:`bool`, optional
-        .. versionadded:: 2.9.0
+        .. versionadded:: 2.10.0
 
-        Model one trace per source-receiver pair, source ``i`` with receiver ``i``
-        (``True``, e.g. zero-offset or common-offset data; ``srcs`` and ``recs`` must
-        have the same size and data are of size :math:`\lbrack n_s \times n_t \rbrack`),
-        or all :math:`n_s n_r` source-receiver combinations (``False``, default). With
-        ``mode='byot'`` a single traveltime table is then of size
-        :math:`\lbrack (n_y) n_x n_z \times n_s \rbrack`. Not available with ``engine='cuda'``.
+        Model all :math:`n_s n_r` source-receiver combinations (``False``, default) or
+        one trace per source-receiver pair, source ``i`` with receiver ``i`` (``True``)
+        - e.g., zero-offset or common-offset data. In the latter case, ``srcs`` and
+        ``recs`` must have the same size and data are of size
+        :math:`\lbrack n_s \times n_t \rbrack`. Not available with ``engine='cuda'``.
 
     Attributes
     ----------
@@ -222,6 +222,14 @@ class Kirchhoff(LinearOperator):
     ------
     NotImplementedError
         If ``engine="cuda"`` and ``trav`` is provided as a single table
+    NotImplementedError
+        If ``engine="cuda"`` and ``paired=True``
+    ValueError
+        If ``paired=True`` and the number of sources ``ns`` differs from the number
+        of receivers ``nr``
+    ValueError
+        If ``paired=True`` and ``trav`` is provided as a single table without
+        ``ns`` columns (one per pair)
     ValueError
         If ``mode`` is neither ``analytic``, ``eikonal``, or ``byot``.
     ValueError
@@ -403,14 +411,17 @@ class Kirchhoff(LinearOperator):
         self.dynamic = dynamic
         if self.dynamic:
             dx = x[1] - x[0]
-            if self.ndims == 2 and paired:
-                self.six = ((srcs[0] - x[0]) // dx).astype(int)
-                self.rix = ((recs[0] - x[0]) // dx).astype(int)
-            elif self.ndims == 2:
-                self.six = (
-                    np.tile((srcs[0] - x[0]) // dx, (nr, 1)).T.astype(int).ravel()
-                )
-                self.rix = np.tile((recs[0] - x[0]) // dx, (ns, 1)).astype(int).ravel()
+            if self.ndims == 2:
+                if paired:
+                    self.six = ((srcs[0] - x[0]) // dx).astype(int)
+                    self.rix = ((recs[0] - x[0]) // dx).astype(int)
+                else:
+                    self.six = (
+                        np.tile((srcs[0] - x[0]) // dx, (nr, 1)).T.astype(int).ravel()
+                    )
+                    self.rix = (
+                        np.tile((recs[0] - x[0]) // dx, (ns, 1)).astype(int).ravel()
+                    )
             elif self.ndims == 3:
                 # TODO: compute 3D indices for aperture filter
                 # currently no aperture filter in 3D... just make indices 0
@@ -455,7 +466,7 @@ class Kirchhoff(LinearOperator):
                     self.travsrcrec = False
                     self.trav = trav
                     if paired and trav is not None and trav.shape[1] != ns:
-                        msg = f"paired=True: a single traveltime table needs one column per pair ({ns}), got {trav.shape[1]}"
+                        msg = f"For paired=True, a single traveltime table needs one column per pair ({ns}), got {trav.shape[1]}"
                         raise ValueError(msg)
 
                 if self.dynamic and not self.travsrcrec:
@@ -808,7 +819,7 @@ class Kirchhoff(LinearOperator):
         elif dimsrc == 3 and dimrec == 3 and dimv == 3:
             # 3D
             Wfilt = W * (-1j * 2 * np.pi * f)
-        wavfilt = np.fft.irfft(Wfilt, n=len(wav))
+        wavfilt = np.fft.irfft(Wfilt, n=len(wav)).astype(wav.dtype)
         return wavfilt
 
     @staticmethod
@@ -1192,7 +1203,8 @@ class Kirchhoff(LinearOperator):
                 self._kirch_matvec = self._trav_kirch_matvec
                 self._kirch_rmatvec = self._trav_kirch_rmatvec
         if self.paired and self.travsrcrec:
-            # one trace per source-receiver pair (a single table already is per pair)
+            # one trace per source-receiver pair; the single-table kernels
+            # (travsrcrec=False) have no `paired` argument as they already loop over pairs
             self._kirch_matvec = partial(self._kirch_matvec, paired=True)
             self._kirch_rmatvec = partial(self._kirch_rmatvec, paired=True)
 
