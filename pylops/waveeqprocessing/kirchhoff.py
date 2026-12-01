@@ -819,7 +819,11 @@ class Kirchhoff(LinearOperator):
         elif dimsrc == 3 and dimrec == 3 and dimv == 3:
             # 3D
             Wfilt = W * (-1j * 2 * np.pi * f)
-        wavfilt = np.fft.irfft(Wfilt, n=len(wav)).astype(wav.dtype)
+        wavfilt = np.fft.irfft(Wfilt, n=len(wav))
+        if wav.dtype.kind == "f":
+            # keep the precision of floating-point wavelets (float32 stays float32);
+            # integer wavelets stay floating, as casting back would truncate them
+            wavfilt = wavfilt.astype(wav.dtype)
         return wavfilt
 
     @staticmethod

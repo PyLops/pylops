@@ -208,6 +208,22 @@ def _kirchhoff_paired(srcs, recs, par, dtype, paired, engine="numpy"):
     )
 
 
+@pytest.mark.parametrize("ndims", [2, 3])
+def test_kirchhoff_wavfilter_dtype(ndims):
+    """Filtered wavelet: float32 stays float32, integer wavelet is not truncated"""
+    srcs, recs = (s2d, r2d) if ndims == 2 else (s3d, r3d)
+    kwargs = dict(wavfilter=True, mode="analytic", y=None if ndims == 2 else y)
+    wav32 = wav.astype(np.float32)
+    Kop = Kirchhoff(z, x, t, srcs, recs, v0, wav32, wavc, **kwargs)
+    assert Kop.wav.dtype == np.float32
+    # integer impulse: filtered samples are fractional, must not be cast to zero
+    wavint = npp.zeros(8, dtype=int)
+    wavint[4] = 1
+    Kop = Kirchhoff(z, x, t, srcs, recs, v0, wavint, 4, **kwargs)
+    assert Kop.wav.dtype.kind == "f"
+    assert npp.abs(Kop.wav).max() > 0
+
+
 def _to_backend(Dop, par):
     """Move the traveltime (and amplitude) tables of ``Dop`` to the backend"""
     if par["mode"] == "byot" and par.get("single", False):
