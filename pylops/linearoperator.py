@@ -34,6 +34,7 @@ else:
 from pylops import get_ndarray_multiplication
 from pylops._multioperator import _matvec_rmatvec_map
 from pylops.optimization.basic import cgls
+from pylops.optimization.eigs import power_iteration
 from pylops.utils._internal import _get_dtype
 from pylops.utils.backend import (
     get_array_module,
@@ -1095,7 +1096,7 @@ class LinearOperator(_LinearOperator):
 
         .. note::
             If ``backend="cupy"``, the eigenvalues of a square operator
-            can be computed only when in symmetric (``symmetric=True``),
+            can be computed only when is symmetric (``symmetric=True``),
             since CuPy does not provide an equivalent
             of :func:`scipy.sparse.linalg.eigs`. A
             :obj:`NotImplementedError` is raised.
@@ -1308,8 +1309,8 @@ class LinearOperator(_LinearOperator):
 
         .. note::
             If ``backend="cupy"``, the condition number can only be computed
-            with the ``uselobpcg=True`` option (and therefore for square,
-            symmetric operators only).
+            with the ``uselobpcg=True`` option in ``kwargs_eig`` (and therefore
+            for square, symmetric operators only).
 
         Parameters
         ----------
@@ -1373,6 +1374,67 @@ class LinearOperator(_LinearOperator):
             cond = lmax / lmin
 
         return cond
+
+    def lipschitz(
+        self,
+        square: bool = False,
+        power_iter: bool = False,
+        backend: str = "numpy",
+        **kwargs_eig: dict[str, Any],
+    ) -> float:
+        r"""Lipschitz constant of linear operator.
+
+        Return the Lipschitz constant of the linear operator, defined as the
+        largest singular value of the operator
+
+        .. math::
+            L = \|\mathbf{A}\|_2 = \sqrt{\lambda_{max}(\mathbf{A}^H\mathbf{A})}
+
+        i.e. the square root of the largest eigenvalue of the normal operator
+        :math:`\mathbf{A}^H\mathbf{A}`. This is the constant that appears in
+        the convergence condition of many gradient- and proximal-based solvers,
+        so it is frequently needed to select a step size.
+
+        Parameters
+        ----------
+        square : :obj:`bool`, optional
+            Return the square of the Lipschitz constant
+            :math:`\lambda_{max}(\mathbf{A}^H\mathbf{A})` (``True``) instead of
+            the Lipschitz constant itself (``False``).
+        power_iter : :obj:`bool`, optional
+            Use power iteration to compute the largest eigenvalue of the normal
+            operator :math:`\mathbf{A}^H\mathbf{A}`.
+        backend : :obj:`str`, optional
+            Backend used to (``numpy`` or ``cupy`` or ``jax``). Note that
+            ``jax`` will always use the
+            :func:`pylops.optimization.eigs.power_iteration` function.
+        **kwargs_eig
+            Arbitrary keyword arguments for
+            :func:`pylops.LinearOperator.eigs` (``numpy`` or ``cupy`` backends
+            with ``power_iter=False``)
+            or :func:`pylops.optimization.eigs.power_iteration` (``numpy`` or
+            ``cupy`` backends with ``power_iter=True`` or ``jax`` backend)
+
+        Returns
+        -------
+        lip : :obj:`float`
+            Lipschitz constant (or its square if ``square=True``).
+
+        """
+        ncp = get_module(backend)
+        Op1 = self.H * self
+        if backend == "jax" or power_iter:
+            maxeig = power_iteration(
+                Op1,
+                dtype=Op1.dtype,
+                backend=backend,
+                **kwargs_eig,
+            )[0]
+        else:
+            maxeig = Op1.eigs(neigs=1, symmetric=True, backend=backend, **kwargs_eig)[0]
+        maxeig = ncp.abs(maxeig)
+        lip = float(maxeig) if square else float(ncp.sqrt(maxeig))
+        return lip
 
     def conj(self) -> LinearOperator:
         """Complex conjugate operator

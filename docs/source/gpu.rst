@@ -240,6 +240,10 @@ GPU with CuPy, and GPU with JAX):
      - |:white_check_mark:|
      - |:white_check_mark:|
      - |:red_circle:|
+   * - :meth:`pylops.LinearOperator.lipschitz`
+     - |:white_check_mark:|
+     - |:white_check_mark:|
+     - |:white_check_mark:|
    * - :meth:`pylops.LinearOperator.todense`
      - |:white_check_mark:|
      - |:white_check_mark:|
@@ -632,9 +636,11 @@ Medical:
 
 .. warning::
 
-   1. The CuPy backend of :meth:`pylops.LinearOperator.eigs` does not support 
-   non-symmetric operators, since CuPy does not provide an equivalent
-   of :func:`scipy.sparse.linalg.eigs`. A :obj:`NotImplementedError` is raised.
+   1. The CuPy backend of :meth:`pylops.LinearOperator.eigs` and 
+   :meth:`pylops.LinearOperator.cond` does not support non-symmetric
+   square operators, since CuPy does not provide an equivalent of 
+   :func:`scipy.sparse.linalg.eigs`. A  :obj:`NotImplementedError`
+   is raised.
 
    2. The CuPy backend of :meth:`pylops.LinearOperator.cond` can only be computed 
    with the ``uselobpcg=True`` option (and therefore for symmetric operators).
