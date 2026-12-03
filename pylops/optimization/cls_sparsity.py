@@ -352,9 +352,9 @@ class IRLS(Solver):
 
         strpar = f"threshR = {self.threshR}\tepsR = {self.epsR}\tepsI = {self.epsI}"
         if self.nouter is not None:
-            strpar1 = f"tolIRL = {self.nouter}\tnouter = {self.nouter}"
+            strpar1 = f"tol = {self.tolIRLS}\tnouter = {self.nouter}"
         else:
-            strpar1 = f"tolIRL = {self.nouter}"
+            strpar1 = f"tol = {self.tolIRLS}"
         print(strpar)
         print(strpar1)
         print("-" * 80)
