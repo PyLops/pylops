@@ -1,12 +1,13 @@
 [project]
 name = "pylops-intel-ci"
 version = "0.0.0"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11"
 dependencies = [
     "pylops[advanced,stat,deep]",
     "numpy>=2",
     "scipy>=1.13",
     "mkl-fft",
+    "mkl-service",
     "torch>=2",
     "pytest",
     "matplotlib",
@@ -21,6 +22,7 @@ pylops = { path = "../..", editable = true }
 numpy = { index = "intel" }
 scipy = { index = "intel" }
 mkl-fft = { index = "intel" }
+mkl-service = { index = "intel" }
 torch = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]
