@@ -108,7 +108,7 @@ def test_zoeppritz_and_approx_zeroangle():
 
 
 def test_zoeppritz_and_approx_multipleangles():
-    """Validate zoeppritz and approximations for set of angles from 0 to 40 degress"""
+    """Validate zoeppritz and approximations for set of angles from 0 to 40 degrees"""
 
     # Create composite parameters
     ai0, si0 = vp0 * rho0, vs0 * rho0

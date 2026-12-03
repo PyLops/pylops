@@ -38,7 +38,7 @@ class Spread(LinearOperator):
     of pre-computed indices (``table``) or computed on-the-fly using a
     function handle (``fh``).
 
-    In adjont mode, values from the data vector are instead stacked
+    In adjoint mode, values from the data vector are instead stacked
     along the same parametric curves.
 
     Parameters

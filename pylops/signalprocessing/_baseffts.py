@@ -57,7 +57,7 @@ class _BaseFFT(LinearOperator):
 
         # Check if the user provided nfft smaller than n (size of signal in
         # original domain). If so, raise a warning as this is unlikely a
-        # wanted behavoir (since FFT routines cut some of the input signal
+        # wanted behavior (since FFT routines cut some of the input signal
         # before applying fft, which is lost forever) and set a flag such that
         # a padding is applied after ifft
         self.doifftpad = False

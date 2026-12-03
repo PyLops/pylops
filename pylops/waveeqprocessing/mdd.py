@@ -323,7 +323,7 @@ def MDD(
     causality_precond : :obj:`bool`, optional
         Apply causality mask (``True``) or not (``False``)
     smooth_precond : :obj:`int`, optional
-        Lenght of smoothing to apply to causality preconditioner
+        Length of smoothing to apply to causality preconditioner
     adjoint : :obj:`bool`, optional
         Compute and return adjoint(s)
     psf : :obj:`bool`, optional
@@ -388,7 +388,7 @@ def MDD(
     .. [1] Wapenaar, K., van der Neut, J., Ruigrok, E., Draganov, D., Hunziker,
        J., Slob, E., Thorbecke, J., and Snieder, R., "Seismic interferometry
        by crosscorrelation and by multi-dimensional deconvolution: a
-       systematic comparison", Geophyscial Journal International, vol. 185,
+       systematic comparison", Geophysical Journal International, vol. 185,
        pp. 1335-1364. 2011.
 
     """

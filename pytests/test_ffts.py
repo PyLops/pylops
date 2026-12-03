@@ -830,7 +830,7 @@ def test_FFTND_random_real(par):
         n_choices = npp.random.randint(3, x.ndim + 1)
         axes = _choose_random_axes(x.ndim, n_choices=n_choices)
 
-        # Trying out all posibilities is very cumbersome, let's select some shifts randomly
+        # Trying out all possibilities is very cumbersome, let's select some shifts randomly
         ifftshift_before = npp.random.choice([False, True], size=n_choices)
 
         FFTop = FFTND(
@@ -894,7 +894,7 @@ def test_FFTND_random_complex(par):
     n_choices = npp.random.randint(3, x.ndim + 1)
     axes = _choose_random_axes(x.ndim, n_choices=n_choices)
 
-    # Trying out all posibilities is very cumbersome, let's select some shifts randomly
+    # Trying out all possibilities is very cumbersome, let's select some shifts randomly
     ifftshift_before = npp.random.choice([False, True], size=n_choices)
     fftshift_after = npp.random.choice([True, False], size=n_choices)
 

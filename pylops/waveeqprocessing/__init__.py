@@ -16,7 +16,7 @@ A list of operators present in pylops.waveeqprocessing:
     BlendingContinuous              Continuous Blending operator.
     BlendingGroup                   Group Blending operator.
     BlendingHalf                    Half Blending operator.
-    Kirchhoff                       Kirchoff demigration operator.
+    Kirchhoff                       Kirchhoff demigration operator.
     AcousticWave2D                  Two-way wave equation demigration operator.
 
 and a list of applications:

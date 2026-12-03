@@ -68,7 +68,7 @@ def _hardthreshold(x: NDArray, thresh: float) -> NDArray:
     Returns
     -------
     x1 : :obj:`numpy.ndarray`
-        Tresholded vector
+        Thresholded vector
 
     """
     x1 = x.copy()
@@ -96,7 +96,7 @@ def _softthreshold(x: NDArray, thresh: float) -> NDArray:
     Returns
     -------
     x1 : :obj:`numpy.ndarray`
-        Tresholded vector
+        Thresholded vector
 
     """
     if np.iscomplexobj(x):
@@ -128,7 +128,7 @@ def _halfthreshold(x: NDArray, thresh: float) -> NDArray:
     Returns
     -------
     x1 : :obj:`numpy.ndarray`
-        Tresholded vector
+        Thresholded vector
 
         .. warning::
             Since version 1.17.0 does not produce ``np.nan`` on bad input.
@@ -168,7 +168,7 @@ def _hardthreshold_percentile(x: NDArray, perc: float) -> NDArray:
     Returns
     -------
     x1 : :obj:`numpy.ndarray`
-        Tresholded vector
+        Thresholded vector
 
     """
     thresh = np.percentile(np.abs(x), perc)
@@ -195,7 +195,7 @@ def _softthreshold_percentile(x: NDArray, perc: float) -> NDArray:
     Returns
     -------
     x : :obj:`numpy.ndarray`
-        Tresholded vector
+        Thresholded vector
 
     """
     thresh = np.percentile(np.abs(x), perc)
@@ -265,7 +265,7 @@ class IRLS(Solver):
         solver when ``preallocate=True``. Available only after ``setup``
         is called.
     rw : :obj:`numpy.ndarray`
-        Weigthing vector of size :math:`[N \times 1]` for ``kind=data``
+        Weighting vector of size :math:`[N \times 1]` for ``kind=data``
         or ``kind=datamodel`` or of size :math:`[M \times 1]` for ``kind=model``
         used in the solver when ``preallocate=True``. Available only
         after ``setup`` is called and updated at each call to ``step``.
@@ -965,7 +965,7 @@ class OMP(Solver):
           :math:`\mathbf{r} - c * \mathbf{Op}^j` at every iteration (this is
           done by choosing ``optimal_coeff=True``).
 
-    Finally, when the operator is a chain of operators, with the rigth-most
+    Finally, when the operator is a chain of operators, with the right-most
     representing the basis function, if the operator of the basis function is
     provided in the ``Opbasis`` parameter, the solver will use this operator
     to find the normalization factor for each column of the operator.
@@ -1480,7 +1480,7 @@ class ISTA(Solver):
     t : :obj:`float`
         FISTA auxiliary coefficient (not used in ISTA).
     cost : :obj:`list`
-        History of the L2 norm of the total objectiv function. Available
+        History of the L2 norm of the total objective function. Available
         only after ``setup`` is called and updated at each call to ``step``.
     iiter : :obj:`int`
         Current iteration number. Available only after
@@ -1821,7 +1821,7 @@ class ISTA(Solver):
             else:
                 x = x0.copy()
 
-        # initialize other internal variabled
+        # initialize other internal variables
         if self.preallocate:
             self.res = self.ncp.empty_like(y)
             self.grad = self.ncp.empty_like(x)
@@ -2195,7 +2195,7 @@ class FISTA(ISTA):
     t : :obj:`float`
         FISTA auxiliary coefficient (not used in ISTA).
     cost : :obj:`list`
-        History of the L2 norm of the total objectiv function. Available
+        History of the L2 norm of the total objective function. Available
         only after ``setup`` is called and updated at each call to ``step``.
     iiter : :obj:`int`
         Current iteration number. Available only after
@@ -2478,7 +2478,7 @@ class SPGL1(Solver):
     r"""Spectral Projected-Gradient for L1 norm.
 
     Solve a constrained system of equations given the operator ``Op``
-    and a sparsyfing transform ``SOp`` aiming to retrive a model that
+    and a sparsifying transform ``SOp`` aiming to retrieve a model that
     is sparse in the sparsifying domain.
 
     This is a simple wrapper to :py:func:`spgl1.spgl1`

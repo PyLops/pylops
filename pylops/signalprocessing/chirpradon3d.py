@@ -33,7 +33,7 @@ class ChirpRadon3D(LinearOperator):
     taxis : :obj:`numpy.ndarray`
         Time axis
     hxaxis : :obj:`numpy.ndarray`
-        Fast patial axis
+        Fast spatial axis
     hyaxis : :obj:`numpy.ndarray`
         Slow spatial axis
     pmax : :obj:`numpy.ndarray`
@@ -51,8 +51,8 @@ class ChirpRadon3D(LinearOperator):
 
         Name of operator (to be used by :func:`pylops.utils.describe.describe`)
     **kwargs_fftw
-        Arbitrary keyword arguments for :py:class:`pyfftw.FTTW`
-        (reccomended: ``flags=('FFTW_ESTIMATE', ), threads=NTHREADS``)
+        Arbitrary keyword arguments for :py:class:`pyfftw.FFTW`
+        (recommended: ``flags=('FFTW_ESTIMATE', ), threads=NTHREADS``)
 
     Attributes
     ----------

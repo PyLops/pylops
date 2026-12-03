@@ -32,7 +32,7 @@ from pylops.utils.wavelets import ricker
 plt.close("all")
 
 ###############################################################################
-# We will start by creating a zero signal of lenght :math:`nt` and we will
+# We will start by creating a zero signal of length :math:`nt` and we will
 # place a unitary spike at its center. We also create our filter to be
 # applied by means of :py:class:`pylops.signalprocessing.Convolve1D` operator.
 # Following the seismic example mentioned above, the filter is a
@@ -221,7 +221,7 @@ plt.tight_layout()
 # .. math::
 #   J = || \mathbf{y} - \mathbf{X} \mathbf{h} ||_2^2
 #
-# Such a scenario is very commonly used in so-called adaptive substraction
+# Such a scenario is very commonly used in so-called adaptive subtraction
 # techniques. We will try now to use :py:class:`pylops.signalprocessing.Convolve1D`
 # to match two signals that have both a phase and amplitude mismatch.
 

@@ -70,7 +70,7 @@ class NonStationaryConvolve2D(LinearOperator):
     dhx : :obj:`int`
         Step of filter indices ``ihx``.
     nhx : :obj:`int`
-        Number of filters provided alond x direction
+        Number of filters provided along x direction
         (first dimension of ``hs``).
     ehx : :obj:`int`
         End of filter indices ``ihx``.
@@ -79,7 +79,7 @@ class NonStationaryConvolve2D(LinearOperator):
     dhz : :obj:`int`
         Step of filter indices ``ihz``.
     nhz : :obj:`int`
-        Number of filters provided alond z direction
+        Number of filters provided along z direction
         (second dimension of ``hs``).
     ehz : :obj:`int`
         End of filter indices ``ihz``.
@@ -382,7 +382,7 @@ class NonStationaryFilters2D(LinearOperator):
     Notes
     -----
     The NonStationaryConvolve2D operator is used to estimate a non-stationary
-    two-dimensional filter betwen two signals, an input signal (provided directly
+    two-dimensional filter between two signals, an input signal (provided directly
     to the operator) and the desired output signal.
 
     For more details on the numerical implementation of the forward and adjoint,

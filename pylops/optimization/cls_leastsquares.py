@@ -435,7 +435,7 @@ def RegularizedOperator(
 
     Notes
     -----
-    Create a regularized operator by augumenting the problem operator
+    Create a regularized operator by augmenting the problem operator
     :math:`\mathbf{Op}`, by a set of regularization terms :math:`\mathbf{R_i}`
     and their damping factors and :math:`\epsilon_{{R}_i}`:
 
@@ -573,7 +573,7 @@ class RegularizedInversion(Solver):
         memuse = ndatatot * nbytes
 
         # Run (additional variables to those in setup): setup and step
-        # of PyLops CGLS solver on augumented equations (datatot is the
+        # of PyLops CGLS solver on augmented equations (datatot is the
         # data of the CGLS solver and is already counted in the setup).
         # Note that when engine="scipy", the SciPy LSQR solver is used
         # instead (which may consume more memory).
@@ -650,13 +650,13 @@ class RegularizedInversion(Solver):
             else:
                 self.RegOp = RegularizedOperator(self.Op, Regs, epsRs=self.epsRs)
 
-        # augumented data
+        # augmented data
         if Weight is not None:
             self.datatot: NDArray = Weight.matvec(self.y.copy())
         else:
             self.datatot = self.y.copy()
 
-        # augumented operator
+        # augmented operator
         if self.epsRs is not None and self.dataregs is not None:
             for epsR, datareg in zip(self.epsRs, self.dataregs, strict=True):
                 self.datatot = self.ncp.hstack((self.datatot, epsR * datareg))

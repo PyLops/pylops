@@ -6,7 +6,7 @@
 Users are welcome to create new solvers and add them to the PyLops library.
 
 In this tutorial, we will go through the key steps in the definition of a solver, using a
-sligthly simplified version of :py:class:`pylops.optimization.cls_basic.CG` as an example.
+slightly simplified version of :py:class:`pylops.optimization.cls_basic.CG` as an example.
 
 .. note::
     In case the solver that you are planning to create falls within the category of proximal solvers,
@@ -68,7 +68,7 @@ two additional parameters are created that contains the counter of the iteration
 Next, we will write the *memory_usage* method. This method allows users to get a prediction of the memory usage of
 the solver ahead of time (before running any of the methods of the solver as described below). It is very useful, especially
 for large problems, to get a feeling whether the current hardware resources (of the CPU or GPU if the user plans to run the solver on 
-CuPy arrays and with a CuPy-enabled operator) will be sufficient to succesfully carry out the optimization process.
+CuPy arrays and with a CuPy-enabled operator) will be sufficient to successfully carry out the optimization process.
 
 .. code-block:: python
 

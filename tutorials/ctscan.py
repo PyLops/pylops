@@ -8,7 +8,7 @@ First, we will be using the :class:`pylops.signalprocessing.Radon2D` operator
 to model a *sinogram*, which is a graphic representation of the raw data
 obtained from a CT scan.
 
-Note that whilst we can twick the Radon2D operator to work in a CT-like style,
+Note that whilst we can tweak the Radon2D operator to work in a CT-like style,
 this has initially been designed with other applications in mind
 (i.e., seismic). We will see that if we use :class:`pylops.medical.CT2D` the produced
 sinogram will be very similar in the middle (horizontal and near horizontal lines) but

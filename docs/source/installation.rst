@@ -201,6 +201,8 @@ In order to setup such hooks in your local repository, run:
 
 Once this is set up, when committing changes, ``pre-commit`` will reject and "fix" your code by running the proper hooks.
 At this point, the user must check the changes and then stage them before trying to commit again.
+Among these hooks, ``cspell`` checks the spelling of the committed files (see :ref:`contributing`
+for how to handle words flagged by the spell checker).
 
 Final steps
 ===========

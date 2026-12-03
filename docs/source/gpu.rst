@@ -30,7 +30,7 @@ provide data vectors to the solvers, e.g., when using
 For JAX, apart from following the same procedure described for CuPy, the PyLops operator must
 be also wrapped into a :class:`pylops.JaxOperator`.
 
-See below for a comphrensive list of supported operators and additional functionalities for both the
+See below for a comprehensive list of supported operators and additional functionalities for both the
 ``cupy`` and ``jax`` backends.
 
 

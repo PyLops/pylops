@@ -328,7 +328,7 @@ class _FFT_fftw(_BaseFFT):
 
         # Use FFTW without norm-related keywords above. In this case, FFTW standard
         # behavior is to scale with 1/N on the inverse transform. The _scale below
-        # converts the default bevavior to that of ``norm``. Keywords ``ortho`` and
+        # converts the default behavior to that of ``norm``. Keywords ``ortho`` and
         # ``normalise_idft`` do not seem to be available over all versions of pyFFTW
         # so best to avoid them.
         if self.norm is _FFTNorms.ORTHO:
@@ -380,7 +380,7 @@ class _FFT_fftw(_BaseFFT):
 
         # self.ifftplan() always uses byte-aligned self.y as input array.
         # We copy here so we don't need to copy again in the case of `real=True`,
-        # which only performs operations that preserve byte-allignment.
+        # which only performs operations that preserve byte-alignment.
         np.copyto(self.y, x)
         x = self.y  # Update reference only
 

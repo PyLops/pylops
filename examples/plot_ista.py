@@ -16,7 +16,7 @@ mathematically translates to solving the following constrained problem:
     \|\mathbf{Op}\,\mathbf{x}-\mathbf{y}\|_2^2 \leq \sigma^2,
 
 
-while IRLS, ISTA and FISTA solve an uncostrained problem with a L1
+while IRLS, ISTA and FISTA solve an unconstrained problem with a L1
 regularization term:
 
 .. math::
@@ -109,7 +109,7 @@ plt.tight_layout()
 # produce the expected results (especially in the presence of noisy data),
 # conversely using the :py:class:`pylops.optimization.sparsity.ista` and
 # :py:class:`pylops.optimization.sparsity.fista` solvers allows us
-# to succesfully retrieve the input signal even in the presence of noise.
+# to successfully retrieve the input signal even in the presence of noise.
 # :py:class:`pylops.optimization.sparsity.fista` shows faster convergence which
 # is particularly useful for this problem.
 

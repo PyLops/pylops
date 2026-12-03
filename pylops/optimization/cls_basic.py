@@ -201,7 +201,7 @@ class CG(Solver):
         self.c = self.r.copy()
         self.kold = self.ncp.abs(self.r.dot(self.r.conj()))
 
-        # initialize other internal variabled
+        # initialize other internal variables
         if self.preallocate:
             self.c1 = self.ncp.empty_like(x)
 

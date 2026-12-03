@@ -68,7 +68,7 @@ class TestCT2D:
         assert not np.allclose(operator @ x, 0.0)
         assert not np.allclose(operator.T @ y, 0.0)
 
-    def test_adjointess(self, operator):
+    def test_adjointness(self, operator):
         if operator.engine == "cuda":
             pytest.skip("The adjoint with CUDA engine is severely mismatched in ASTRA.")
         assert dottest(operator, rtol=1e-5)

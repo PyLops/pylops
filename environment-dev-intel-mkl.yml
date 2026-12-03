@@ -23,6 +23,7 @@ dependencies:
   - numba
   - icc_rt
   - pre-commit
+  - conda-forge::cspell
   - autopep8
   - mkl_fft
   - pip:

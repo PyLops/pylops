@@ -84,7 +84,7 @@ def _assign_name(Op, Ops, names: list[str]) -> str:
 
     if proposedname not in names or (Ops[proposedname][1] == id(Op)):
         # Assign the proposed name if this is not yet in use or if it is
-        # used by the same operator. Note that an operator may reapper
+        # used by the same operator. Note that an operator may reappear
         # multiple times in an expression
         name = proposedname
     else:
@@ -132,7 +132,7 @@ def _describeop(Op, Ops, names: list[str]):
         # A LinearOperator has been found, either extract Op and start to
         # describe it or if a name has been given to the operator treat as
         # it is (this is useful when users do not want an operator to be
-        # further disected into its components
+        # further dissected into its components
         name = getattr(Op, "name", None)
         if name is None:
             Op0, Ops_, names = _describe(Op.Op, Ops, names)
@@ -173,7 +173,7 @@ def _describe(
     """
     # Check if a name has been given to the operator and store it as
     # MatrixSymbol (this is useful when users do not want an operator to be
-    # further disected into its components)
+    # further dissected into its components)
     name = getattr(Op, "name", None)
     if name is not None:
         Ops[name] = (type(Op).__name__, id(Op))

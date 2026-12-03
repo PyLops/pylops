@@ -43,7 +43,7 @@ def _filter_obliquity(
     F : :obj:`numpy.ndarray`
         Frequency grid
     Kx : :obj:`numpy.ndarray`
-        Horizonal wavenumber grid
+        Horizontal wavenumber grid
     vel : :obj:`float`
         Velocity along the receiver array (must be constant)
     critical : :obj:`float`, optional
@@ -52,7 +52,7 @@ def _filter_obliquity(
         Number of samples of taper applied to obliquity factor around critical
         angle
     Ky : :obj:`numpy.ndarray`, optional
-        Second horizonal wavenumber grid
+        Second horizontal wavenumber grid
 
     Returns
     -------
@@ -330,7 +330,7 @@ def PressureToVelocity(
     by the vertical wavenumber :math:`k_z`, which is defined as
     :math:`k_z=\sqrt{\frac{\omega^2}{c^2} - k_x^2 - k_y^2}`.
 
-    In both cases, this operator is implemented as a concatanation of
+    In both cases, this operator is implemented as a concatenation of
     a 2 or 3-dimensional forward FFT (:class:`pylops.signalprocessing.FFT2` or
     :class:`pylops.signalprocessing.FFTN`), a weighting matrix implemented via
     :class:`pylops.basicprocessing.Diagonal`, and  2 or 3-dimensional inverse
@@ -815,7 +815,7 @@ def WavefieldDecomposition(
         \end{bmatrix}  \mathbf{p^{\pm}}
 
     where :math:`\mathbf{R}` is a :class:`pylops.basicoperators.Restriction`
-    operator and :math:`\mathbf{S}` is sparsyfing transform operator (e.g.,
+    operator and :math:`\mathbf{S}` is sparsifying transform operator (e.g.,
     :class:`pylops.signalprocessing.Radon2D`).
 
     .. [1] Wapenaar, K. "Reciprocity properties of one-way propagators",

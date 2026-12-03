@@ -71,7 +71,7 @@ class NonStationaryConvolve3D(LinearOperator):
     dhx : :obj:`int`
         Step of filter indices ``ihx``.
     nhx : :obj:`int`
-        Number of filters provided alond x direction
+        Number of filters provided along x direction
         (first dimension of ``hs``).
     ehx : :obj:`int`
         End of filter indices ``ihx``.
@@ -80,7 +80,7 @@ class NonStationaryConvolve3D(LinearOperator):
     dhy : :obj:`int`
         Step of filter indices ``ihy``.
     nhy : :obj:`int`
-        Number of filters provided alond y direction
+        Number of filters provided along y direction
         (second dimension of ``hs``).
     ehy : :obj:`int`
         End of filter indices ``ihy``.
@@ -89,7 +89,7 @@ class NonStationaryConvolve3D(LinearOperator):
     dhz : :obj:`int`
         Step of filter indices ``ihz``.
     nhz : :obj:`int`
-        Number of filters provided alond z direction
+        Number of filters provided along z direction
         (third dimension of ``hs``).
     ehz : :obj:`int`
         End of filter indices ``ihz``.

@@ -574,7 +574,7 @@ class Marchenko:
             Inverted upgoing focusing function of size
             :math:`[n_r \times n_{vs} \times n_t]`
         f1_inv_plus : :obj:`numpy.ndarray`
-            Inverted downgoing focusing functionof size
+            Inverted downgoing focusing function of size
             :math:`[n_r \times n_{vs} \times n_t]`
         p0_minus : :obj:`numpy.ndarray`
             Single-scattering standard redatuming upgoing Green's function
