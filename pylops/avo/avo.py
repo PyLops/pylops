@@ -461,9 +461,9 @@ def fatti(
 
     .. [1] https://www.subsurfwiki.org/wiki/Fatti_equation
 
-    .. [2] Jan L. Fatti, George C. Smith, Peter J. Vail, Peter J. Strauss, and Philip R. Levitt, (1994), "Detection of gas in sandstone reservoirs using AVO analysis: A 3-D seismic case history using the Geostack technique," Geophysics 59: 1362-1376.
-
-
+    .. [2] Jan L. Fatti, George C. Smith, Peter J. Vail, Peter J. Strauss, and Philip R. Levitt, (1994),
+       "Detection of gas in sandstone reservoirs using AVO analysis: A 3-D seismic case history using the
+       Geostack technique," Geophysics 59: 1362-1376.
 
     """
     ncp = get_array_module(theta)
