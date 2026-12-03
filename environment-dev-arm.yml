@@ -21,7 +21,7 @@ dependencies:
   - numpydoc
   - numba
   - pre-commit
-  - conda-forge::cspell
+  - cspell
   - autopep8
   - pip:
     - torch

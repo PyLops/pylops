@@ -22,7 +22,7 @@ dependencies:
   - numba
   - icc_rt
   - pre-commit
-  - conda-forge::cspell
+  - cspell
   - autopep8
   - pip:
     - torch
