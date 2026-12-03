@@ -161,7 +161,7 @@ plt.tight_layout()
 ###############################################################################
 # Regularization
 # ~~~~~~~~~~~~~~
-# You may have noticed that none of the inversion has been successfull in
+# You may have noticed that none of the inversion has been successful in
 # recovering the original signal. This is a clear indication that
 # the problem we are trying to solve is highly ill-posed and requires some
 # prior knowledge from the user.
@@ -233,7 +233,7 @@ xreg = pylops.optimization.leastsquares.regularized_inversion(
 #   .. math::
 #       J= \|\mathbf{y} - \mathbf{R} \mathbf{P} \mathbf{p}\|_2^2
 #
-# where :math:`\mathbf{P}` is the precondioned operator, :math:`\mathbf{p}` is
+# where :math:`\mathbf{P}` is the preconditioned operator, :math:`\mathbf{p}` is
 # the projected model in the preconditioned space, and
 # :math:`\mathbf{x}=\mathbf{P}\mathbf{p}` is the model in the original model
 # space we want to solve for. Note that a preconditioned problem converges
@@ -275,14 +275,14 @@ plt.tight_layout()
 
 ###############################################################################
 # Much better estimates! We have seen here how regularization and/or
-# preconditioning can be vital to succesfully solve some ill-posed inverse
+# preconditioning can be vital to successfully solve some ill-posed inverse
 # problems.
 #
 # We have however so far only considered solvers that can include additional
 # norm-2 regularization terms. A very active area of research is that of
 # *sparsity-promoting* solvers (also sometimes referred to as *compressive
 # sensing*): the regularization term added to the cost function to minimize has
-# norm-p (:math:`p \le 1`) and the problem is generally recasted by considering
+# norm-p (:math:`p \le 1`) and the problem is generally recast by considering
 # the model to be sparse in some domain. We can follow this philosophy as
 # our signal to invert was actually created as superposition of 3 sinusoids
 # (i.e., three spikes in the Fourier domain). Our new cost function is:

@@ -25,8 +25,8 @@ to estimate the prior mean :math:`\mathbf{x}_0` and model
 covariance :math:`\mathbf{C}_{x_0}`.
 
 We then create our data by sampling the true signal at certain locations
-and solve the resconstruction problem within a Bayesian framework. Since we are
-assuming gaussianity in our priors, the equation to obtain the posterion mean
+and solve the reconstruction problem within a Bayesian framework. Since we are
+assuming gaussianity in our priors, the equation to obtain the posterior mean
 and covariance can be derived analytically:
 
 .. math::
@@ -124,7 +124,7 @@ x = scaling * prior_realization(
 x0 = np.average(xs, axis=0)
 Cm = ((xs - x0).T @ (xs - x0)) / nreals
 
-N = 30  # lenght of decorrelation
+N = 30  # length of decorrelation
 diags = np.array([Cm[i, i - N : i + N + 1] for i in range(N, nt - N)])
 diag_ave = np.average(diags, axis=0)
 # add a taper at the start and end to avoid edge effects

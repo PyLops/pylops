@@ -112,7 +112,7 @@ class BlendingContinuous(LinearOperator):
             else int(np.max(self.times) / self.dt + self.nt + 1)
         )
         if not self.shiftall:
-            # original implementation, where each source is shifted indipendently
+            # original implementation, where each source is shifted independently
             self.PadOp = Pad((self.nr, self.nt), ((0, 0), (0, 1)), dtype=self.dtype)
             # Define shift operators
             self.shifts = []

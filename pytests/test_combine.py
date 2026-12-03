@@ -40,7 +40,7 @@ par2j = {"ny": 301, "nx": 101, "imag": 1j, "dtype": "complex128"}  # overdetermi
 
 
 @pytest.mark.parametrize("par", [(par1)])
-def test_VStack_incosistent_columns(par):
+def test_VStack_inconsistent_columns(par):
     """Check error is raised if operators with different number of columns
     are passed to VStack
     """
@@ -54,7 +54,7 @@ def test_VStack_incosistent_columns(par):
 
 
 @pytest.mark.parametrize("par", [(par1)])
-def test_HStack_incosistent_rows(par):
+def test_HStack_inconsistent_rows(par):
     """Check error is raised if operators with different number of rows
     are passed to HStack
     """

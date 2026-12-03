@@ -232,7 +232,7 @@ def test_IRLS_model_stopping(par):
 
     maxit = 100
     rtol = 6e-1
-    kwars_solver = dict(iter_lim=5) if backend == "numpy" else dict(niter=5)
+    kwargs_solver = dict(iter_lim=5) if backend == "numpy" else dict(niter=5)
 
     rcallback = CostToInitialCallback(rtol)
     irlssolve = IRLS(
@@ -243,7 +243,7 @@ def test_IRLS_model_stopping(par):
     )
     irlssolve.setup(y=y, epsI=0.1, tolIRLS=0, kind="model")
     _ = irlssolve.run(
-        np.zeros(Aop.shape[1], dtype=Aop.dtype), nouter=maxit, **kwars_solver
+        np.zeros(Aop.shape[1], dtype=Aop.dtype), nouter=maxit, **kwargs_solver
     )
     assert irlssolve.cost[-2] / irlssolve.cost[0] >= rtol
     assert irlssolve.cost[-1] / irlssolve.cost[0] < rtol
@@ -617,7 +617,7 @@ def test_SplitBregman(par, preallocate):
     niter_in = 3
 
     x0 = np.ones(nx)
-    kwars_solver = (
+    kwargs_solver = (
         dict(iter_lim=5, damp=1e-3) if backend == "numpy" else dict(niter=5, damp=1e-3)
     )
 
@@ -634,7 +634,7 @@ def test_SplitBregman(par, preallocate):
         x0=x0 if par["x0"] else None,
         restart=False,
         preallocate=preallocate,
-        **kwars_solver,
+        **kwargs_solver,
     )
     assert (np.linalg.norm(x - xinv) / np.linalg.norm(x)) < 1e-1
 
@@ -653,7 +653,7 @@ def test_SplitBregman_tol0(par):
     y = x + np.random.normal(0, 1, nx)
     niter_end = 10
 
-    kwars_solver = (
+    kwargs_solver = (
         dict(iter_lim=5, damp=1e-3) if backend == "numpy" else dict(niter=5, damp=1e-3)
     )
     xinv, iiter, cost = splitbregman(
@@ -665,7 +665,7 @@ def test_SplitBregman_tol0(par):
         mu=0.05,
         epsRL1s=[0.3],
         tol=0.0,
-        **kwars_solver,
+        **kwargs_solver,
     )
     assert iiter == niter_end
     assert len(cost) == niter_end
@@ -688,7 +688,7 @@ def test_SplitBregman_cost(par):
     yreg = np.random.normal(0, 1, nx)
     mu, epsRL1, epsRL2 = 0.5, 0.3, 0.7
 
-    kwars_solver = (
+    kwargs_solver = (
         dict(iter_lim=5, damp=1e-3) if backend == "numpy" else dict(niter=5, damp=1e-3)
     )
     xinv, _, cost = splitbregman(
@@ -702,7 +702,7 @@ def test_SplitBregman_cost(par):
         mu=mu,
         epsRL1s=[epsRL1],
         epsRL2s=[epsRL2],
-        **kwars_solver,
+        **kwargs_solver,
     )
     J = (
         mu / 2 * np.linalg.norm(y - Iop @ xinv) ** 2
@@ -726,15 +726,15 @@ def test_SplitBregman_lambdaRL1s(par):
     y = x + np.random.normal(0, 1, nx)
     epsRL1 = 1.0
 
-    kwars_solver = (
+    kwargs_solver = (
         dict(iter_lim=20, damp=0) if backend == "numpy" else dict(niter=20, damp=0)
     )
     kwargs_sb = dict(
         niter_outer=2000, niter_inner=5, mu=1.0, epsRL1s=[epsRL1], tol=1e-10
     )
-    xdef = splitbregman(Iop, y, [Dop], **kwargs_sb, **kwars_solver)[0]
+    xdef = splitbregman(Iop, y, [Dop], **kwargs_sb, **kwargs_solver)[0]
     xeps = splitbregman(
-        Iop, y, [Dop], lambdaRL1s=[epsRL1], **kwargs_sb, **kwars_solver
+        Iop, y, [Dop], lambdaRL1s=[epsRL1], **kwargs_sb, **kwargs_solver
     )[0]
     assert_array_almost_equal(xdef, xeps, decimal=12)
 

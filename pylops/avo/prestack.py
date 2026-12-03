@@ -259,7 +259,7 @@ def PrestackWaveletModelling(
     Parameters
     ----------
     m : :obj:`numpy.ndarray`
-        elastic parameter profles of size :math:`[n_{t_0} \times N]`
+        elastic parameter profiles of size :math:`[n_{t_0} \times N]`
         where :math:`N=3,\,2`. Note that the ``dtype`` of this
         variable will define that of the operator
     theta : :obj:`int`
@@ -431,7 +431,7 @@ def PrestackInversion(
     epsI : :obj:`float` or :obj:`list`, optional
         Damping factor(s) for Tikhonov regularization term. If a list of
         :math:`n_{m}` elements is provided, the regularization term will have
-        different strenght for each elastic property
+        different strength for each elastic property
     epsR : :obj:`float`, optional
         Damping factor for additional Laplacian regularization term
         acting on the time and spatial axes of each elastic property
@@ -581,7 +581,7 @@ def PrestackInversion(
         # inversion without spatial regularization
         if explicit:
             if epsI is None and not simultaneous:
-                # solve unregularized equations indipendently trace-by-trace
+                # solve unregularized equations independently trace-by-trace
                 minv = get_lstsq(data)(
                     PPop.A,
                     datar.reshape(n_lins * nt0 * ntheta, nspatprod).squeeze(),
@@ -633,10 +633,10 @@ def PrestackInversion(
     else:
         # Regularizers use time-major models, whilst explicit modelling uses
         # property-major. All problems are setup using the latter convention,
-        # and transposition operators are used to accomodate for the former
+        # and transposition operators are used to accommodate for the former
         if explicit:
             Top = Transpose((nm, nt0, nspatprod), axes=(1, 0, 2), dtype=PPop.dtype)
-        # Create Thicknov regularization
+        # Create Tikhonov regularization
         if epsI is not None:
             if isinstance(epsI, (list, tuple)):
                 if len(epsI) != nm:

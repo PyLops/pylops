@@ -112,7 +112,7 @@ plt.tight_layout()
 # Such elements are generally referred to as *outliers* and can affect the
 # quality of the least-squares solution if not treated with care. In this
 # example we will see how using a L1 solver such as
-# :py:func:`pylops.optimization.sparsity.IRLS` can drammatically improve the
+# :py:func:`pylops.optimization.sparsity.IRLS` can dramatically improve the
 # quality of the estimation of intercept and gradient.
 
 
@@ -175,7 +175,7 @@ plt.plot(
     np.array([t.min(), t.max()]) * xirls[1] + xirls[0],
     "--g",
     lw=4,
-    label=rf"L1 - IRSL: $x_0$ = {xirls[0]:.2f}, $x_1$ = {xirls[1]:.2f}",
+    label=rf"L1 - IRLS: $x_0$ = {xirls[0]:.2f}, $x_1$ = {xirls[1]:.2f}",
 )
 plt.scatter(t, y, c="r", s=70)
 plt.scatter(t, yn, c="g", s=70)

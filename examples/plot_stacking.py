@@ -12,7 +12,7 @@ in a single operator. Such functionalities are used within PyLops as the basis
 for the creation of complex operators as well as in the definition of various
 types of optimization problems with regularization or preconditioning.
 
-Some of this operators naturally lend to embarassingly parallel computations.
+Some of this operators naturally lend to embarrassingly parallel computations.
 Within PyLops we leverage the
 `Multiprocessing <https://docs.python.org/3/library/multiprocessing.html>`_
 module to run multiple processes at the same time evaluating a subset of the
@@ -96,7 +96,7 @@ plt.subplots_adjust(top=0.8)
 
 ###############################################################################
 # If one now wants to have one or more null operators in the stack, it is
-# reccomended to use the :py:class:`pylops.Zero` operator (instead of, for example,
+# recommended to use the :py:class:`pylops.Zero` operator (instead of, for example,
 # a :py:class:`pylops.MatrixMult` filled with a zero matrix); under the hood, a
 # :py:class:`pylops.Zero` operator will be simply by-passed both in the forward and
 # adjoint steps.

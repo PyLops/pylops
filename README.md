@@ -61,7 +61,7 @@ On the other hand, large-scale problems often feature matrices that are prohibit
 PyLops exploits this to represent linear operators not as array of numbers, but by *functions which describe matrix-vector products*.
 
 Indeed, many iterative methods (e.g. cg, lsqr) were designed to not rely on the elements of the matrix, only on the result of matrix-vector products.
-PyLops offers many linear operators (derivatives, convolutions, FFTs and manyh more) as well as solvers for a variety of problems (e.g., least-squares and sparse inversion).
+PyLops offers many linear operators (derivatives, convolutions, FFTs and many more) as well as solvers for a variety of problems (e.g., least-squares and sparse inversion).
 With these two ingredients, PyLops can describe and solve a variety of linear inverse problems which appear in many different areas.
 
 ## Example: A finite-difference operator

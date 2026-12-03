@@ -1,23 +1,32 @@
-exclude: "^docs/"
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
+        exclude: "^docs/"
       - id: end-of-file-fixer
+        exclude: "^docs/"
       - id: mixed-line-ending
+        exclude: "^docs/"
       - id: check-toml
+        exclude: "^docs/"
       - id: check-yaml
+        exclude: "^docs/"
       - id: check-added-large-files
+        exclude: "^docs/"
       - id: check-case-conflict
+        exclude: "^docs/"
       - id: check-merge-conflict
+        exclude: "^docs/"
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.14.14
     hooks:
       - id: ruff-check
         args: [ --fix ]
+        exclude: "^docs/"
       - id: ruff-format
+        exclude: "^docs/"
 
   - repo: https://github.com/astral-sh/uv-pre-commit
     rev: 0.9.28
@@ -29,3 +38,10 @@ repos:
     hooks:
       - id: validate-pyproject
         additional_dependencies: ["validate-pyproject-schema-store[all]"]
+
+  # Spell checking (configuration in cspell.json, project words in
+  # cspell-dictionary.txt). Files to skip are listed in cspell.json.
+  - repo: https://github.com/streetsidesoftware/cspell-cli
+    rev: v10.5.0
+    hooks:
+      - id: cspell

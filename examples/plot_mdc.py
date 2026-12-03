@@ -4,7 +4,7 @@ Multi-Dimensional Convolution
 This example shows how to use the :py:class:`pylops.waveeqprocessing.MDC` operator
 to convolve a 3D kernel with an input seismic data. The resulting data is
 a blurred version of the input data and the problem of removing such blurring
-is reffered to as *Multi-dimensional Deconvolution (MDD)* and its implementation
+is referred to as *Multi-dimensional Deconvolution (MDD)* and its implementation
 is discussed in more details in the **MDD** tutorial.
 """
 import matplotlib.pyplot as plt

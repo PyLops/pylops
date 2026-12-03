@@ -25,7 +25,7 @@ parameter (``kind="datamodel"``) to the solver.
 
 We will now consider a 1D deconvolution problem where the signal is contaminated with Laplace noise.
 We will compare the classical L2-L1 IRLS solver that works optimally under the condition of Gaussian
-noise with the above descrived L1-L1 IRLS solver that is best suited to the case of Laplace noise.
+noise with the above described L1-L1 IRLS solver that is best suited to the case of Laplace noise.
 """
 import random
 

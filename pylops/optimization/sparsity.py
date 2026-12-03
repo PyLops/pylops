@@ -600,8 +600,8 @@ def spgl1(
     r"""Spectral Projected-Gradient for L1 norm.
 
     Solve a constrained system of equations given the operator ``Op``
-    and a sparsyfing transform ``SOp`` aiming to retrive a model that
-    is sparse in the sparsyfing domain.
+    and a sparsifying transform ``SOp`` aiming to retrieve a model that
+    is sparse in the sparsifying domain.
 
     This is a simple wrapper to :py:func:`spgl1.spgl1`
     which is a porting of the well-known

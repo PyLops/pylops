@@ -4,11 +4,11 @@ r"""
 Seismic migration is the process by which seismic data are manipulated to create
 an image of the subsurface reflectivity.
 
-While traditionally solved as the adjont of the demigration operator,
+While traditionally solved as the adjoint of the demigration operator,
 it is becoming more and more common to solve the underlying inverse problem
 in the quest for more accurate and detailed subsurface images.
 
-Indipendently of the choice of the modelling operator (i.e., ray-based or
+Independently of the choice of the modelling operator (i.e., ray-based or
 full wavefield-based), the demigration/migration process can be expressed as
 a linear operator of such a kind:
 

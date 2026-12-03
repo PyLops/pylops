@@ -1036,7 +1036,7 @@ class LinearOperator(_LinearOperator):
 
         The operator in converted into its sparse (CSR) matrix equivalent. In order
         to do so, the operator is applied to series of unit vectors with length equal
-        to the number of coloumns in the original operator.
+        to the number of columns in the original operator.
 
         Returns
         -------
@@ -1204,7 +1204,7 @@ class LinearOperator(_LinearOperator):
                 )
                 raise ValueError(msg)
 
-        # Check if lobpcgc is feasible, raise error otherwise
+        # Check if lobpcg is feasible, raise error otherwise
         square = self.shape[0] == self.shape[1]
         if square and not symmetric and uselobpcg:
             msg = (
@@ -1457,7 +1457,7 @@ class LinearOperator(_LinearOperator):
 
         Note that unless the operator has ``explicit=True``, this is not
         optimal as the entire forward and adjoint passes of the original
-        operator will have to be perfomed. It can however be useful for the
+        operator will have to be performed. It can however be useful for the
         implementation of solvers such as Orthogonal Matching Pursuit (OMP)
         that iteratively build a solution by evaluate only a subset of the
         columns of the operator.

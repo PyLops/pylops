@@ -680,7 +680,7 @@ class AVOLinearModelling(LinearOperator):
         self.G = self.ncp.concatenate(
             [gs.astype(dtype).T[:, self.ncp.newaxis] for gs in Gs], axis=1
         )
-        # add dimensions to G to account for horizonal axes
+        # add dimensions to G to account for horizontal axes
         for _ in range(len(self.spatdims)):
             self.G = self.G[..., np.newaxis]
 

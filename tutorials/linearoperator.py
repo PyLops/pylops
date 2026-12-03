@@ -105,7 +105,7 @@ plt.tight_layout()
 #
 # Once again, after timing these 3 different executions we can
 # see how using ``_rmatvec`` (or ``rmatvec``) will result in the faster
-# computation while ``.H*`` is very unefficient and slow. Note that if the
+# computation while ``.H*`` is very inefficient and slow. Note that if the
 # adjoint has to be applied multiple times it is at least advised to create
 # the adjoint operator by applying ``.H`` only once upfront.
 # Not surprisingly, the linear solvers in scipy and PyLops

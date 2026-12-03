@@ -46,7 +46,7 @@ print(f"Dot-test {np.abs((yy - xx) / ((yy + xx + 1e-15) / 2)):.2e}")
 
 
 ###############################################################################
-# And here is a visual intepretation of what a dot-test is
+# And here is a visual interpretation of what a dot-test is
 gs = pltgs.GridSpec(1, 9)
 fig = plt.figure(figsize=(7, 3))
 ax = plt.subplot(gs[0, 0:2])
@@ -117,10 +117,10 @@ plt.tight_layout()
 # From now on, we can simply use the :py:func:`pylops.utils.dottest` implementation
 # of the dot-test and pass the operator we would like to validate,
 # its size in the model and data spaces and optionally the tolerance we will be
-# accepting for the dot-test to be considered succesfull. Finally we need to
+# accepting for the dot-test to be considered successful. Finally we need to
 # specify if our data or/and model vectors contain complex numbers using the
 # ``complexflag`` parameter. While the dot-test will return ``True`` when
-# succesfull and ``False`` otherwise, we can also ask to print its outcome putting the
+# successful and ``False`` otherwise, we can also ask to print its outcome putting the
 # ``verb`` parameters to ``True``.
 N = 10
 d = np.arange(N)

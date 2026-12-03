@@ -137,7 +137,7 @@ def test_Restriction_1dsignal_negative(par):
 @pytest.mark.parametrize("negative", [False, True])
 def test_Restriction_1dsignal_repeated(par, negative):
     """Dot-test, forward and adjoint for Restriction operator for 1d signal
-    with repeated incides, also expressed as negative equivalents
+    with repeated indices, also expressed as negative equivalents
     (adjoint must sum over them)"""
     np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype

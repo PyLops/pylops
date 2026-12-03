@@ -30,7 +30,7 @@ par2j = {"ny": 21, "nx": 11, "imag": 1j, "dtype": "complex128"}  # overdetermine
 
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1s), (par2s), (par1j), (par2j)])
-def test_Kroneker(par):
+def test_Kronecker(par):
     """Dot-test, inversion and comparison with np.kron for Kronecker operator"""
     np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
@@ -82,7 +82,7 @@ def test_Kroneker(par):
 
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1s), (par2s)])
-def test_Kroneker_Derivative(par):
+def test_Kronecker_Derivative(par):
     """Use Kronecker operator to apply the Derivative operator over one axis
     and compare with FirstDerivative(... axis=axis)
     """
@@ -110,8 +110,8 @@ def test_Kroneker_Derivative(par):
 )
 @pytest.mark.parametrize("par", [(par1), (par2), (par1s), (par2s), (par1j), (par2j)])
 @pytest.mark.parametrize("parallel_kind", ["multiproc", "multithread"])
-def test_Kroneker_multiproc_multithread(par, parallel_kind):
-    """Single and multiprocess/multithreading consistency for Kroneker operator"""
+def test_Kronecker_multiproc_multithread(par, parallel_kind):
+    """Single and multiprocess/multithreading consistency for Kronecker operator"""
     np.random.seed(10)
     nproc = 2
 

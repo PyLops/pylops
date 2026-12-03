@@ -230,9 +230,9 @@ def Radon2D(
     the linear mode fully unitless, users are required to apply additional
     scalings to the :math:`p_x` axis for other relationships:
 
-    - :math:`p_x` should be pre-multipled by :math:`d_x` for the parabolic
+    - :math:`p_x` should be pre-multiplied by :math:`d_x` for the parabolic
       relationship;
-    - :math:`p_x` should be pre-multipled by :math:`(d_t/d_x)^2` for the
+    - :math:`p_x` should be pre-multiplied by :math:`(d_t/d_x)^2` for the
       hyperbolic relationship.
 
     As the adjoint operator can be interpreted as a repeated summation of sets

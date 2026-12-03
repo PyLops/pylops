@@ -15,7 +15,7 @@ plt.close("all")
 
 ###############################################################################
 # Define the input parameters: number of samples of input signal (``N1``,
-# ``N2``, and ``N3``) and lenght of the smoothing filter regression coefficients
+# ``N2``, and ``N3``) and length of the smoothing filter regression coefficients
 # (:math:`n_{smooth,1}`, :math:`n_{smooth,2}` and :math:`n_{smooth,3}`).
 # The input signal is one at the center and zero elsewhere.
 N1, N2, N3 = 11, 21, 15

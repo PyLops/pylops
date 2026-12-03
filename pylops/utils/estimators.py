@@ -296,7 +296,7 @@ def trace_nahutchpp(
     Raises
     ------
     ValueError
-        If ``neval`` not large enough to accomodate ``c1`` and ``c2``.
+        If ``neval`` not large enough to accommodate ``c1`` and ``c2``.
 
     NotImplementedError
         If the ``sampler`` is not one of the available samplers.

@@ -118,7 +118,7 @@ def Interp(
     r"""Interpolation operator.
 
     Apply interpolation along ``axis`` from regularly sampled input
-    vector into fractionary positions ``iava`` using one of the
+    vector into fractional positions ``iava`` using one of the
     following algorithms:
 
     - *Nearest neighbour* interpolation
@@ -215,7 +215,7 @@ def Interp(
     where :math:`\mathbf{l^l}=[\lfloor l_1 \rfloor, \lfloor l_2 \rfloor,\ldots,
     \lfloor l_N \rfloor]` and :math:`\mathbf{l^r}=[\lfloor l_1 \rfloor +1,
     \lfloor l_2 \rfloor +1,\ldots,
-    \lfloor l_N \rfloor +1]` are vectors containing the indeces
+    \lfloor l_N \rfloor +1]` are vectors containing the indices
     of the original array at which samples are taken, and
     :math:`\mathbf{w}=[l_1 - \lfloor l_1 \rfloor, l_2 - \lfloor l_2 \rfloor,
     ..., l_N - \lfloor l_N \rfloor]` are the linear interpolation weights.
@@ -260,7 +260,7 @@ def Interp(
         )
         iava = interpop.iava
 
-    # add dims and dimsd to composite operators (not needed for neareast as
+    # add dims and dimsd to composite operators (not needed for nearest as
     # interpop is a Restriction operator already
     if kind not in {"nearest", "cubic_spline"}:
         interpop = aslinearoperator(interpop)

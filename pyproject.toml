@@ -187,7 +187,7 @@ ignore = [
   "F401",  # imported but unused (re-exports)
   "F403",  # star import used for public API
   "F405",  # name may be undefined from star import
-  "I001",  # allow usorted imports
+  "I001",  # allow unsorted imports
 ]
 "tutorials/*.py" = [
   "E731",  # do not assign a lambda expression, use def
