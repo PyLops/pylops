@@ -45,6 +45,7 @@ def test_Diagonal_size1(par, withdims):
 def test_Diagonal_todense(par, kind):
     """Dot-test and todense for Diagonal operator"""
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
+
     nx, nt = par["nx"], par["nt"]
     dshape = {"1d": nx * nt, "axis0": nx, "axis1": nt, "nd": (nx, nt)}[kind]
     d = (
@@ -65,7 +66,7 @@ def test_Diagonal_todense(par, kind):
     )
 
     Dop1 = LinearOperator(Op=Dop)  # forces calling base todense
-    dense, dense1 = Dop.todense(), Dop1.todense()
+    dense, dense1 = Dop.todense(), Dop1.todense(backend=backend)
     assert dense.shape == (nx * nt, nx * nt)
     assert_array_almost_equal(dense, dense1, decimal=5)
 
