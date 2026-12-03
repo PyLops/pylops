@@ -12,6 +12,7 @@ else:
     backend = "numpy"
 import pytest
 
+from pylops import LinearOperator
 from pylops.basicoperators import Diagonal
 from pylops.optimization.basic import lsqr
 from pylops.utils import dottest
@@ -27,6 +28,46 @@ par1j = {
 }  # complex (cp128)
 
 np.random.seed(10)
+
+
+@pytest.mark.parametrize("par", [(par1), (par1j)])
+@pytest.mark.parametrize("withdims", [False, True])
+def test_Diagonal_size1(par, withdims):
+    """Check error is raised if diag has a single element"""
+    d = np.random.normal(size=1) + par["imag"] * np.random.normal(size=1)
+    dims = (par["nx"], 1) if withdims else None
+    with pytest.raises(ValueError, match="more than one element"):
+        _ = Diagonal(d, dims=dims, axis=1, dtype=par["dtype"])
+
+
+@pytest.mark.parametrize("par", [(par1), (par1s), (par1j)])
+@pytest.mark.parametrize("kind", ["1d", "axis0", "axis1", "nd"])
+def test_Diagonal_todense(par, kind):
+    """Dot-test and todense for Diagonal operator"""
+    dtype = np.empty(0, dtype=par["dtype"]).real.dtype
+    nx, nt = par["nx"], par["nt"]
+    dshape = {"1d": nx * nt, "axis0": nx, "axis1": nt, "nd": (nx, nt)}[kind]
+    d = (
+        np.random.normal(size=dshape) + par["imag"] * np.random.normal(size=dshape)
+    ).astype(par["dtype"])
+
+    if kind in ("axis0", "axis1"):
+        Dop = Diagonal(d, dims=(nx, nt), axis=int(kind[-1]), dtype=par["dtype"])
+    else:
+        Dop = Diagonal(d, dtype=par["dtype"])
+    assert dottest(
+        Dop,
+        nx * nt,
+        nx * nt,
+        complexflag=0 if par["imag"] == 0 else 3,
+        rtol=1e-4 if dtype == np.float32 else 1e-6,
+        backend=backend,
+    )
+
+    Dop1 = LinearOperator(Op=Dop)  # forces calling base todense
+    dense, dense1 = Dop.todense(), Dop1.todense()
+    assert dense.shape == (nx * nt, nx * nt)
+    assert_array_almost_equal(dense, dense1, decimal=5)
 
 
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j)])
