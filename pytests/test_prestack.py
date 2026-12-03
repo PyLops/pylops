@@ -240,6 +240,21 @@ def test_PrestackLinearModelling_wavelets_mismatch(par, explicit):
         PrestackLinearModelling(wavs, thetaw, nt0=par["nt"], explicit=explicit)
 
 
+@pytest.mark.parametrize("par", [(parord1)])
+@pytest.mark.parametrize("linearization", ["akirich", ["akirich", "fatti"]])
+def test_PrestackInversion_m0_mismatch(par, linearization):
+    """Raise if m0 does not match the number of elastic properties of the
+    linearization"""
+    np.random.seed(10)
+
+    m0 = np.random.normal(size=(par["nt"], par["nm"] - 1)).astype(par["dtype"])
+    nlins = 1 if isinstance(linearization, str) else len(linearization)
+    dshape = (par["nt"], ntheta) if nlins == 1 else (nlins, par["nt"], ntheta)
+    d = np.random.normal(size=dshape).astype(par["dtype"])
+    with pytest.raises(ValueError, match="elastic properties"):
+        PrestackInversion(d, theta, wav, m0=m0, linearization=linearization)
+
+
 @pytest.mark.parametrize(
     "par",
     [

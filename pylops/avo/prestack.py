@@ -460,6 +460,19 @@ def PrestackInversion(
         Residual data (i.e., data - background data) of
         size :math:`[n_{t_0} \times n_{\theta} \,(\times n_x \times n_y)]`
 
+    Raises
+    ------
+    NotImplementedError
+        If both ``m0`` and ``linearization`` are ``None``
+    ValueError
+        If the number of elastic properties in ``m0`` differs from that of
+        the chosen ``linearization``
+    ValueError
+        If ``data`` and ``m0`` do not have the same time and space axes
+    ValueError
+        If ``epsI`` is a list whose size differs from the number of elastic
+        properties
+
     Notes
     -----
     The different choices of cost functions and solvers used in the
@@ -475,13 +488,15 @@ def PrestackInversion(
     if m0 is None and linearization is None:
         msg = "Either m0 or linearization must be provided"
         raise NotImplementedError(msg)
-    elif m0 is None:
-        if isinstance(linearization, str):
-            nm = _linearizations[linearization]
-        else:
-            nm = _linearizations[linearization[0]]
-    else:
-        nm = m0.shape[1]
+    nm = _linearizations[
+        linearization if isinstance(linearization, str) else linearization[0]
+    ]
+    if m0 is not None and m0.shape[1] != nm:
+        msg = (
+            f"m0 must have {nm} elastic properties along its second "
+            f"axis for the chosen linearization, got {m0.shape[1]}"
+        )
+        raise ValueError(msg)
 
     data_shape = data.shape
     data_ndim = data.ndim
