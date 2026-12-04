@@ -24,10 +24,14 @@ class Diagonal(LinearOperator):
     Parameters
     ----------
     diag : :obj:`numpy.ndarray`
-        Vector to be used for element-wise multiplication.
+        Array to be used for element-wise multiplication. When ``dims=None``,
+        it can be N-dimensional and the dimensions of the operator are
+        inferred from its shape; otherwise, it must be a vector of size
+        ``dims[axis]``. Must contain more than one element (to scale an
+        operator by a scalar, use ``scalar * Op``).
     dims : :obj:`list`, optional
         Number of samples for each dimension
-        (``None`` if only one dimension is available)
+        (``None`` to infer them from ``diag.shape``)
     axis : :obj:`int`, optional
         .. versionadded:: 2.0.0
 
@@ -53,6 +57,11 @@ class Diagonal(LinearOperator):
         (``True``) or not (``False``).
     shape : :obj:`tuple`
         Operator shape.
+
+    Raises
+    ------
+    ValueError
+        If ``diag`` contains a single element.
 
     Notes
     -----
@@ -82,6 +91,12 @@ class Diagonal(LinearOperator):
         dtype: DTypeLike = "float64",
         name: str = "D",
     ) -> None:
+        if diag.size == 1:
+            msg = (
+                "diag must have more than one element; to scale an operator "
+                "by a scalar use scalar * Op (e.g., scalar * Identity(N))"
+            )
+            raise ValueError(msg)
         self.diag = diag
         self.axis = axis
         origdims = dims
@@ -123,7 +138,7 @@ class Diagonal(LinearOperator):
 
         """
         ncp = get_array_module(self.diag)
-        densemat = ncp.diag(self.diag.squeeze())
+        densemat = ncp.diag(self.diag.ravel())
         return densemat
 
     def todense(self) -> NDArray:
@@ -135,10 +150,6 @@ class Diagonal(LinearOperator):
         densemat : :obj:`numpy.ndarray`
             Dense matrix.
         """
-        if self.diag.ndim == 1:
-            return self.matrix()
-        else:
-            dims = list(self.dims)
-            dims[self.axis] = 1
-            matrix = np.diag(np.tile(self.diag, dims).ravel())
-            return matrix
+        ncp = get_array_module(self.diag)
+        densemat = ncp.diag(ncp.broadcast_to(self.diag, self.dims).ravel())
+        return densemat
