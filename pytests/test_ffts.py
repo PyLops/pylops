@@ -778,20 +778,46 @@ def test_FFT2D_random_complex(par):
         assert_array_almost_equal(x, xadj, decimal=decimal)
         assert_array_almost_equal(x, xinv, decimal=decimal)
 
-        # Dot tests
+        # Dot tests (in low precision the relative tolerance alone is too tight
+        # when the inner product happens to be small)
+        atol = 1e-3 if decimal <= 4 else 1e-6
         nr, nc = FFTop.shape
         assert dottest(
-            FFTop, nr, nc, complexflag=0, rtol=10 ** (-decimal), backend=backend
+            FFTop,
+            nr,
+            nc,
+            complexflag=0,
+            rtol=10 ** (-decimal),
+            atol=atol,
+            backend=backend,
         )
         assert dottest(
-            FFTop, nr, nc, complexflag=2, rtol=10 ** (-decimal), backend=backend
+            FFTop,
+            nr,
+            nc,
+            complexflag=2,
+            rtol=10 ** (-decimal),
+            atol=atol,
+            backend=backend,
         )
         if np.issubdtype(dtype, np.complexfloating):
             assert dottest(
-                FFTop, nr, nc, complexflag=1, rtol=10 ** (-decimal), backend=backend
+                FFTop,
+                nr,
+                nc,
+                complexflag=1,
+                rtol=10 ** (-decimal),
+                atol=atol,
+                backend=backend,
             )
             assert dottest(
-                FFTop, nr, nc, complexflag=3, rtol=10 ** (-decimal), backend=backend
+                FFTop,
+                nr,
+                nc,
+                complexflag=3,
+                rtol=10 ** (-decimal),
+                atol=atol,
+                backend=backend,
             )
 
 

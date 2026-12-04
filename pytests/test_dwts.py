@@ -89,6 +89,7 @@ def test_DWT_1dsignal(par):
         DWTop.shape[1],
         complexflag=0 if par["imag"] == 0 else 3,
         rtol=1e-4 if dtype == np.float32 else 1e-6,
+        atol=1e-3 if dtype == np.float32 else 1e-6,
     )
 
     y = DWTop * x
@@ -127,6 +128,7 @@ def test_DWT_2dsignal(par, axis):
         DWTop.shape[1],
         complexflag=0 if par["imag"] == 0 else 3,
         rtol=1e-4 if dtype == np.float32 else 1e-6,
+        atol=1e-3 if dtype == np.float32 else 1e-6,
     )
 
     y = DWTop * x.ravel()
@@ -166,6 +168,7 @@ def test_DWT_3dsignal(par, axis):
         DWTop.shape[1],
         complexflag=0 if par["imag"] == 0 else 3,
         rtol=1e-4 if dtype == np.float32 else 1e-6,
+        atol=1e-3 if dtype == np.float32 else 1e-6,
     )
 
     y = DWTop * x.ravel()
@@ -203,6 +206,7 @@ def test_DWT2D_2dsignal(par):
         DWTop.shape[1],
         complexflag=0 if par["imag"] == 0 else 3,
         rtol=1e-4 if dtype == np.float32 else 1e-6,
+        atol=1e-3 if dtype == np.float32 else 1e-6,
     )
 
     y = DWTop * x.ravel()
@@ -243,6 +247,7 @@ def test_DWT2D_3dsignal(par, axes):
         DWTop.shape[1],
         complexflag=0 if par["imag"] == 0 else 3,
         rtol=1e-4 if dtype == np.float32 else 1e-6,
+        atol=1e-3 if dtype == np.float32 else 1e-6,
     )
 
     y = DWTop * x.ravel()
@@ -282,6 +287,7 @@ def test_DWTND_3dsignal(par):
         DWTop.shape[1],
         complexflag=0 if par["imag"] == 0 else 3,
         rtol=1e-4 if dtype == np.float32 else 1e-6,
+        atol=1e-3 if dtype == np.float32 else 1e-6,
     )
 
     y = DWTop * x.ravel()
@@ -324,6 +330,7 @@ def test_DWTND_4dsignal(par, axes):
         DWTop.shape[1],
         complexflag=0 if par["imag"] == 0 else 3,
         rtol=1e-4 if dtype == np.float32 else 1e-6,
+        atol=1e-3 if dtype == np.float32 else 1e-6,
     )
 
     y = DWTop * x.ravel()
