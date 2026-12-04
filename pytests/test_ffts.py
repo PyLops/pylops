@@ -321,7 +321,7 @@ def test_unknown_engine(par):
 @pytest.mark.parametrize("engine", ["numpy", "scipy", "fftw", "mkl_fft"])
 @pytest.mark.parametrize("opname", ["FFT", "FFT2D", "FFTND"])
 @pytest.mark.parametrize("scalar", [2, 2.0])
-def test_scalar_division(engine, opname, scalar):
+def test_scalar_division(engine, opname, scalar, skip_fftw_with_mkl):
     """Check that dividing by a scalar scales the operator, like ``Op * (1 / a)``,
     instead of applying its inverse to the scalar
     """
@@ -333,6 +333,7 @@ def test_scalar_division(engine, opname, scalar):
         pytest.skip("scipy does not work with CuPy arrays")
     if engine == "fftw" and opname != "FFT":
         pytest.skip("FFT2D and FFTND have no fftw engine")
+    skip_fftw_with_mkl(engine)
     if opname == "FFT":
         Op = FFT(dims=(8,), nfft=8, engine=engine)
     elif opname == "FFT2D":
@@ -367,7 +368,8 @@ pars_fft_small_real = [
 
 
 @pytest.mark.parametrize("par", pars_fft_small_real)
-def test_FFT_small_real(par):
+def test_FFT_small_real(par, skip_fftw_with_mkl):
+    skip_fftw_with_mkl(par["engine"])
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
     np.random.seed(5)
@@ -446,7 +448,8 @@ pars_fft_random_real = [
     reason="Dot-test failure with CuPy enabled when running entire test suite",
 )
 @pytest.mark.parametrize("par", pars_fft_random_real)
-def test_FFT_random_real(par):
+def test_FFT_random_real(par, skip_fftw_with_mkl):
+    skip_fftw_with_mkl(par["engine"])
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
     np.random.seed(5)
@@ -504,7 +507,8 @@ pars_fft_small_cpx = [
 
 
 @pytest.mark.parametrize("par", pars_fft_small_cpx)
-def test_FFT_small_complex(par):
+def test_FFT_small_complex(par, skip_fftw_with_mkl):
+    skip_fftw_with_mkl(par["engine"])
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
     np.random.seed(5)
@@ -578,7 +582,8 @@ pars_fft_random_cpx = [
 
 
 @pytest.mark.parametrize("par", pars_fft_random_cpx)
-def test_FFT_random_complex(par):
+def test_FFT_random_complex(par, skip_fftw_with_mkl):
+    skip_fftw_with_mkl(par["engine"])
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
     np.random.seed(5)
@@ -1083,11 +1088,12 @@ def test_FFTND_small_complex(par):
         (par5t),
     ],
 )
-def test_FFT_1dsignal(par):
+def test_FFT_1dsignal(par, skip_fftw_with_mkl):
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
     if par["engine"] == "fftw" and backend == "cupy":
         pytest.skip("fftw does not work with CuPy arrays")
+    skip_fftw_with_mkl(par["engine"])
     np.random.seed(5)
     """Dot-test and inversion for FFT operator for 1d signal"""
     decimal = 3 if np.real(np.ones(1, par["dtype"])).dtype == np.float32 else 8
@@ -1201,7 +1207,7 @@ def test_FFT_1dsignal(par):
         (par5t),
     ],
 )
-def test_FFT_2dsignal(par):
+def test_FFT_2dsignal(par, skip_fftw_with_mkl):
     """Dot-test and inversion for fft operator for 2d signal
     (fft on single dimension)
     """
@@ -1209,6 +1215,7 @@ def test_FFT_2dsignal(par):
         pytest.skip("mkl_fft is not installed")
     if par["engine"] == "fftw" and backend == "cupy":
         pytest.skip("fftw does not work with CuPy arrays")
+    skip_fftw_with_mkl(par["engine"])
     np.random.seed(5)
     decimal = 3 if np.real(np.ones(1, par["dtype"])).dtype == np.float32 else 8
 
@@ -1420,7 +1427,7 @@ def test_FFT_2dsignal(par):
         (par5t),
     ],
 )
-def test_FFT_3dsignal(par):
+def test_FFT_3dsignal(par, skip_fftw_with_mkl):
     """Dot-test and inversion for fft operator for 3d signal
     (fft on single dimension)
     """
@@ -1428,6 +1435,7 @@ def test_FFT_3dsignal(par):
         pytest.skip("mkl_fft is not installed")
     if par["engine"] == "fftw" and backend == "cupy":
         pytest.skip("fftw does not work with CuPy arrays")
+    skip_fftw_with_mkl(par["engine"])
     np.random.seed(5)
     decimal = 3 if np.real(np.ones(1, par["dtype"])).dtype == np.float32 else 8
 

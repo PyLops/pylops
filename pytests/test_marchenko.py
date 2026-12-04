@@ -98,8 +98,9 @@ par4 = {"niter": 10, "prescaled": False, "fftengine": "fftw", "kwargs_fft": None
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_Marchenko_freq(par, dtype):
+def test_Marchenko_freq(par, dtype, skip_fftw_with_mkl):
     """Solve marchenko equations using input Rs in frequency domain"""
+    skip_fftw_with_mkl(par["fftengine"])
     dtypec = (np.empty(0, dtype=dtype) + 1j * np.empty(0, dtype=dtype)).dtype
 
     if par["prescaled"]:
