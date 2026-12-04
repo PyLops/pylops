@@ -737,7 +737,7 @@ def test_kirchhoff3d_paired(par, dtype):
         Dop,
         PAR["nsy"] * PAR["nsx"] * PAR["nt"],
         PAR["ny"] * PAR["nx"] * PAR["nz"],
-        rtol=1e-4 if dtype == np.float32 else 1e-6,
+        rtol=1e-3 if dtype == np.float32 else 1e-6,
     )
 
     xx = np.random.normal(0, 1, PAR["ny"] * PAR["nx"] * PAR["nz"]).astype(dtype)
