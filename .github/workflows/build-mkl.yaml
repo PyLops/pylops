@@ -31,20 +31,18 @@ jobs:
           cache-dependency-glob: .github/intel/uv.lock
       - name: Install the locked Intel environment
         run: uv sync --project .github/intel --locked
-      - name: Check Intel NumPy and FFT backends
+      - name: Check Intel NumPy and MKL FFT
         run: |
           uv run --project .github/intel --no-sync python - <<'PY'
           import mkl
           import mkl_fft
           import numpy as np
-          import pyfftw
 
           blas = np.show_config(mode="dicts")["Build Dependencies"]["blas"]
           assert "mkl" in blas["name"].lower(), blas
           samples = np.arange(8, dtype=float)
           reference = np.fft.fft(samples)
           np.testing.assert_allclose(mkl_fft.fft(samples), reference)
-          np.testing.assert_allclose(pyfftw.interfaces.numpy_fft.fft(samples), reference)
           PY
       - name: Tests with pytest
         run: uv run --project .github/intel --no-sync pytest --color=yes pytests/
