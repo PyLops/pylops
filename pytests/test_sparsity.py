@@ -364,7 +364,7 @@ def test_ISTA_FISTA_adaptive_shrinkage(solver, par, preallocate):
     expected = np.maximum(magnitude - shrinkage, 0) * data / magnitude
     assert_array_almost_equal(result, expected)
     assert iterations == 2
-    assert bool(np.all(np.isfinite(cost)))
+    assert npp.all(npp.isfinite(cost))
 
 
 @pytest.mark.parametrize("solver", [ista, fista])
