@@ -27,8 +27,6 @@ from pylops.optimization.basic import lsqr
 from pylops.utils import dottest
 from pylops.utils.backend import to_numpy
 
-np.random.seed(0)
-
 # Create medium parameters for single contrast
 vp1, vs1, rho1 = 2200.0, 1300.0, 2000  # upper medium
 vp0, vs0, rho0 = 2300.0, 1400.0, 2100  # lower medium

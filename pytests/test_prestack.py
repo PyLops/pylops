@@ -24,8 +24,6 @@ from pylops.optimization.basic import lsqr
 from pylops.utils import dottest
 from pylops.utils.wavelets import ricker
 
-np.random.seed(10)
-
 # params
 dt0 = 0.004
 ntwav = 41
@@ -232,7 +230,6 @@ parwav3 = {"nt": 31, "ntheta": 4, "nwav": 6, "dtype": "float64"}
 @pytest.mark.parametrize("explicit", [False, True])
 def test_PrestackLinearModelling_wavelets_mismatch(par, explicit):
     """Raise if the number of wavelets differs from the number of angles"""
-    np.random.seed(10)
 
     thetaw = np.linspace(5, 40, par["ntheta"], dtype=par["dtype"])
     wavs = np.random.normal(size=(par["ntheta"] - 1, par["nwav"])).astype(par["dtype"])
@@ -245,7 +242,6 @@ def test_PrestackLinearModelling_wavelets_mismatch(par, explicit):
 def test_PrestackInversion_m0_mismatch(par, linearization):
     """Raise if m0 does not match the number of elastic properties of the
     linearization"""
-    np.random.seed(10)
 
     m0 = np.random.normal(size=(par["nt"], par["nm"] - 1)).astype(par["dtype"])
     nlins = 1 if isinstance(linearization, str) else len(linearization)
@@ -390,7 +386,6 @@ def test_PrestackLinearModelling_wavelets(par, spatdims, nspat, kind, linearizat
     """Dot-test, comparison of dense vs lop implementation and with an
     independent modelling for PrestackLinearModelling with one wavelet per angle
     """
-    np.random.seed(10)
 
     nt, nth, nwav, dtype = par["nt"], par["ntheta"], par["nwav"], par["dtype"]
     nm = _linearizations[linearization]
@@ -624,7 +619,6 @@ def test_PrestackWaveletModelling(par, dtype):
 @pytest.mark.parametrize("background", [False, True])
 def test_PrestackInversion_l2_explicit_chained(par, epsI, background):
     """Explicit and chained PrestackInversion with L2 regularizers agree"""
-    np.random.seed(10)
 
     shape = (par["nt"], par["nm"], *par["spatdims"])
     PPop = PrestackLinearModelling(
@@ -652,7 +646,6 @@ def test_PrestackInversion_l2_explicit_chained(par, epsI, background):
 @pytest.mark.parametrize("epsI", [0.1, [0.1, 0.2, 0.3]])
 def test_PrestackInversion_l1_explicit_chained(par, epsI):
     """Explicit and chained PrestackInversion with L1 regularizers agree"""
-    np.random.seed(10)
 
     shape = (par["nt"], par["nm"], *par["spatdims"])
     PPop = PrestackLinearModelling(
@@ -777,7 +770,6 @@ def test_PrestackInversion_repeated_wavelets(par, explicit):
     """PrestackInversion with a 1d wavelet and the same wavelet repeated for
     all angles agree
     """
-    np.random.seed(10)
 
     nt, nth, nwav, dtype = par["nt"], par["ntheta"], par["nwav"], par["dtype"]
     thetaw = np.linspace(5, 40, nth, dtype=dtype)

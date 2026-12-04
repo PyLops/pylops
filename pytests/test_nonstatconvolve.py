@@ -197,7 +197,7 @@ def test_NonStationaryConvolve1D(par, dtype):
 
         x = np.zeros(par["nx"], dtype=dtype)
         x[par["nx"] // 2] = 1.0
-        
+
         y = Cop * x
         xadj = Cop.H * y
         xlsqr = lsqr(
@@ -262,7 +262,6 @@ def test_NonStationaryConvolve1D(par, dtype):
 def test_StationaryConvolve1D(par):
     """Check that Convolve1D and NonStationaryConvolve1D return same result for
     stationary filter"""
-    np.random.seed(10)
     Cop = NonStationaryConvolve1D(
         dims=par["nx"],
         hs=h1stat,

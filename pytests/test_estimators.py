@@ -33,7 +33,6 @@ pars_hutchpp = [
 @pytest.mark.parametrize("par", pars_hutchinson)
 def test_trace_hutchison(par):
     """Test Hutchinson estimator."""
-    np.random.seed(10)
     n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
 
     A = np.random.randn(n, n).astype(dtype)
@@ -62,7 +61,6 @@ def test_trace_hutchison(par):
 @pytest.mark.parametrize("par", pars_hutchpp)
 def test_trace_hutchpp(par):
     """Test Hutch++ estimator."""
-    np.random.seed(10)
     n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
 
     A = np.random.randn(n, n).astype(dtype)
@@ -89,7 +87,6 @@ def test_trace_hutchpp(par):
 @pytest.mark.parametrize("par", pars_hutchpp)
 def test_trace_nahutchpp(par):
     """Test NA-Hutch++ estimator."""
-    np.random.seed(10)
     n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
 
     A = np.random.randn(n, n).astype(dtype)

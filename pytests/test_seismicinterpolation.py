@@ -8,8 +8,6 @@ from pylops.utils.seismicevents import linear2d, linear3d, makeaxis
 from pylops.utils.wavelets import ricker
 from pylops.waveeqprocessing.seismicinterpolation import SeismicInterpolation
 
-np.random.seed(5)
-
 # avoid timeout in travis and azure-pipeline(linux) for numba
 # if multiprocessing.cpu_count() >= 4:
 #    engine = 'numba'
@@ -156,7 +154,7 @@ def test_SeismicInterpolation2d(par):
         taxis=taxis,
         engine=engine,
         dottest=True,
-        **par["kwargs"]
+        **par["kwargs"],
     )
     assert np.linalg.norm(x2d - xinv) / np.linalg.norm(xinv) < 2e-1
 
@@ -177,7 +175,7 @@ def test_SeismicInterpolation3d(par):
         taxis=taxis,
         engine=engine,
         dottest=True,
-        **par["kwargs"]
+        **par["kwargs"],
     )
     # remove edges before checking inversion if using sliding windows
     if par["kind"] == "sliding":

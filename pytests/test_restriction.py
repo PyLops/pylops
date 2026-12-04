@@ -80,7 +80,6 @@ def test_Restriction_iava_out_of_bounds(par):
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j), (par2), (par2s), (par2j)])
 def test_Restriction_1dsignal(par):
     """Dot-test, forward and adjoint for Restriction operator for 1d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     Nsub = int(np.round(par["nx"] * perc_subsampling))
@@ -111,7 +110,6 @@ def test_Restriction_1dsignal(par):
 def test_Restriction_1dsignal_negative(par):
     """Forward and adjoint for Restriction operator for 1d signal with negative
     indices must match those of the equivalent positive indices"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     Nsub = int(np.round(par["nx"] * perc_subsampling))
@@ -139,7 +137,6 @@ def test_Restriction_1dsignal_repeated(par, negative):
     """Dot-test, forward and adjoint for Restriction operator for 1d signal
     with repeated indices, also expressed as negative equivalents
     (adjoint must sum over them)"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     Nsub = int(np.round(par["nx"] * perc_subsampling))
@@ -183,7 +180,6 @@ def test_Restriction_1dsignal_repeated(par, negative):
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j), (par2), (par2s), (par2j)])
 def test_Restriction_2dsignal(par):
     """Dot-test, forward and adjoint for Restriction operator for 2d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = np.ones((par["nx"], par["nt"]), dtype=dtype) + par["imag"] * np.ones(
@@ -248,7 +244,6 @@ def test_Restriction_2dsignal(par):
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j), (par2), (par2s), (par2j)])
 def test_Restriction_3dsignal(par):
     """Dot-test, forward and adjoint for Restriction operator for 3d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = np.ones((par["ny"], par["nx"], par["nt"]), dtype=dtype) + par["imag"] * np.ones(

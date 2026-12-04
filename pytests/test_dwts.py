@@ -41,8 +41,6 @@ par4 = {
     "dtype": "complex128",
 }  # complex (cp128)
 
-np.random.seed(10)
-
 
 @pytest.mark.skipif(
     int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
