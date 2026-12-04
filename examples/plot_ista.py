@@ -192,3 +192,36 @@ ax.set_xlabel("Iteration")
 ax.legend()
 ax.grid(True, which="both")
 plt.tight_layout()
+
+###############################################################################
+# Adaptive FISTA
+# --------------
+# Reweighting the shrinkage after each iteration can reduce the bias on large
+# reflector amplitudes while suppressing small coefficients. Compare the
+# reflectivity errors with the same damping and step size, since the solvers
+# minimize different regularization penalties.
+#
+# This example follows the sparse deconvolution experiment in the
+# `PyLops Transform tutorial <https://github.com/PyLops/pylops_transform2022/blob/main/Decon.ipynb>`_.
+
+alpha = 0.95 / np.linalg.norm(Cop.todense(), 2) ** 2
+fig, axes = plt.subplots(1, 2, figsize=(11, 3), sharey=True)
+for ax, data, title in zip(axes, (y, yn), ("Noise-free", "Noisy"), strict=True):
+    for adaptive, label in ((False, "FISTA"), (True, "Adaptive FISTA")):
+        errors = []
+        pylops.optimization.sparsity.fista(
+            Cop,
+            data,
+            niter=200,
+            eps=0.05,
+            alpha=alpha,
+            adaptive=adaptive,
+            callback=lambda model, errors=errors: errors.append(
+                np.linalg.norm(x - model)
+            ),
+        )
+        ax.semilogy(np.arange(1, len(errors) + 1), errors, label=label)
+    ax.set(title=title, xlabel="Iteration")
+    ax.legend()
+axes[0].set_ylabel("Reflectivity error")
+plt.tight_layout()

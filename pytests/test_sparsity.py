@@ -345,6 +345,35 @@ def test_ISTA_FISTA_unknown_threshkind():
         _ = fista(Identity(5), np.ones(5), 10, threshkind="foo")
 
 
+@pytest.mark.parametrize("solver", [ista, fista])
+@pytest.mark.parametrize("par", [par1, par1j])
+@pytest.mark.parametrize("preallocate", [False, True])
+def test_ISTA_FISTA_adaptive_shrinkage(solver, par, preallocate):
+    """The optional shrinkage weights come from the previous model."""
+    size = par["nx"]
+    data = np.linspace(0.025, 1.25, size).astype(par["dtype"])
+    if par["imag"]:
+        data *= par["imag"]
+    op = Identity(size, dtype=par["dtype"])
+    first, _, _ = solver(op, data, niter=1, eps=0.1, alpha=1.0)
+    result, iterations, cost = solver(
+        op, data, niter=2, eps=0.1, alpha=1.0, adaptive=True, preallocate=preallocate
+    )
+    magnitude = np.abs(data)
+    shrinkage = 0.05 / (np.abs(first) + 0.01)
+    expected = np.maximum(magnitude - shrinkage, 0) * data / magnitude
+    assert_array_almost_equal(result, expected)
+    assert iterations == 2
+    assert bool(np.all(np.isfinite(cost)))
+
+
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_adaptive_requires_soft_threshold(solver):
+    """Adaptive coefficients need soft thresholding."""
+    with pytest.raises(ValueError, match="soft"):
+        solver(Identity(5), np.ones(5), alpha=1.0, adaptive=True, threshkind="hard")
+
+
 @pytest.mark.parametrize("dtype", ["float64", "complex128"])
 @pytest.mark.parametrize("preallocate", [False, True])
 @pytest.mark.parametrize("nrhs", [None, 2])
