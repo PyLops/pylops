@@ -918,7 +918,7 @@ class Kirchhoff(LinearOperator):
         for ii in prange(ni):
             trav_srcsii = trav_srcs[ii]
             trav_recsii = trav_recs[ii]
-            for isrc in prange(ns):
+            for isrc in range(ns):
                 trav_srcii = trav_srcsii[isrc]
                 for irec in range(nrs):
                     trav_recii = trav_recsii[irec + ipair * isrc]

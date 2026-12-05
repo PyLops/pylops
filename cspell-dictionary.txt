@@ -492,6 +492,7 @@ interp
 interpop
 interpspline
 invreshape
+ipair
 irec
 irecplot
 ireg

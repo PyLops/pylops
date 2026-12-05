@@ -199,7 +199,9 @@ class NonStationaryConvolve2D(LinearOperator):
 
     def _register_multiplications(self, engine: str) -> None:
         if engine == "numba":
-            numba_opts = dict(nopython=True, fastmath=True, nogil=True, parallel=True)
+            numba_opts = dict(
+                nopython=True, fastmath=True, nogil=True, parallel=parallel
+            )
             self._mvrmv = jit(**numba_opts)(self._matvec_rmatvec)
         elif engine == "cuda":
             self._mvrmv = _matvec_rmatvec_cuda_call
@@ -453,7 +455,9 @@ class NonStationaryFilters2D(LinearOperator):
 
     def _register_multiplications(self, engine: str) -> None:
         if engine == "numba":
-            numba_opts = dict(nopython=True, fastmath=True, nogil=True, parallel=True)
+            numba_opts = dict(
+                nopython=True, fastmath=True, nogil=True, parallel=parallel
+            )
             self._mv = jit(**numba_opts)(self.__matvec)
             self._rmv = jit(**numba_opts)(self.__rmatvec)
         elif engine == "cuda":

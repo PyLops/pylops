@@ -193,7 +193,9 @@ class NonStationaryConvolve3D(LinearOperator):
 
     def _register_multiplications(self, engine: str) -> None:
         if engine == "numba":
-            numba_opts = dict(nopython=True, fastmath=True, nogil=True, parallel=True)
+            numba_opts = dict(
+                nopython=True, fastmath=True, nogil=True, parallel=parallel
+            )
             self._mvrmv = jit(**numba_opts)(self._matvec_rmatvec)
         elif engine == "cuda":
             self._mvrmv = _matvec_rmatvec_cuda_call
