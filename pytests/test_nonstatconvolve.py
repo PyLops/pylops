@@ -281,14 +281,19 @@ def test_StationaryConvolve1D(par):
 
 @pytest.mark.parametrize("par", [(par_2d)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_NonStationaryConvolve2D(par, dtype):
+@pytest.mark.parametrize("engine", ["numpy", "numba"])
+def test_NonStationaryConvolve2D(par, dtype, engine):
     """Dot-test and inversion for NonStationaryConvolve2D operator"""
+    if backend == "cupy":
+        if engine == "numpy":
+            pytest.skip("engine=numpy not supported with CuPy arrays")
+        engine = "cuda"
     Cop = NonStationaryConvolve2D(
         dims=(par["nx"], par["nz"]),
         hs=h2ns.astype(dtype),
         ihx=(int(par["nx"] // 4), int(2 * par["nx"] // 4), int(3 * par["nx"] // 4)),
         ihz=(int(par["nz"] // 4), int(3 * par["nz"] // 4)),
-        engine="numpy" if backend == "numpy" else "cuda",
+        engine=engine,
         dtype=dtype,
     )
     assert dottest(
@@ -324,15 +329,20 @@ def test_NonStationaryConvolve2D(par, dtype):
 
 
 @pytest.mark.parametrize("par", [(par_2d)])
-def test_StationaryConvolve2D(par):
+@pytest.mark.parametrize("engine", ["numpy", "numba"])
+def test_StationaryConvolve2D(par, engine):
     """Check that Convolve2D and NonStationaryConvolve2D return same result for
     stationary filter"""
+    if backend == "cupy":
+        if engine == "numpy":
+            pytest.skip("engine=numpy not supported with CuPy arrays")
+        engine = "cuda"
     Cop = NonStationaryConvolve2D(
         dims=(par["nx"], par["nz"]),
         hs=h2stat,
         ihx=(int(par["nx"] // 4), int(2 * par["nx"] // 4), int(3 * par["nx"] // 4)),
         ihz=(int(par["nz"] // 4), int(3 * par["nz"] // 4)),
-        engine="numpy" if backend == "numpy" else "cuda",
+        engine=engine,
         dtype="float64",
     )
     Cop_stat = Convolve2D(
@@ -424,15 +434,20 @@ def test_NonStationaryFilters2D(par, dtype):
 
 @pytest.mark.parametrize("par", [(par_2d)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_NonStationaryConvolve3D(par, dtype):
+@pytest.mark.parametrize("engine", ["numpy", "numba"])
+def test_NonStationaryConvolve3D(par, dtype, engine):
     """Dot-test and inversion for NonStationaryConvolve3D operator"""
+    if backend == "cupy":
+        if engine == "numpy":
+            pytest.skip("engine=numpy not supported with CuPy arrays")
+        engine = "cuda"
     Cop = NonStationaryConvolve3D(
         dims=(par["nx"], par["nx"], par["nz"]),
         hs=h3ns.astype(dtype),
         ihx=(int(par["nx"] // 4), int(3 * par["nx"] // 4)),
         ihy=(int(par["nx"] // 4), int(3 * par["nx"] // 4)),
         ihz=(int(par["nz"] // 4), int(3 * par["nz"] // 4)),
-        engine="numpy" if backend == "numpy" else "cuda",
+        engine=engine,
         dtype=dtype,
     )
     assert dottest(
@@ -470,16 +485,21 @@ def test_NonStationaryConvolve3D(par, dtype):
 
 
 @pytest.mark.parametrize("par", [(par_2d)])
-def test_StationaryConvolve3D(par):
+@pytest.mark.parametrize("engine", ["numpy", "numba"])
+def test_StationaryConvolve3D(par, engine):
     """Check that Convolve3D and NonStationaryConvolve3D return same result for
     stationary filter"""
+    if backend == "cupy":
+        if engine == "numpy":
+            pytest.skip("engine=numpy not supported with CuPy arrays")
+        engine = "cuda"
     Cop = NonStationaryConvolve3D(
         dims=(par["nx"], par["nx"], par["nz"]),
         hs=h3stat,
         ihx=(int(par["nx"] // 4), int(3 * par["nx"] // 4)),
         ihy=(int(par["nx"] // 4), int(3 * par["nx"] // 4)),
         ihz=(int(par["nz"] // 4), int(3 * par["nz"] // 4)),
-        engine="numpy" if backend == "numpy" else "cuda",
+        engine=engine,
         dtype="float64",
     )
     Cop_stat = ConvolveND(
