@@ -141,6 +141,9 @@ class NonStationaryConvolve3D(LinearOperator):
         if engine not in ["numpy", "numba", "cuda"]:
             msg = "`engine` must be numpy or numba or cuda"
             raise ValueError(msg)
+        if engine == "numba" and jit_message is not None:
+            logger.warning(jit_message)
+            engine = "numpy"
         if hs.shape[3] % 2 == 0 or hs.shape[4] % 2 == 0 or hs.shape[5] % 2 == 0:
             msg = "The filters `hs` must have odd length"
             raise ValueError(msg)
@@ -195,7 +198,7 @@ class NonStationaryConvolve3D(LinearOperator):
         self._register_multiplications(engine)
 
     def _register_multiplications(self, engine: str) -> None:
-        if engine == "numba" and jit_message is None:
+        if engine == "numba":
             numba_opts = dict(
                 nopython=True, fastmath=True, nogil=True, parallel=parallel
             )
@@ -203,9 +206,6 @@ class NonStationaryConvolve3D(LinearOperator):
         elif engine == "cuda":
             self._mvrmv = _matvec_rmatvec_cuda_call
         else:
-            if engine == "numba":
-                logger.warning(jit_message)
-                self.engine = "numpy"
             self._mvrmv = self._matvec_rmatvec
 
     @staticmethod
