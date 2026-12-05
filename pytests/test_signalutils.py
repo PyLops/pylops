@@ -44,9 +44,6 @@ par4j = {
 }  # even sign, even filt, complex
 
 
-np.random.seed(10)
-
-
 def _plane_wave_2d(x, y, f, c, theta):
     """2D Plane wave modelling"""
     # Define x-y grid

@@ -27,8 +27,6 @@ par1j = {
     "dtype": "complex128",
 }  # complex (cp128)
 
-np.random.seed(10)
-
 
 @pytest.mark.parametrize("par", [(par1), (par1j)])
 @pytest.mark.parametrize("withdims", [False, True])

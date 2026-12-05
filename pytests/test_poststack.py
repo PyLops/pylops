@@ -18,8 +18,6 @@ from pylops.avo.poststack import PoststackInversion, PoststackLinearModelling
 from pylops.utils import dottest
 from pylops.utils.wavelets import ricker
 
-np.random.seed(10)
-
 # params
 dt0 = 0.004
 ntwav = 41

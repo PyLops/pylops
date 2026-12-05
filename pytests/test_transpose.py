@@ -20,8 +20,6 @@ par1 = {"ny": 21, "nx": 11, "nt": 20, "imag": 0, "dtype": "float64"}  # real (fp
 par1s = {"ny": 21, "nx": 11, "nt": 20, "imag": 0, "dtype": "float32"}  # real (fp32)
 par1j = {"ny": 21, "nx": 11, "nt": 20, "imag": 1j, "dtype": "complex128"}  # complex
 
-np.random.seed(10)
-
 
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j)])
 def test_Transpose_2dsignal(par):

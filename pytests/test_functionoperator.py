@@ -46,7 +46,6 @@ for nr, nc, dtype in itertools.product(*PARS_LISTS):
 @pytest.mark.parametrize("par", PARS)
 def test_FunctionOperator(par):
     """Dot-test and inversion for FunctionOperator operator."""
-    np.random.seed(10)
     G = (
         np.random.normal(0, 1, (par["nr"], par["nc"]))
         + np.random.normal(0, 1, (par["nr"], par["nc"])) * par["imag"]
@@ -108,7 +107,6 @@ def test_FunctionOperator_NoAdjoint(par):
     """Forward and adjoint for FunctionOperator operator where the adjoint
     is not implemented.
     """
-    np.random.seed(10)
     G = (
         np.random.normal(0, 1, (par["nr"], par["nc"]))
         + np.random.normal(0, 1, (par["nr"], par["nc"])) * par["imag"]

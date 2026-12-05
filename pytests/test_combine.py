@@ -70,7 +70,6 @@ def test_HStack_inconsistent_rows(par):
 @pytest.mark.parametrize("par", [(par1), (par2), (par1s), (par2s), (par1j), (par2j)])
 def test_VStack(par):
     """Dot-test and inversion for VStack operator"""
-    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     G1 = np.random.normal(0, 10, (par["ny"], par["nx"])).astype(dtype) + par[
@@ -167,7 +166,6 @@ def test_VStack(par):
 @pytest.mark.parametrize("par", [(par2), (par2s), (par2j)])
 def test_HStack(par):
     """Dot-test and inversion for HStack operator with numpy array as input"""
-    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     G1 = np.random.normal(0, 10, (par["ny"], par["nx"])).astype(dtype) + par[
@@ -265,7 +263,6 @@ def test_HStack(par):
 @pytest.mark.parametrize("par", [(par1), (par2), (par1s), (par2s), (par1j), (par2j)])
 def test_Block(par):
     """Dot-test and inversion for Block operator"""
-    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     G11 = np.random.normal(0, 10, (par["ny"], par["nx"])).astype(dtype) + par[
@@ -388,7 +385,6 @@ def test_Block(par):
 @pytest.mark.parametrize("par", [(par1), (par2), (par1s), (par2s), (par1j), (par2j)])
 def test_BlockDiag(par):
     """Dot-test and inversion for BlockDiag operator"""
-    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     G1 = np.random.normal(0, 10, (par["ny"], par["nx"])).astype(dtype) + par[
@@ -469,7 +465,6 @@ def test_BlockDiag(par):
 @pytest.mark.parametrize("parallel_kind", ["multiproc", "multithread"])
 def test_VStack_multiproc_multithread(par, parallel_kind):
     """Single and multiprocess/multithreading consistency for VStack operator"""
-    np.random.seed(0)
     nproc = 2
     G = np.random.normal(0, 10, (par["ny"], par["nx"])).astype(par["dtype"])
     x = np.ones(par["nx"]) + par["imag"] * np.ones(par["nx"])
@@ -505,7 +500,6 @@ def test_VStack_multiproc_multithread(par, parallel_kind):
 @pytest.mark.parametrize("parallel_kind", ["multiproc", "multithread"])
 def test_HStack_multiproc_multithread(par, parallel_kind):
     """Single and multiprocess/multithreading consistency for HStack operator"""
-    np.random.seed(0)
     nproc = 2
     G = np.random.normal(0, 10, (par["ny"], par["nx"])).astype(par["dtype"])
     x = np.ones(4 * par["nx"]) + par["imag"] * np.ones(4 * par["nx"])
@@ -541,7 +535,6 @@ def test_HStack_multiproc_multithread(par, parallel_kind):
 @pytest.mark.parametrize("parallel_kind", ["multiproc", "multithread"])
 def test_Block_multiproc_multithread(par, parallel_kind):
     """Single and multiprocess/multithreading consistency for Block operator"""
-    np.random.seed(0)
     nproc = 2
     G = np.random.normal(0, 10, (par["ny"], par["nx"])).astype(par["dtype"])
     Gvert = [MatrixMult(G, dtype=par["dtype"])] * 2
@@ -574,7 +567,6 @@ def test_Block_multiproc_multithread(par, parallel_kind):
 @pytest.mark.parametrize("parallel_kind", ["multiproc", "multithread"])
 def test_BlockDiag_multiproc_multithread(par, parallel_kind):
     """Single and multiprocess/multithreading consistency for BlockDiag operator"""
-    np.random.seed(0)
     nproc = 2
     G = np.random.normal(0, 10, (par["ny"], par["nx"])).astype(par["dtype"])
     x = np.ones(4 * par["nx"]) + par["imag"] * np.ones(4 * par["nx"])
@@ -606,7 +598,6 @@ def test_BlockDiag_multiproc_multithread(par, parallel_kind):
 @pytest.mark.parametrize("par", [(par1j), (par2j)])
 def test_VStack_rlinear(par):
     """VStack operator applied to mix of R-linear and C-linear operators"""
-    np.random.seed(0)
     G = (
         np.random.normal(0, 10, (par["ny"], par["nx"]))
         + 1j * np.random.normal(0, 10, (par["ny"], par["nx"]))
@@ -631,7 +622,6 @@ def test_VStack_rlinear(par):
 @pytest.mark.parametrize("par", [(par1j), (par2j)])
 def test_HStack_rlinear(par):
     """HStack operator applied to mix of R-linear and C-linear operators"""
-    np.random.seed(0)
     G = (
         np.random.normal(0, 10, (par["ny"], par["nx"]))
         + 1j * np.random.normal(0, 10, (par["ny"], par["nx"]))
@@ -658,7 +648,6 @@ def test_HStack_rlinear(par):
 @pytest.mark.parametrize("par", [(par1j), (par2j)])
 def test_BlockDiag_rlinear(par):
     """BlockDiag operator applied to mix of R-linear and C-linear operators"""
-    np.random.seed(0)
     G = (
         np.random.normal(0, 10, (par["ny"], par["nx"]))
         + 1j * np.random.normal(0, 10, (par["ny"], par["nx"]))
