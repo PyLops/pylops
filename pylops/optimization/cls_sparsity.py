@@ -76,7 +76,10 @@ def _hardthreshold(x: NDArray, thresh: float) -> NDArray:
     return x1
 
 
-def _softthreshold(x: NDArray, thresh: float) -> NDArray:
+_ADAPTIVE_STABILIZER = 0.01
+
+
+def _softthreshold(x: NDArray, thresh: float | NDArray) -> NDArray:
     r"""Soft thresholding.
 
     Applies soft thresholding to vector ``x`` (equal to the proximity
@@ -1643,6 +1646,8 @@ class ISTA(Solver):
         monitorres: bool = False,
         preallocate: bool = False,
         show: bool = False,
+        *,
+        adaptive: bool = False,
     ) -> NDArray:
         r"""Setup solver
 
@@ -1690,6 +1695,11 @@ class ISTA(Solver):
             pre-allocated since JAX does not support in-place operations.
         show : :obj:`bool`, optional
             Display setup log
+
+        adaptive : :obj:`bool`, optional
+            Use reweighted soft thresholding with weights inversely proportional
+            to the previous coefficient magnitudes plus 0.01. The first step
+            uses unit weights. Only ordinary soft thresholding is supported.
 
         Returns
         -------
@@ -1764,6 +1774,12 @@ class ISTA(Solver):
             self.threshf = _softthreshold_percentile
         else:
             self.threshf = _halfthreshold_percentile
+
+        if adaptive and (threshkind != "soft" or perc is not None):
+            msg = "Adaptive thresholding requires ordinary soft thresholding"
+            raise ValueError(msg)
+        self.adaptive = adaptive
+        self._adaptive_weights: NDArray | None = None
 
         # prepare decay (if not passed)
         if perc is None and decay is None:
@@ -1848,6 +1864,36 @@ class ISTA(Solver):
             self._print_setup()
         return x
 
+    def _threshold_coefficients(self, coefficients: NDArray) -> NDArray:
+        if self.perc is not None:
+            return self.threshf(coefficients, 100 - self.perc)
+
+        decay = (
+            self.decay
+            if isinstance(self.decay, (int, float))
+            else self.decay[self.iiter]
+        )
+        threshold = decay * self.thresh
+        if not self.adaptive:
+            return self.threshf(coefficients, threshold)
+
+        if self._adaptive_weights is not None:
+            threshold = threshold * self._adaptive_weights
+        result = _softthreshold(coefficients, threshold)
+        self._adaptive_weights = 1.0 / (self.ncp.abs(result) + _ADAPTIVE_STABILIZER)
+        return result
+
+    def _regularization_cost(self, model: NDArray, coefficients: NDArray) -> float:
+        if self.adaptive:
+            return (
+                0.5
+                * self.eps
+                * self.ncp.sum(
+                    self.ncp.log1p(self.ncp.abs(coefficients) / _ADAPTIVE_STABILIZER)
+                )
+            )
+        return self.eps * np.linalg.norm(model, ord=1)
+
     def step(self, x: NDArray, show: bool = False) -> tuple[NDArray, float]:
         r"""Run one step of solver
 
@@ -1926,18 +1972,8 @@ class ISTA(Solver):
             x_unthesh_or_SOpx_unthesh = (
                 self.SOpx_unthesh if self.preallocate else SOpx_unthesh
             )
-        if self.perc is None:
-            decay = (
-                self.decay
-                if isinstance(self.decay, (int, float))
-                else self.decay[self.iiter]
-            ) * self.thresh  # single-valued decay when niter is not set in setup
-            x = self.threshf(
-                x_unthesh_or_SOpx_unthesh,
-                decay,
-            )
-        else:
-            x = self.threshf(x_unthesh_or_SOpx_unthesh, 100 - self.perc)
+        coefficients = self._threshold_coefficients(x_unthesh_or_SOpx_unthesh)
+        x = coefficients
 
         # apply SOp to thresholded x
         if self.SOp is not None:
@@ -1955,8 +1991,12 @@ class ISTA(Solver):
             xupdate = np.linalg.norm(self.xold)
 
         # compute cost functions
-        costdata = 0.5 * np.linalg.norm(self.res if self.preallocate else res) ** 2
-        costreg = self.eps * np.linalg.norm(x, ord=1)
+        if self.adaptive:
+            cost_residual = self.y - self.Opmatvec(x)
+        else:
+            cost_residual = self.res if self.preallocate else res
+        costdata = 0.5 * np.linalg.norm(cost_residual) ** 2
+        costreg = self._regularization_cost(x, coefficients)
         self.cost.append(float(costdata + costreg))
 
         self.iiter += 1
@@ -1998,7 +2038,9 @@ class ISTA(Solver):
         if niter is None:
             msg = "`niter` must not be None"
             raise ValueError(msg)
-        while self.iiter < niter and xupdate > self.tol:
+        while self.iiter < niter and (
+            xupdate > self.tol or (self.adaptive and self.iiter == 1)
+        ):
             showstep = (
                 True
                 if show
@@ -2051,6 +2093,8 @@ class ISTA(Solver):
         preallocate: bool = False,
         show: bool = False,
         itershow: tuple[int, int, int] = (10, 10, 10),
+        *,
+        adaptive: bool = False,
     ) -> tuple[NDArray, int, NDArray]:
         r"""Run entire solver
 
@@ -2102,6 +2146,11 @@ class ISTA(Solver):
             and every N3 steps in between where N1, N2, N3 are the
             three element of the list.
 
+        adaptive : :obj:`bool`, optional
+            Use reweighted soft thresholding with weights inversely proportional
+            to the previous coefficient magnitudes plus 0.01. The first step
+            uses unit weights. Only ordinary soft thresholding is supported.
+
         Returns
         -------
         x : :obj:`numpy.ndarray`
@@ -2127,6 +2176,7 @@ class ISTA(Solver):
             monitorres=monitorres,
             preallocate=preallocate,
             show=show,
+            adaptive=adaptive,
         )
         x = self.run(x, niter, show=show, itershow=itershow)
         self.finalize(show)
@@ -2366,18 +2416,8 @@ class FISTA(ISTA):
             x_unthesh_or_SOpx_unthesh = (
                 self.SOpx_unthesh if self.preallocate else SOpx_unthesh
             )
-        if self.perc is None:
-            decay = (
-                self.decay
-                if isinstance(self.decay, (int, float))
-                else self.decay[self.iiter]
-            ) * self.thresh  # single-valued decay when niter is not set in setup
-            x = self.threshf(
-                x_unthesh_or_SOpx_unthesh,
-                decay,
-            )
-        else:
-            x = self.threshf(x_unthesh_or_SOpx_unthesh, 100 - self.perc)
+        coefficients = self._threshold_coefficients(x_unthesh_or_SOpx_unthesh)
+        x = coefficients
 
         # apply SOp to thresholded x
         if self.SOp is not None:
@@ -2409,7 +2449,7 @@ class FISTA(ISTA):
 
         # cost functions
         costdata = 0.5 * np.linalg.norm(self.y - self.Opmatvec(x)) ** 2
-        costreg = self.eps * np.linalg.norm(x, ord=1)
+        costreg = self._regularization_cost(x, coefficients)
         self.cost.append(float(costdata + costreg))
 
         self.iiter += 1
@@ -2452,7 +2492,9 @@ class FISTA(ISTA):
         if niter is None:
             msg = "`niter` must not be None"
             raise ValueError(msg)
-        while self.iiter < niter and xupdate > self.tol:
+        while self.iiter < niter and (
+            xupdate > self.tol or (self.adaptive and self.iiter == 1)
+        ):
             showstep = (
                 True
                 if show

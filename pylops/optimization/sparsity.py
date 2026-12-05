@@ -298,6 +298,8 @@ def ista(
     itershow: tuple[int, int, int] = (10, 10, 10),
     callback: Callable | None = None,
     preallocate: bool = False,
+    *,
+    adaptive: bool = False,
 ) -> tuple[NDArray, int, NDArray]:
     r"""Iterative Shrinkage-Thresholding Algorithm (ISTA).
 
@@ -367,6 +369,11 @@ def ista(
             is a JAX array, this option is ignored and variables are not
             pre-allocated since JAX does not support in-place operations.
 
+    adaptive : :obj:`bool`, optional
+        Reweight the soft threshold after each iteration using the previous
+        coefficient magnitudes. The reported cost uses a log-sum penalty when
+        reweighting is enabled.
+
     Returns
     -------
     xinv : :obj:`numpy.ndarray`
@@ -429,6 +436,7 @@ def ista(
         show=show,
         itershow=itershow,
         preallocate=preallocate,
+        adaptive=adaptive,
     )
     return x, iiter, cost
 
@@ -453,6 +461,8 @@ def fista(
     itershow: tuple[int, int, int] = (10, 10, 10),
     callback: Callable | None = None,
     preallocate: bool = False,
+    *,
+    adaptive: bool = False,
 ) -> tuple[NDArray, int, NDArray]:
     r"""Fast Iterative Shrinkage-Thresholding Algorithm (FISTA).
 
@@ -522,6 +532,11 @@ def fista(
             is a JAX array, this option is ignored and variables are not
             pre-allocated since JAX does not support in-place operations.
 
+    adaptive : :obj:`bool`, optional
+        Reweight the soft threshold after each iteration using the previous
+        coefficient magnitudes. The reported cost uses a log-sum penalty when
+        reweighting is enabled.
+
     Returns
     -------
     xinv : :obj:`numpy.ndarray`
@@ -582,6 +597,7 @@ def fista(
         show=show,
         itershow=itershow,
         preallocate=preallocate,
+        adaptive=adaptive,
     )
     return x, iiter, cost
 
