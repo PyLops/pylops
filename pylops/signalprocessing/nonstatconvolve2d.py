@@ -426,6 +426,9 @@ class NonStationaryFilters2D(LinearOperator):
         if engine not in ["numpy", "numba", "cuda"]:
             msg = "`engine` must be numpy or numba or cuda"
             raise ValueError(msg)
+        if engine == "numba" and jit_message is not None:
+            logger.warning(jit_message)
+            engine = "numpy"
         if hshape[0] % 2 == 0 or hshape[1] % 2 == 0:
             msg = "The filters `hs` must have odd length"
             raise ValueError(msg)
