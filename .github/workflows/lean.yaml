@@ -1,0 +1,27 @@
+# This workflow builds the Lean 4 proofs in formal/ and checks that they
+# depend only on the standard axioms (no sorry)
+name: PyLops-lean
+
+on:
+  push:
+    paths: ["formal/**", ".github/workflows/lean.yaml"]
+  pull_request:
+    paths: ["formal/**", ".github/workflows/lean.yaml"]
+
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    name: Lean proofs
+    steps:
+      - name: Check out source repository
+        uses: actions/checkout@v6
+      - name: Build proofs
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal
+          use-mathlib-cache: true
+      - name: Check axioms
+        working-directory: formal
+        run: |
+          lake env lean AxiomCheck.lean | tee axioms.txt
+          ! grep -q sorryAx axioms.txt

@@ -3,6 +3,7 @@ __all__ = [
     "CostNanInfCallback",
     "CostToDataCallback",
     "CostToInitialCallback",
+    "DualityGapCallback",
     "MetricsCallback",
 ]
 
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 
+from pylops.optimization.certificates import lasso_dualitygap
 from pylops.utils.metrics import mae, mse, psnr, snr
 from pylops.utils.typing import NDArray
 
@@ -220,6 +222,75 @@ class CostNanInfCallback(Callbacks):
 
     def on_step_end(self, solver: "Solver", x: NDArray) -> None:
         if np.isnan(solver.cost[-1]) or np.isinf(solver.cost[-1]):
+            self.stop = True
+
+
+class DualityGapCallback(Callbacks):
+    r"""Duality gap callback
+
+    This callback computes the duality gap of the L1-regularized
+    least-squares problem
+
+    .. math::
+        J(\mathbf{x}) = \|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
+            \epsilon \|\mathbf{x}\|_1
+
+    at the end of each step of the solver (see
+    :func:`pylops.optimization.certificates.lasso_dualitygap`), and optionally
+    stops the solver as soon as the gap is below ``certtol``. When the solver
+    stops because of this callback, the returned model :math:`\mathbf{x}`
+    satisfies :math:`J(\mathbf{x}) - J(\mathbf{x}^*) \le` ``certtol`` for
+    every minimizer :math:`\mathbf{x}^*`.
+
+    The gap is computed from ``solver.Op``, ``solver.y`` and the current model
+    only, independently of the internal variables of the solver. This costs
+    one additional application of the operator and of its adjoint every
+    ``every`` steps.
+
+    Parameters
+    ----------
+    eps : :obj:`float`
+        Sparsity damping (must match the ``eps`` passed to the solver)
+    certtol : :obj:`float`, optional
+        Duality gap below which the solver will stop iterating. If ``None``,
+        the gap is only stored.
+    every : :obj:`int`, optional
+        Compute the gap every ``every`` steps
+
+    Attributes
+    ----------
+    gap : :obj:`list`
+        Duality gap at the steps where it has been computed
+    iiter : :obj:`list`
+        Iterations at which the gap has been computed
+
+    """
+
+    def __init__(
+        self,
+        eps: float,
+        certtol: float | None = None,
+        every: int = 1,
+    ) -> None:
+        self.eps = eps
+        self.certtol = certtol
+        self.every = every
+        self.gap: list[float] = []
+        self.iiter: list[int] = []
+        self.stop = False
+
+    def on_setup_end(self, solver: "Solver", x: NDArray) -> None:
+        self.gap = []
+        self.iiter = []
+        self.stop = False
+
+    def on_step_end(self, solver: "Solver", x: NDArray) -> None:
+        if solver.iiter % self.every != 0:
+            return
+        gap = lasso_dualitygap(solver.Op, solver.y, x, self.eps)[0]
+        self.gap.append(gap)
+        self.iiter.append(solver.iiter)
+        if self.certtol is not None and gap <= self.certtol:
             self.stop = True
 
 

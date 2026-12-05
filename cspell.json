@@ -7,6 +7,10 @@
       "name": "pylops",
       "path": "./cspell-dictionary.txt",
       "addWords": true
+    },
+    {
+      "name": "lean",
+      "path": "./formal/cspell-lean.txt"
     }
   ],
   "dictionaries": [
@@ -24,6 +28,14 @@
       "languageId": "python,restructuredtext,markdown",
       "dictionaries": [
         "latex"
+      ]
+    }
+  ],
+  "overrides": [
+    {
+      "filename": "formal/**",
+      "dictionaries": [
+        "lean"
       ]
     }
   ],
@@ -54,7 +66,8 @@
     "*.npy",
     "*.bib",
     "cspell.json",
-    "cspell-dictionary.txt"
+    "cspell-dictionary.txt",
+    "formal/cspell-lean.txt"
   ],
   "patterns": [
     {

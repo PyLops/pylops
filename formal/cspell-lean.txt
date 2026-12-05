@@ -1,0 +1,20 @@
+# Lean 4 / Mathlib vocabulary for cspell, used only for files under formal/
+# (see the overrides in cspell.json). Keep this list sorted (case-insensitive).
+congr
+Finset
+hhol
+Hölder
+lakefile
+leanprover
+linarith
+Mathlib
+Mpos
+nlinarith
+noncomputable
+nonneg
+proofwidgets
+propext
+rcases
+smul
+symm
+xstar
