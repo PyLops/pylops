@@ -192,3 +192,45 @@ ax.set_xlabel("Iteration")
 ax.legend()
 ax.grid(True, which="both")
 plt.tight_layout()
+
+###############################################################################
+# Finally, we certify the quality of the solutions. The duality gap of the
+# problem solved by ISTA and FISTA,
+# :math:`J(\mathbf{x}) - D(\mathbf{u})`, is an upper bound on how far the
+# total cost function of any estimate is from its minimum
+# (see :func:`pylops.optimization.certificates.lasso_dualitygap`). It depends
+# only on the estimate, not on the solver that produced it, and can be tracked
+# during iterations with :class:`pylops.optimization.callback.DualityGapCallback`.
+# Alternatively, ``certtol`` can be passed to the solvers to stop as soon as
+# the gap is below a given tolerance.
+#
+# .. note::
+#    Since ``Cop`` is defined in single precision, the gap stagnates around
+#    the rounding error of the data norm (:math:`\approx 10^{-4}`): smaller
+#    tolerances cannot be certified.
+eps = 5e-1
+gaps = {}
+solvers = {
+    "ISTA": pylops.optimization.cls_sparsity.ISTA,
+    "FISTA": pylops.optimization.cls_sparsity.FISTA,
+}
+for name, Solver in solvers.items():
+    cb = pylops.optimization.callback.DualityGapCallback(eps)
+    Solver(Cop, callbacks=[cb]).solve(yn, niter=300, eps=eps, tol=0.0)
+    gaps[name] = cb.gap
+
+xcert, nitercert, _ = pylops.optimization.sparsity.fista(
+    Cop, yn, niter=300, eps=eps, tol=0.0, certtol=1e-3
+)
+gapcert = pylops.optimization.certificates.lasso_dualitygap(Cop, yn, xcert, eps)[0]
+print(f"FISTA with certtol=1e-3: {nitercert} iterations, duality gap={gapcert:.2e}")
+
+fig, ax = plt.subplots(1, 1, figsize=(8, 3))
+ax.semilogy(gaps["ISTA"], "m", lw=2, label="ISTA")
+ax.semilogy(gaps["FISTA"], "y", lw=2, label="FISTA")
+ax.axvline(nitercert, color="k", ls="--", label="FISTA with certtol=1e-3")
+ax.set_title("Duality gap", size=15, fontweight="bold")
+ax.set_xlabel("Iteration")
+ax.legend()
+ax.grid(True, which="both")
+plt.tight_layout()

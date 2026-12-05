@@ -104,6 +104,7 @@ bottomrightmost
 BPDN
 Brandolin
 Broggini
+brokenadjoint
 bshape
 Bsym
 Bsymbolic
@@ -121,6 +122,7 @@ cbpos
 Cdense
 cdtype
 centeredh
+certtol
 CFLAGS
 cgls
 cgsolve
@@ -140,6 +142,7 @@ Codacy
 coeff
 coeffs
 Coelho
+coisometry
 colop
 colorbar
 colsop
@@ -284,6 +287,7 @@ dtscan
 dtsub
 dtypec
 dtypefft
+dualitygap
 Dupop
 Dvariable
 dvector
@@ -294,6 +298,7 @@ dwins
 DWTN
 dwtnd
 DWTNT
+dwts
 EAGE
 edgecolor
 edgecolors
@@ -334,6 +339,7 @@ fftfreq
 fftn
 fftnd
 fftplan
+ffts
 fftshift
 fftw
 Fichtner
@@ -370,6 +376,8 @@ funcs
 functionoperator
 gambar
 gaoflow
+gapcert
+gapopt
 gaussianity
 gaussians
 gazx
@@ -386,6 +394,7 @@ gnorm
 goncharov
 Gopjax
 gradcheck
+gradmax
 griddata
 gridspec
 gsub
@@ -541,6 +550,7 @@ jaxoperator
 jdromerom
 Jhist
 jitted
+Jopt
 jvtt
 keepdims
 kindradon
@@ -597,6 +607,7 @@ Lyubov
 madj
 maecmp
 maesame
+majorization
 makeaxis
 Manen
 marchenko
@@ -604,6 +615,7 @@ Mardan
 markerfmt
 markersize
 mathjax
+Mathlib
 mathrm
 mathscr
 matmat
@@ -681,6 +693,7 @@ ndimpad
 ndimpow
 ndims
 nearestinterp
+negativeeps
 Negrello
 neigs
 neigsmax
@@ -707,6 +720,7 @@ nfsm
 nheven
 nhorlayers
 nimax
+nitercert
 niterf
 niteri
 niterinner
@@ -747,6 +761,7 @@ npaxis
 npoint
 npoints
 nprocnew
+nrand
 nreals
 nrec
 nreg
@@ -803,6 +818,7 @@ ontheflyfunc
 Opbar
 Opbar'rbar
 Opbasis
+Opbroken
 Opcol
 Opconj
 OPENBLAS
@@ -863,6 +879,7 @@ Preop
 prependpath
 prestack
 prisae
+propext
 proposedname
 pseudoreshape
 psfadj
@@ -1073,6 +1090,7 @@ subband
 subdiagonal
 subdtype
 submatrices
+suboptimality
 subpackages
 subproblems
 sumaxes
@@ -1083,6 +1101,7 @@ SVML
 swapaxis
 swtn
 swtnd
+swts
 symop
 tapback
 tapbackbottom
@@ -1279,6 +1298,7 @@ wavsinv
 wavsize
 wavt
 wcenter
+weakduality
 Werthmüller
 Wfilt
 winsize
@@ -1294,6 +1314,7 @@ xadjjnpad
 xadjk
 xadjnp
 xadjt
+xcert
 xcgls
 xcmp
 xcomplex
@@ -1325,6 +1346,7 @@ xnest
 xnorm
 xold
 xomp
+xopt
 xprec
 xrec
 xrefnd
@@ -1363,6 +1385,7 @@ ylocal
 ymask
 ymatched
 ymatchedsparse
+ymunorm
 ynmask
 ynorm
 yreal
@@ -1378,6 +1401,7 @@ ywins
 zbar
 Zell
 zeroangle
+zerosolution
 zextremes
 zoep
 zoeppritz
