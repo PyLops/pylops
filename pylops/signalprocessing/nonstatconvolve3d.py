@@ -1,5 +1,6 @@
 __all__ = ["NonStationaryConvolve3D"]
 
+import logging
 import os
 
 import numpy as np
@@ -25,6 +26,8 @@ if jit_message is None:
     parallel = True if numba_threads != 1 else False
 else:
     prange = range
+
+logger = logging.getLogger(__name__)
 
 
 class NonStationaryConvolve3D(LinearOperator):
@@ -192,7 +195,7 @@ class NonStationaryConvolve3D(LinearOperator):
         self._register_multiplications(engine)
 
     def _register_multiplications(self, engine: str) -> None:
-        if engine == "numba":
+        if engine == "numba" and jit_message is None:
             numba_opts = dict(
                 nopython=True, fastmath=True, nogil=True, parallel=parallel
             )
@@ -200,6 +203,9 @@ class NonStationaryConvolve3D(LinearOperator):
         elif engine == "cuda":
             self._mvrmv = _matvec_rmatvec_cuda_call
         else:
+            if engine == "numba":
+                logger.warning(jit_message)
+                self.engine = "numpy"
             self._mvrmv = self._matvec_rmatvec
 
     @staticmethod
