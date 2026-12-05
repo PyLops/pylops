@@ -394,7 +394,8 @@ def test_NonStationaryFilters1D(par, dtype):
 )
 @pytest.mark.parametrize("par", [(par_2d)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_NonStationaryFilters2D(par, dtype):
+@pytest.mark.parametrize("engine", ["numpy", "numba"])
+def test_NonStationaryFilters2D(par, dtype, engine):
     """Dot-test and inversion for NonStationaryFilters2D operator"""
     x = np.zeros((par["nx"], par["nz"]), dtype=dtype)
     x[int(par["nx"] // 4)] = 1.0
@@ -406,6 +407,7 @@ def test_NonStationaryFilters2D(par, dtype):
         hshape=nfilts,
         ihx=(int(par["nx"] // 4), int(2 * par["nx"] // 4), int(3 * par["nx"] // 4)),
         ihz=(int(par["nz"] // 4), int(3 * par["nz"] // 4)),
+        engine=engine,
         dtype=dtype,
     )
     assert dottest(
