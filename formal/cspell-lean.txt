@@ -7,13 +7,11 @@ Hölder
 lakefile
 leanprover
 linarith
-Mathlib
 Mpos
 nlinarith
 noncomputable
 nonneg
 proofwidgets
-propext
 rcases
 smul
 symm

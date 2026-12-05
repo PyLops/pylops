@@ -1,14 +1,20 @@
 /-
 Copyright (c) 2026 PyLops developers. All rights reserved.
 Released under the LGPL-3.0 license as described in the file LICENSE.
+-/
+module
 
+public import Mathlib
+
+/-!
 # Norms on the model space
 
 Model vectors live in `EuclideanSpace ℝ (Fin n)`: the flattened PyLops model
 vector of size `M = n`. These definitions are shared by every problem, prox and
 solver file; they do not depend on any operator.
 -/
-import Mathlib
+
+@[expose] public section
 
 open scoped InnerProductSpace
 

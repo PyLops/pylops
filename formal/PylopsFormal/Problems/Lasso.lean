@@ -1,7 +1,12 @@
 /-
 Copyright (c) 2026 PyLops developers. All rights reserved.
 Released under the LGPL-3.0 license as described in the file LICENSE.
+-/
+module
 
+public import PylopsFormal.Foundations.Norms
+
+/-!
 # Duality-gap certificate for the L1-regularized least-squares problem
 
 This file proves the statements behind
@@ -33,7 +38,8 @@ Correspondence with the Python code (`lasso_dualitygap`):
 The results are stated over exact real numbers; rounding errors of the floating
 point implementation are not covered.
 -/
-import PylopsFormal.Foundations.Norms
+
+@[expose] public section
 
 open scoped InnerProductSpace
 

@@ -55,7 +55,9 @@ def _module_path(module):
 
 def _lean_imports(path):
     """Imported PylopsFormal modules of a Lean file"""
-    return re.findall(r"^import (PylopsFormal\.\S+)", path.read_text(), re.MULTILINE)
+    return re.findall(
+        r"^(?:public )?import (PylopsFormal\.\S+)", path.read_text(), re.MULTILINE
+    )
 
 
 def test_inventory_operators():

@@ -1,8 +1,15 @@
--- Foundations: spaces, norms and the linear-operator contract (no operator, no solver)
-import PylopsFormal.Foundations.Norms
--- Problems: objectives, optimality conditions and certificates (generic in the operator)
-import PylopsFormal.Problems.Lasso
--- Prox: proximal / thresholding maps used by solvers
-import PylopsFormal.Prox.SoftThreshold
--- Operators: per-operator obligations (adjointness, isometry, ...); see Operators/README.md
--- Solvers: per-solver guarantees, generic in the operator; see Solvers/README.md
+module
+
+public import PylopsFormal.Foundations.Norms
+public import PylopsFormal.Problems.Lasso
+public import PylopsFormal.Prox.SoftThreshold
+
+/-!
+# PyLops formal proofs
+
+Root module: imports every module of the library so that `lake build` checks
+all of them. Layers (see `formal/README.md`): `Foundations` (spaces, norms,
+operator contract), `Operators` (per-operator obligations), `Prox`
+(thresholding maps), `Problems` (objectives and certificates) and `Solvers`
+(per-solver guarantees, generic in the operator).
+-/

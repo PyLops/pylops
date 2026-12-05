@@ -202,9 +202,12 @@ plt.tight_layout()
 # only on the estimate, not on the solver that produced it, and can be tracked
 # during iterations with :class:`pylops.optimization.callback.DualityGapCallback`.
 # Alternatively, ``certtol`` can be passed to the solvers to stop as soon as
-# the gap is below a given tolerance. Note that since ``Cop`` is defined in
-# single precision, the gap stagnates around the rounding error of the
-# data norm (:math:`\approx 10^{-4}`): smaller tolerances cannot be certified.
+# the gap is below a given tolerance.
+#
+# .. note::
+#    Since ``Cop`` is defined in single precision, the gap stagnates around
+#    the rounding error of the data norm (:math:`\approx 10^{-4}`): smaller
+#    tolerances cannot be certified.
 eps = 5e-1
 gaps = {}
 solvers = {

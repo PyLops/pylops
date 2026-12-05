@@ -1,7 +1,12 @@
 /-
 Copyright (c) 2026 PyLops developers. All rights reserved.
 Released under the LGPL-3.0 license as described in the file LICENSE.
+-/
+module
 
+public import Mathlib
+
+/-!
 # Optimality of soft thresholding
 
 `pylops.optimization.cls_sparsity._softthreshold` implements, for real arrays,
@@ -12,7 +17,8 @@ This file proves that it is the proximal operator of `τ ‖·‖₁`, i.e. that
 minimizes `½ ‖z - v‖² + τ ‖z‖₁`, which is the property ISTA and FISTA rely on
 when applying the thresholding step with `τ = ε α / 2`.
 -/
-import Mathlib
+
+@[expose] public section
 
 namespace PylopsFormal
 

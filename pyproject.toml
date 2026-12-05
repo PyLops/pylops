@@ -107,10 +107,7 @@ version-file = "pylops/version.py"
 packages = ["pylops"]
 
 [tool.hatch.build.targets.sdist]
-exclude = [
-  ".github",
-  "formal/.lake",
-]
+exclude = [".github"]
 
 [tool.uv]
 conflicts = [
