@@ -20,6 +20,7 @@ akirich
 akirichards
 allclose
 alleigs
+allpairs
 allpass
 allshots
 amax
@@ -830,6 +831,7 @@ padend
 padop
 parmod
 parord
+parpwd
 parwav
 paxis
 pckg
@@ -1083,7 +1085,9 @@ SVML
 swapaxis
 swtn
 swtnd
+sxxp
 symop
+syyp
 tapback
 tapbackbottom
 tapbacktop
@@ -1270,6 +1274,7 @@ wavest
 Wavestop
 wavfilt
 wavfilter
+wavint
 wavn
 wavoff
 wavs

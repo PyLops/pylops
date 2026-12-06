@@ -564,8 +564,8 @@ def pwd_slope_estimate(
         d = d.swapaxes(1, 2)
         nsmooth = (nsmooth[0], nsmooth[2], nsmooth[1])
     dims = d.shape
-    smoothcls = Smoothing2D if dims == 2 else SmoothingND
-    smoothaxes = (-2, -1) if dims == 2 else (-3, -2, -1)
+    smoothcls = Smoothing2D if len(dims) == 2 else SmoothingND
+    smoothaxes = (-2, -1) if len(dims) == 2 else (-3, -2, -1)
     dtype = d.dtype
 
     # Initialize array

@@ -484,10 +484,15 @@ def test_kirchhoff_unequal_spacing_aperture(par):
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par1d), (par2d), (par3d)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_kirchhoff2d(par, dtype):
+@pytest.mark.parametrize("engine", ["numpy", "numba"])
+def test_kirchhoff2d(par, dtype, engine):
     """Dot-test for Kirchhoff operator"""
-    if backend == "cupy" and par["mode"] == "byot":
-        pytest.skip("cuda engine not available for single trav table")
+    if backend == "cupy":
+        if engine == "numpy":
+            pytest.skip("engine=numpy not supported with CuPy arrays")
+        if par["mode"] == "byot":
+            pytest.skip("cuda engine not available for single trav table")
+        engine = "cuda"
     if skfmm_enabled or par["mode"] != "eikonal":
         Dop = _kirchhoff_paired(
             s2d,
@@ -495,7 +500,7 @@ def test_kirchhoff2d(par, dtype):
             par,
             dtype,
             paired=False,
-            engine="numpy" if backend == "numpy" else "cuda",
+            engine=engine,
         )
         _to_backend(Dop, par)
 
@@ -516,10 +521,15 @@ def test_kirchhoff2d(par, dtype):
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par1d), (par2d), (par3d)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_kirchhoff3d(par, dtype):
+@pytest.mark.parametrize("engine", ["numpy", "numba"])
+def test_kirchhoff3d(par, dtype, engine):
     """Dot-test for Kirchhoff operator"""
-    if backend == "cupy" and par["mode"] == "byot":
-        pytest.skip("cuda engine not available for single trav table")
+    if backend == "cupy":
+        if engine == "numpy":
+            pytest.skip("engine=numpy not supported with CuPy arrays")
+        if par["mode"] == "byot":
+            pytest.skip("cuda engine not available for single trav table")
+        engine = "cuda"
     if skfmm_enabled or par["mode"] != "eikonal":
         Dop = _kirchhoff_paired(
             s3d,
@@ -527,7 +537,7 @@ def test_kirchhoff3d(par, dtype):
             par,
             dtype,
             paired=False,
-            engine="numpy" if backend == "numpy" else "cuda",
+            engine=engine,
         )
         _to_backend(Dop, par)
 
