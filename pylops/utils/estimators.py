@@ -357,7 +357,13 @@ def trace_nahutchpp(
 
     Z = Op @ R
     Wt = (Op @ S).T
-    Y = ncp.linalg.pinv(S.T @ Z)
+    sketch = S.T @ Z
+    if min(sketch.shape) > m and sketch.dtype in (numpy.float32, numpy.complex64):
+        # The sketch has rank at most m; do not invert single-precision roundoff.
+        rcond = max(sketch.shape) * numpy.finfo(sketch.dtype).eps
+        Y = ncp.linalg.pinv(sketch, rcond=rcond)
+    else:
+        Y = ncp.linalg.pinv(sketch)
     trace = ncp.zeros(1, dtype=Op.dtype)
     trace += (
         ncp.trace(Y @ Wt @ Z)

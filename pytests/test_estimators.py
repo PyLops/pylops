@@ -125,4 +125,5 @@ def test_trace_nahutchpp(par):
         backend=backend,
     )
     assert to_numpy(trace_est).dtype == npp.dtype(dtype)
-    assert_almost_equal(trace_true, trace_est, decimal=-1)
+    # Both sketches span the full space here, so only roundoff remains.
+    npp.testing.assert_allclose(to_numpy(trace_est), trace_true, rtol=1e-4, atol=2e-3)
