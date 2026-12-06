@@ -162,6 +162,7 @@ plt.tight_layout()
 #   performs inversion of an operator
 # * ``Op.eigs()``: estimates the eigenvalues of the operator
 # * ``Op.cond()``: estimates the condition number of the operator
+# * ``Op.trace()``: computes or estimates the trace of a square operator
 # * ``Op.lipschitz()``: estimates the Lipschitz constant of the operator
 # * ``Op.conj()``: create complex conjugate operator
 
@@ -189,6 +190,11 @@ print("Conditioning number: ", Dop.cond())
 
 # lipschitz
 print("Lipschitz const.: ", Dop.lipschitz())
+
+# Estimate the trace using normalized Gaussian probes and compare with the diagonal sum.
+trace = Dop.trace(method="hutchinson", sampler="rayleigh", neval=16)
+print("Rayleigh trace estimate: ", trace)
+print("Exact trace: ", d.sum())
 
 # conj
 print("Complex conjugate: ", Dop.conj())

@@ -12,7 +12,7 @@ import numpy as npp
 import pytest
 from numpy.testing import assert_almost_equal
 
-from pylops.basicoperators import MatrixMult
+from pylops.basicoperators import Identity, MatrixMult
 from pylops.utils.backend import to_numpy
 
 SAMPLERS = ["gaussian", "rayleigh", "rademacher", "unitvector"]
@@ -28,6 +28,24 @@ pars_hutchpp = [
     for dtype in DTYPES
     for sampler in SAMPLERS[:-1]
 ]
+
+pars_rayleigh_identity = [
+    {"n": 4, "neval": 10, "batch_size": 4, "dtype": dtype} for dtype in DTYPES
+]
+
+
+@pytest.mark.parametrize("par", pars_rayleigh_identity)
+def test_rayleigh_trace_identity(par):
+    """Each normalized probe gives the exact trace of the identity."""
+    op = Identity(par["n"], dtype=par["dtype"])
+    trace = op.trace(
+        neval=par["neval"],
+        batch_size=par["batch_size"],
+        method="hutchinson",
+        sampler="rayleigh",
+        backend=backend,
+    )
+    npp.testing.assert_allclose(to_numpy(trace), par["n"], rtol=1e-6)
 
 
 @pytest.mark.parametrize("par", pars_hutchinson)

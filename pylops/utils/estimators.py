@@ -23,8 +23,7 @@ def _sampler_rayleigh(
     m: float, batch_size: int, backend_module: ModuleType = numpy
 ) -> NDArray:
     z = backend_module.random.randn(m, batch_size)
-    for i in range(batch_size):
-        z[:, i] *= m / backend_module.dot(z[:, i].T, z[:, i])
+    z *= m**0.5 / backend_module.linalg.norm(z, axis=0)
     return z
 
 
@@ -71,7 +70,8 @@ def trace_hutchinson(
 
             - "gaussian": Mean zero, unit variance Gaussian.
             - "rayleigh": Sample from mean zero, unit variance Gaussian and
-              normalize the columns.
+              scale each column to Euclidean norm :math:`\sqrt{m}`, where
+              :math:`m` is the number of columns of the operator.
             - "rademacher": Random sign.
             - "unitvector": Samples from the unit vectors :math:`\mathrm{e}_i`
               without replacement.
@@ -181,7 +181,8 @@ def trace_hutchpp(
 
             - "gaussian": Mean zero, unit variance Gaussian.
             - "rayleigh": Sample from mean zero, unit variance Gaussian and
-              normalize the columns.
+              scale each column to Euclidean norm :math:`\sqrt{m}`, where
+              :math:`m` is the number of columns of the operator.
             - "rademacher": Random sign.
 
     backend : :obj:`str`, optional
@@ -276,7 +277,8 @@ def trace_nahutchpp(
 
             - "gaussian": Mean zero, unit variance Gaussian.
             - "rayleigh": Sample from mean zero, unit variance Gaussian and
-              normalize the columns.
+              scale each column to Euclidean norm :math:`\sqrt{m}`, where
+              :math:`m` is the number of columns of the operator.
             - "rademacher": Random sign.
 
     c1 : :obj:`float`, optional
