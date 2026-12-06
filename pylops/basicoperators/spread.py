@@ -13,8 +13,6 @@ from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, Tengine_nn
 jit_message = deps.numba_import("the spread module")
 
 if jit_message is None:
-    from numba import jit
-
     from ._spread_numba import (
         _matvec_numba_onthefly,
         _matvec_numba_table,
@@ -109,7 +107,9 @@ class Spread(LinearOperator):
         the presence of ``dtable``.
     engine : :obj:`str`, optional
         Engine used for spread computation (``numpy`` or ``numba``). Note that
-        ``numba`` can only be used when providing a look-up table
+        when using ``fh`` with ``engine="numba"``, ``fh`` must be a numba-jitted
+        function that always returns both the time indices and the weights
+        (the latter are ignored when ``interp=False``)
     dtype : :obj:`str`, optional
         Type of elements in input array.
     name : :obj:`str`, optional
@@ -181,12 +181,10 @@ class Spread(LinearOperator):
         if engine not in ["numpy", "numba"]:
             msg = f"engine must be 'numpy' or 'numba', got {engine}"
             raise ValueError(msg)
-        if engine == "numba" and jit_message is None:
-            self.engine = "numba"
-        else:
-            if engine == "numba" and jit is not None:
-                logger.warning(jit_message)
-            self.engine = "numpy"
+        if engine == "numba" and jit_message is not None:
+            logger.warning(jit_message)
+            engine = "numpy"
+        self.engine = engine
 
         # axes
         self.nx0, self.nt0 = self.dims[0], self.dims[1]

@@ -101,8 +101,6 @@ par4j = {
     "dtype": "complex128",
 }  # odd samples, complex, non-unitary step
 
-np.random.seed(0)
-
 
 @pytest.mark.parametrize(
     "par",

@@ -13,7 +13,7 @@ cache = bool(int(os.getenv("NUMBA_CACHE_PYLOPS", 0)))
 @jit(nopython=True, parallel=parallel, nogil=True, cache=cache, fastmath=True)
 def _radon_inner_3d(X, Y, f, py, px, hy, hx, flim0, flim1, npy, npx, nhy, nhx):
     for ihy in prange(nhy):
-        for ihx in prange(nhx):
+        for ihx in range(nhx):
             for ifr in range(flim0, flim1):
                 for ipy in range(npy):
                     for ipx in range(npx):

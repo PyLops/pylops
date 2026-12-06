@@ -111,7 +111,6 @@ def test_IRLS_unknown_kind():
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_IRLS_data(par, preallocate):
     """Invert problem with outliers using data IRLS"""
-    npp.random.seed(10)
     A = npp.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
     ] * npp.random.normal(0, 10, (par["ny"], par["nx"]))
@@ -151,7 +150,6 @@ def test_IRLS_data(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_IRLS_datamodel(par, preallocate):
     """Invert problem with outliers using data-model IRLS"""
-    npp.random.seed(10)
     A = npp.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
     ] * npp.random.normal(0, 10, (par["ny"], par["nx"]))
@@ -195,7 +193,6 @@ def test_IRLS_datamodel(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_IRLS_model(par, preallocate):
     """Invert problem with model IRLS"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -218,7 +215,6 @@ def test_IRLS_model(par, preallocate):
 def test_IRLS_model_stopping(par):
     """IRLS model testing stopping criterion rtol (here the class based
     solver is used as cost is not returned by the function based one)"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -256,7 +252,6 @@ def test_IRLS_model_stopping(par):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_MP(par, preallocate):
     """Invert problem with MP"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -286,7 +281,6 @@ def test_MP(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_OMP(par, preallocate):
     """Invert problem with OMP"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -308,7 +302,6 @@ def test_OMP(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_OMP_stopping(par, preallocate):
     """OMP testing stopping criterion rtol"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -393,7 +386,6 @@ def test_ISTA_FISTA_missing_perc():
 def test_ISTA_FISTA_alpha_too_high(par, solver):
     """Check error is raised or solver is stopped when alpha is chosen
     too high"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -438,7 +430,6 @@ def test_ISTA_FISTA(par, threshkind, preallocate, solver):
     """Invert problem with ISTA/FISTA"""
     if backend != "numpy" and (threshkind == "hard" or "percentile" in threshkind):
         pytest.skip(f"threshkind={threshkind} only tested with numpy")
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -451,7 +442,7 @@ def test_ISTA_FISTA(par, threshkind, preallocate, solver):
     y = Aop * x
 
     # Some parameters need to be tuned differently for different problem sizes
-    eps = 1.0 if par["ny"] >= par["nx"] else 2.0
+    eps = 1.0 if par["ny"] >= par["nx"] else 1.5
     perc = 50 if par["ny"] >= par["nx"] else 30
     maxit = 500
 
@@ -480,7 +471,6 @@ def test_ISTA_FISTA_multiplerhs(par, threshkind, preallocate, solver):
     """Invert problem with ISTA/FISTA with multiple RHS"""
     if backend != "numpy" and (threshkind == "hard" or "percentile" in threshkind):
         pytest.skip(f"threshkind={threshkind} only tested with numpy")
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -494,7 +484,7 @@ def test_ISTA_FISTA_multiplerhs(par, threshkind, preallocate, solver):
     y = Aop * x
 
     # Some parameters need to be tuned differently for different problem sizes
-    eps = 1.0 if par["ny"] >= par["nx"] else 2.0
+    eps = 1.0 if par["ny"] >= par["nx"] else 1.5
     perc = 50 if par["ny"] >= par["nx"] else 30
     maxit = 500
 
@@ -520,7 +510,6 @@ def test_ISTA_FISTA_stopping(par, threshkind, preallocate, solver):
     """ISTA/FISTA testing stopping criterion rtol"""
     if backend != "numpy" and threshkind == "hard":
         pytest.skip(f"threshkind={threshkind} only tested with numpy")
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -559,7 +548,6 @@ def test_ISTA_FISTA_stopping(par, threshkind, preallocate, solver):
 )
 def test_SPGL1(par):
     """Invert problem with SPGL1"""
-    npp.random.seed(42)
     A = npp.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
     ] * npp.random.normal(0, 10, (par["ny"], par["nx"]))
@@ -600,7 +588,6 @@ def test_SplitBregman_lambdaRL1s_wrong(par):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_SplitBregman(par, preallocate):
     """Invert denoise problem with SplitBregman"""
-    np.random.seed(42)
     # need enough samples for TV regularization to be effective
     nx = 3 * par["nx"]
     Iop = Identity(nx)
@@ -642,7 +629,6 @@ def test_SplitBregman(par, preallocate):
 @pytest.mark.parametrize("par", [(par1), (par1j)])
 def test_SplitBregman_tol0(par):
     """Run SplitBregman with tol=0 and check that all outer iterations are run"""
-    np.random.seed(42)
     nx = 3 * par["nx"]
     Iop = Identity(nx)
     Dop = FirstDerivative(nx, edge=True)
@@ -675,7 +661,6 @@ def test_SplitBregman_tol0(par):
 @pytest.mark.parametrize("par", [(par1), (par1j)])
 def test_SplitBregman_cost(par):
     """Check that SplitBregman cost matches the documented cost function"""
-    np.random.seed(42)
     nx = 3 * par["nx"]
     Iop = Identity(nx)
     D1op = FirstDerivative(nx, edge=True)
@@ -715,7 +700,6 @@ def test_SplitBregman_cost(par):
 @pytest.mark.parametrize("par", [(par1), (par1j)])
 def test_SplitBregman_lambdaRL1s(par):
     """Check that lambdaRL1s=None is equivalent to lambdaRL1s=epsRL1s"""
-    np.random.seed(42)
     nx = 3 * par["nx"]
     Iop = Identity(nx)
     Dop = FirstDerivative(nx, edge=True)
@@ -741,7 +725,6 @@ def test_SplitBregman_lambdaRL1s(par):
 
 def test_SplitBregman_kwargs_solver_cgls():
     """Check that CGLS parameters can be passed through kwargs_solver"""
-    np.random.seed(42)
     nx = 10
     Iop = Identity(nx)
     Dop = FirstDerivative(nx, edge=True)
@@ -772,7 +755,6 @@ def test_SplitBregman_kwargs_solver_cgls():
 @pytest.mark.parametrize("rtol,rtol1", [(0.99, 0.0), (0.0, 0.99)])
 def test_SplitBregman_inner_relative_tolerance(rtol, rtol1):
     """Check that rtol/rtol1 do not leak into the inner CGLS solver."""
-    np.random.seed(42)
     nx = 10
     Iop = Identity(nx)
     Dop = FirstDerivative(nx, edge=True)
