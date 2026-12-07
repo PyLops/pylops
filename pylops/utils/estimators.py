@@ -4,6 +4,7 @@ __all__ = [
     "trace_nahutchpp",
 ]
 
+import warnings
 from itertools import chain
 from types import ModuleType
 
@@ -123,6 +124,17 @@ def trace_hutchinson(
            estimating the trace of an implicit symmetric positive semi-definite
            matrix*. Journal of the ACM, 58(2), 1–34.
     """
+
+    if sampler == "rayleigh":
+        warnings.warn(
+            "The rayleigh sampler of the trace estimators has been "
+            "fixed in v2.10.0: probes are now normalized to have unit "
+            "covariance, whereas in previous versions trace estimates "
+            "were inflated by a factor of m / (m - 2).",
+            FutureWarning,
+            stacklevel=2,
+        )
+
     ncp = get_module(backend)
     m = Op.shape[1]
     neval = int(numpy.round(m * 0.1)) if neval is None else neval
@@ -233,6 +245,16 @@ def trace_hutchpp(
         in Algorithms (SOSA) (pp. 142–155). Philadelphia, PA: Society for
         Industrial and Applied Mathematics. `link <https://arxiv.org/abs/2010.09649>`_
     """
+
+    if sampler == "rayleigh":
+        warnings.warn(
+            "The rayleigh sampler of the trace estimators has been "
+            "fixed in v2.10.0: probes are now normalized to have unit "
+            "covariance, whereas in previous versions trace estimates "
+            "were inflated by a factor of m / (m - 2).",
+            FutureWarning,
+            stacklevel=2,
+        )
 
     ncp = get_module(backend)
     m = Op.shape[1]
@@ -347,6 +369,16 @@ def trace_nahutchpp(
         in Algorithms (SOSA) (pp. 142–155). Philadelphia, PA: Society for
         Industrial and Applied Mathematics. `link <https://arxiv.org/abs/2010.09649>`_
     """
+
+    if sampler == "rayleigh":
+        warnings.warn(
+            "The rayleigh sampler of the trace estimators has been "
+            "fixed in v2.10.0: probes are now normalized to have unit "
+            "covariance, whereas in previous versions trace estimates "
+            "were inflated by a factor of m / (m - 2).",
+            FutureWarning,
+            stacklevel=2,
+        )
 
     ncp = get_module(backend)
     m = Op.shape[1]
