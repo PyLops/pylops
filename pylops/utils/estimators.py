@@ -72,6 +72,11 @@ def trace_hutchinson(
             - "rayleigh": Sample from mean zero, unit variance Gaussian and
               scale each column to Euclidean norm :math:`\sqrt{m}`, where
               :math:`m` is the number of columns of the operator.
+
+              .. versionchanged:: 2.10.0
+                  The probes are now scaled to have identity covariance.
+                  Previously they were scaled by ``m / norm(g) ** 2``,
+                  which inflated trace estimates.
             - "rademacher": Random sign.
             - "unitvector": Samples from the unit vectors :math:`\mathrm{e}_i`
               without replacement.
@@ -183,6 +188,11 @@ def trace_hutchpp(
             - "rayleigh": Sample from mean zero, unit variance Gaussian and
               scale each column to Euclidean norm :math:`\sqrt{m}`, where
               :math:`m` is the number of columns of the operator.
+
+              .. versionchanged:: 2.10.0
+                  The probes are now scaled to have identity covariance.
+                  Previously they were scaled by ``m / norm(g) ** 2``,
+                  which inflated trace estimates.
             - "rademacher": Random sign.
 
     backend : :obj:`str`, optional
@@ -279,6 +289,11 @@ def trace_nahutchpp(
             - "rayleigh": Sample from mean zero, unit variance Gaussian and
               scale each column to Euclidean norm :math:`\sqrt{m}`, where
               :math:`m` is the number of columns of the operator.
+
+              .. versionchanged:: 2.10.0
+                  The probes are now scaled to have identity covariance.
+                  Previously they were scaled by ``m / norm(g) ** 2``,
+                  which inflated trace estimates.
             - "rademacher": Random sign.
 
     c1 : :obj:`float`, optional
