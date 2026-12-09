@@ -674,6 +674,7 @@ nbins
 nbsp
 nbsphinx
 nbytes
+ncoeffs
 ncol
 ndarrays
 ndataregs

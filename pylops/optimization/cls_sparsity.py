@@ -1525,6 +1525,12 @@ class ISTA(Solver):
     if ``SOp`` is provided. Note that in the first case, ``SOp`` should be
     assimilated in the modelling operator (i.e., ``Op=GOp * SOp``).
 
+    Here :math:`\|\mathbf{x}\|_0` is the number of non-zero elements of
+    :math:`\mathbf{x}`, :math:`\|\mathbf{x}\|_1 = \sum_i |x_i|`, and
+    :math:`\|\mathbf{x}\|_{1/2} = \frac{1}{2} \sum_i |x_i|^{1/2}`
+    (the half-thresholding rule with threshold :math:`\epsilon \alpha /2` is
+    the proximal operator of :math:`\frac{\epsilon \alpha}{4} \sum_i |x_i|^{1/2}`).
+
     The Iterative Shrinkage-Thresholding Algorithms (ISTA) [1]_ is used, where
     :math:`p=0, 0.5, 1`. This is a very simple iterative algorithm which
     applies the following step:
@@ -1593,6 +1599,7 @@ class ISTA(Solver):
         SOp: LinearOperator | None = None,
         show: bool = False,
         unit: Tmemunit = "B",
+        adaptive: bool = False,
     ) -> float:
         """Compute memory usage of the solver
 
@@ -1605,6 +1612,10 @@ class ISTA(Solver):
         unit: :obj:`str`, optional
             Unit used to display memory usage (
             ``B``, ``KB``, ``MB`` or ``GB``)
+        adaptive : :obj:`bool`, optional
+            .. versionadded:: 2.10.0
+
+            Adaptive thresholding (if used in ``setup``)
 
         Returns
         -------
@@ -1624,6 +1635,15 @@ class ISTA(Solver):
         # Sparsifying transform: SOpx_unthesh
         if SOp is not None:
             memuse += SOp.shape[1] * np.dtype(SOp.dtype).itemsize
+
+        # Adaptive thresholding: adaptive_weights (real-valued, coefficient space)
+        if adaptive:
+            ncoeffs, cdtype = (
+                (self.Op.shape[1], self.Op.dtype)
+                if SOp is None
+                else (SOp.shape[1], SOp.dtype)
+            )
+            memuse += ncoeffs * np.dtype(get_real_dtype(cdtype)).itemsize
 
         if show:
             print(f"ISTA predicted memory usage: {memuse / _units[unit]:.2f} {unit}")
@@ -1889,23 +1909,27 @@ class ISTA(Solver):
             else:
                 if self.adaptive_weights is not None:
                     thresh = thresh * self.adaptive_weights
-            coeffs_thresh = _softthreshold(coeffs, thresh)
-            self.adaptive_weights = 1.0 / (
-                self.ncp.abs(coeffs_thresh) + self.adaptive_damp
-            )
-            return coeffs_thresh
+                coeffs_thresh = _softthreshold(coeffs, thresh)
+                self.adaptive_weights = 1.0 / (
+                    self.ncp.abs(coeffs_thresh) + self.adaptive_damp
+                )
+                return coeffs_thresh
         else:
             return self.threshf(coeffs, 100 - self.perc)
 
     def _regularization_cost(self, x: NDArray) -> float:
+        """Compute penalties for which the thresholding rules (applied with threshold
+        eps * alpha / 2) are the proximal operators (see Notes)
+        """
         if self.adaptive:
-            return (
-                0.5
-                * self.eps
-                * self.ncp.sum(self.ncp.log1p(self.ncp.abs(x) / self.adaptive_damp))
-            )
+            reg = self.ncp.sum(self.ncp.log1p(self.ncp.abs(x) / self.adaptive_damp))
+        elif "hard" in self.threshkind:
+            reg = self.ncp.count_nonzero(x)
+        elif "half" in self.threshkind:
+            reg = 0.5 * self.ncp.sum(self.ncp.sqrt(self.ncp.abs(x)))
         else:
-            return 0.5 * self.eps * self.ncp.sum(self.ncp.abs(x))
+            reg = self.ncp.sum(self.ncp.abs(x))
+        return 0.5 * self.eps * reg
 
     def step(self, x: NDArray, show: bool = False) -> tuple[NDArray, float]:
         r"""Run one step of solver
@@ -2005,7 +2029,11 @@ class ISTA(Solver):
             xupdate = np.linalg.norm(self.xold)
 
         # compute cost functions
-        costdata = 0.5 * np.linalg.norm(self.y - self.Opmatvec(x)) ** 2
+        if not self.preallocate:
+            res = self.y - self.Opmatvec(x)
+        else:
+            self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
+        costdata = 0.5 * np.linalg.norm(self.res if self.preallocate else res) ** 2
         costreg = self._regularization_cost(x_thresh)
         self.cost.append(float(costdata + costreg))
 
@@ -2308,6 +2336,12 @@ class FISTA(ISTA):
 
     if ``SOp`` is provided.
 
+    Here :math:`\|\mathbf{x}\|_0` is the number of non-zero elements of
+    :math:`\mathbf{x}`, :math:`\|\mathbf{x}\|_1 = \sum_i |x_i|`, and
+    :math:`\|\mathbf{x}\|_{1/2} = \frac{1}{2} \sum_i |x_i|^{1/2}`
+    (the half-thresholding rule with threshold :math:`\epsilon \alpha /2` is
+    the proximal operator of :math:`\frac{\epsilon \alpha}{4} \sum_i |x_i|^{1/2}`).
+
     The Fast Iterative Shrinkage-Thresholding Algorithm (FISTA) [1]_ is used,
     where :math:`p=0, 0.5, 1`. This is a modified version of ISTA solver with
     improved convergence properties and limited additional computational cost.
@@ -2325,6 +2359,7 @@ class FISTA(ISTA):
         SOp: LinearOperator | None = None,
         show: bool = False,
         unit: Tmemunit = "B",
+        adaptive: bool = False,
     ) -> float:
         """Compute memory usage of the solver
 
@@ -2337,6 +2372,10 @@ class FISTA(ISTA):
         unit: :obj:`str`, optional
             Unit used to display memory usage (
             ``B``, ``KB``, ``MB`` or ``GB``)
+        adaptive : :obj:`bool`, optional
+            .. versionadded:: 2.10.0
+
+            Adaptive thresholding (if used in ``setup``)
 
         Returns
         -------
@@ -2356,6 +2395,15 @@ class FISTA(ISTA):
         # Sparsifying transform: SOpx_unthesh
         if SOp is not None:
             memuse += SOp.shape[1] * np.dtype(SOp.dtype).itemsize
+
+        # Adaptive thresholding: adaptive_weights (real-valued, coefficient space)
+        if adaptive:
+            ncoeffs, cdtype = (
+                (self.Op.shape[1], self.Op.dtype)
+                if SOp is None
+                else (SOp.shape[1], SOp.dtype)
+            )
+            memuse += ncoeffs * np.dtype(get_real_dtype(cdtype)).itemsize
 
         if show:
             print(f"FISTA predicted memory usage: {memuse / _units[unit]:.2f} {unit}")
@@ -2473,7 +2521,11 @@ class FISTA(ISTA):
             xupdate = np.linalg.norm(self.xold)
 
         # cost functions
-        costdata = 0.5 * np.linalg.norm(self.y - self.Opmatvec(x)) ** 2
+        if not self.preallocate:
+            res = self.y - self.Opmatvec(x)
+        else:
+            self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
+        costdata = 0.5 * np.linalg.norm(self.res if self.preallocate else res) ** 2
         costreg = self._regularization_cost(x_thresh)
         self.cost.append(float(costdata + costreg))
 
