@@ -20,8 +20,6 @@ from pylops.optimization.basic import lsqr
 from pylops.signalprocessing import Convolve1D, Convolve2D, ConvolveND
 from pylops.utils import dottest
 
-np.random.seed(10)
-
 # filters
 nfilt = (5, 6, 5)
 h1 = triang(nfilt[0], sym=True)
@@ -268,7 +266,6 @@ def test_Convolve1D_1d(par, dtype, method, hlen):
     one-dimensional model, with a filter that is either shorter (compact) or
     longer (extended) than the model itself.
     """
-    np.random.seed(10)
 
     # Add imaginary part
     imag = 1j if np.issubdtype(dtype, np.complexfloating) else 0
@@ -332,7 +329,6 @@ def test_Convolve1D_nd(par, dtype, method, hlen, hndim, nheven):
     odd-length filter, as an extended filter leads to a heavily
     overdetermined system.
     """
-    np.random.seed(10)
     imag = 1j if np.issubdtype(dtype, np.complexfloating) else 0
 
     def nsamples(n):
@@ -468,7 +464,6 @@ def test_Convolve1D_broadcast(par, dtype, method, hlen):
     applied to a model with a singleton dimension, which the filter broadcasts
     over (e.g. a single wavelet convolved with a set of traces)"""
     imag = 1j if np.issubdtype(dtype, np.complexfloating) else 0
-    np.random.seed(10)
     nx, ntraces = par["nx"], 4
     nh = nfilt[0] if hlen == "short" else nx + nfilt[0]
 

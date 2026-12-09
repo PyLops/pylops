@@ -3,6 +3,7 @@ __all__ = [
     "NonStationaryFilters2D",
 ]
 
+import logging
 import os
 
 import numpy as np
@@ -28,6 +29,8 @@ if jit_message is None:
     parallel = True if numba_threads != 1 else False
 else:
     prange = range
+
+logger = logging.getLogger(__name__)
 
 
 class NonStationaryConvolve2D(LinearOperator):
@@ -160,6 +163,9 @@ class NonStationaryConvolve2D(LinearOperator):
         if engine not in ["numpy", "numba", "cuda"]:
             msg = "`engine` must be numpy or numba or cuda"
             raise ValueError(msg)
+        if engine == "numba" and jit_message is not None:
+            logger.warning(jit_message)
+            engine = "numpy"
         if hs.shape[2] % 2 == 0 or hs.shape[3] % 2 == 0:
             msg = "The filters `hs` must have odd length"
             raise ValueError(msg)
@@ -199,7 +205,9 @@ class NonStationaryConvolve2D(LinearOperator):
 
     def _register_multiplications(self, engine: str) -> None:
         if engine == "numba":
-            numba_opts = dict(nopython=True, fastmath=True, nogil=True, parallel=True)
+            numba_opts = dict(
+                nopython=True, fastmath=True, nogil=True, parallel=parallel
+            )
             self._mvrmv = jit(**numba_opts)(self._matvec_rmatvec)
         elif engine == "cuda":
             self._mvrmv = _matvec_rmatvec_cuda_call
@@ -221,75 +229,89 @@ class NonStationaryConvolve2D(LinearOperator):
         nhz: int,
         rmatvec: bool = False,
     ) -> NDArray:
-        for ix in prange(xdims[0]):
-            for iz in range(xdims[1]):
-                # find closest filters and interpolate h
-                ihx_l = int(np.floor((ix - ohx) / dhx))
-                ihz_t = int(np.floor((iz - ohz) / dhz))
-                dhx_r = (ix - ohx) / dhx - ihx_l
-                dhz_b = (iz - ohz) / dhz - ihz_t
-                if ihx_l < 0:
-                    ihx_l = ihx_r = 0
-                    dhx_l = dhx_r = 0.5
-                elif ihx_l >= nhx - 1:
-                    ihx_l = ihx_r = nhx - 1
-                    dhx_l = dhx_r = 0.5
-                else:
-                    ihx_r = ihx_l + 1
-                    dhx_l = 1.0 - dhx_r
+        # In forward mode, each ix scatters into rows ix - hshape[0] // 2, ...,
+        # ix + hshape[0] // 2 of y: to avoid a race condition, rows processed
+        # concurrently by prange must be at least hshape[0] apart. This is achieved
+        # by visiting ix in stride interleaved passes (ix = start + stride * k).
+        # In adjoint mode, each ix writes only to y[ix] so a single pass is used.
+        stride = 1 if rmatvec else hshape[0]
+        for start in range(stride):
+            for k in prange((xdims[0] - start + stride - 1) // stride):
+                ix = start + stride * k
+                for iz in range(xdims[1]):
+                    # find closest filters and interpolate h
+                    ihx_l = int(np.floor((ix - ohx) / dhx))
+                    ihz_t = int(np.floor((iz - ohz) / dhz))
+                    dhx_r = (ix - ohx) / dhx - ihx_l
+                    dhz_b = (iz - ohz) / dhz - ihz_t
+                    if ihx_l < 0:
+                        ihx_l = ihx_r = 0
+                        dhx_l = dhx_r = 0.5
+                    elif ihx_l >= nhx - 1:
+                        ihx_l = ihx_r = nhx - 1
+                        dhx_l = dhx_r = 0.5
+                    else:
+                        ihx_r = ihx_l + 1
+                        dhx_l = 1.0 - dhx_r
 
-                if ihz_t < 0:
-                    ihz_t = ihz_b = 0
-                    dhz_t = dhz_b = 0.5
-                elif ihz_t >= nhz - 1:
-                    ihz_t = ihz_b = nhz - 1
-                    dhz_t = dhz_b = 0.5
-                else:
-                    ihz_b = ihz_t + 1
-                    dhz_t = 1.0 - dhz_b
+                    if ihz_t < 0:
+                        ihz_t = ihz_b = 0
+                        dhz_t = dhz_b = 0.5
+                    elif ihz_t >= nhz - 1:
+                        ihz_t = ihz_b = nhz - 1
+                        dhz_t = dhz_b = 0.5
+                    else:
+                        ihz_b = ihz_t + 1
+                        dhz_t = 1.0 - dhz_b
 
-                h_tl = hs[ihx_l, ihz_t]
-                h_bl = hs[ihx_l, ihz_b]
-                h_tr = hs[ihx_r, ihz_t]
-                h_br = hs[ihx_r, ihz_b]
+                    h_tl = hs[ihx_l, ihz_t]
+                    h_bl = hs[ihx_l, ihz_b]
+                    h_tr = hs[ihx_r, ihz_t]
+                    h_br = hs[ihx_r, ihz_b]
 
-                h = (
-                    dhz_t * dhx_l * h_tl
-                    + dhz_b * dhx_l * h_bl
-                    + dhz_t * dhx_r * h_tr
-                    + dhz_b * dhx_r * h_br
-                )
-
-                # find extremes of model where to apply h (in case h is going out of model)
-                xextremes = (
-                    max(0, ix - hshape[0] // 2),
-                    min(ix + hshape[0] // 2 + 1, xdims[0]),
-                )
-                zextremes = (
-                    max(0, iz - hshape[1] // 2),
-                    min(iz + hshape[1] // 2 + 1, xdims[1]),
-                )
-                # find extremes of h (in case h is going out of model)
-                hxextremes = (
-                    max(0, -ix + hshape[0] // 2),
-                    min(hshape[0], hshape[0] // 2 + (xdims[0] - ix)),
-                )
-                hzextremes = (
-                    max(0, -iz + hshape[1] // 2),
-                    min(hshape[1], hshape[1] // 2 + (xdims[1] - iz)),
-                )
-                if not rmatvec:
-                    y[xextremes[0] : xextremes[1], zextremes[0] : zextremes[1]] += (
-                        x[ix, iz]
-                        * h[
-                            hxextremes[0] : hxextremes[1], hzextremes[0] : hzextremes[1]
-                        ]
+                    h = (
+                        dhz_t * dhx_l * h_tl
+                        + dhz_b * dhx_l * h_bl
+                        + dhz_t * dhx_r * h_tr
+                        + dhz_b * dhx_r * h_br
                     )
-                else:
-                    y[ix, iz] = np.sum(
-                        h[hxextremes[0] : hxextremes[1], hzextremes[0] : hzextremes[1]]
-                        * x[xextremes[0] : xextremes[1], zextremes[0] : zextremes[1]]
+
+                    # find extremes of model where to apply h (in case h is going out of model)
+                    xextremes = (
+                        max(0, ix - hshape[0] // 2),
+                        min(ix + hshape[0] // 2 + 1, xdims[0]),
                     )
+                    zextremes = (
+                        max(0, iz - hshape[1] // 2),
+                        min(iz + hshape[1] // 2 + 1, xdims[1]),
+                    )
+                    # find extremes of h (in case h is going out of model)
+                    hxextremes = (
+                        max(0, -ix + hshape[0] // 2),
+                        min(hshape[0], hshape[0] // 2 + (xdims[0] - ix)),
+                    )
+                    hzextremes = (
+                        max(0, -iz + hshape[1] // 2),
+                        min(hshape[1], hshape[1] // 2 + (xdims[1] - iz)),
+                    )
+                    if not rmatvec:
+                        y[xextremes[0] : xextremes[1], zextremes[0] : zextremes[1]] += (
+                            x[ix, iz]
+                            * h[
+                                hxextremes[0] : hxextremes[1],
+                                hzextremes[0] : hzextremes[1],
+                            ]
+                        )
+                    else:
+                        y[ix, iz] = np.sum(
+                            h[
+                                hxextremes[0] : hxextremes[1],
+                                hzextremes[0] : hzextremes[1],
+                            ]
+                            * x[
+                                xextremes[0] : xextremes[1], zextremes[0] : zextremes[1]
+                            ]
+                        )
         return y
 
     @reshaped
@@ -404,6 +426,9 @@ class NonStationaryFilters2D(LinearOperator):
         if engine not in ["numpy", "numba", "cuda"]:
             msg = "`engine` must be numpy or numba or cuda"
             raise ValueError(msg)
+        if engine == "numba" and jit_message is not None:
+            logger.warning(jit_message)
+            engine = "numpy"
         if hshape[0] % 2 == 0 or hshape[1] % 2 == 0:
             msg = "The filters `hs` must have odd length"
             raise ValueError(msg)
@@ -453,7 +478,9 @@ class NonStationaryFilters2D(LinearOperator):
 
     def _register_multiplications(self, engine: str) -> None:
         if engine == "numba":
-            numba_opts = dict(nopython=True, fastmath=True, nogil=True, parallel=True)
+            numba_opts = dict(
+                nopython=True, fastmath=True, nogil=True, parallel=parallel
+            )
             self._mv = jit(**numba_opts)(self.__matvec)
             self._rmv = jit(**numba_opts)(self.__rmatvec)
         elif engine == "cuda":
@@ -484,7 +511,12 @@ class NonStationaryFilters2D(LinearOperator):
         # the same loop (see https://numba.pydata.org/numba-doc/latest/user/parallel.html?highlight=njit).
         # Until atomic operations are provided we create a temporary filter array and store intermediate
         # results from each ix and reduce them at the end.
-        hstmp = np.zeros((xdims[0], *hs.shape), dtype=x.dtype)
+        # Note: the shape is written out explicitly as numba (with parallel=True)
+        # fails to lower a star-unpacked shape tuple (i.e., ``(xdims[0], *hs.shape)``)
+        hstmp = np.zeros(
+            (xdims[0], hs.shape[0], hs.shape[1], hs.shape[2], hs.shape[3]),
+            dtype=x.dtype,
+        )
         for ix in prange(xdims[0]):
             for iz in range(xdims[1]):
                 # find extremes of model where to apply h (in case h is going out of model)

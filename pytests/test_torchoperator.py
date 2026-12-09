@@ -24,8 +24,6 @@ from pylops.utils.backend import to_numpy
 par1 = {"ny": 11, "nx": 11}  # square
 par2 = {"ny": 21, "nx": 11}  # overdetermined
 
-np.random.seed(0)
-
 
 @pytest.mark.skipif(platform.system() == "Darwin", reason="Not OSX enabled")
 @pytest.mark.parametrize("par", [(par1)])

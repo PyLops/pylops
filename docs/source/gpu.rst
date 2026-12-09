@@ -579,7 +579,7 @@ Wave-Equation processing
      - |:white_check_mark:|
    * - :class:`pylops.waveeqprocessing.Kirchhoff`
      - |:white_check_mark:|
-     - |:red_circle:|
+     - |:white_check_mark:|
      - |:red_circle:|
    * - :class:`pylops.waveeqprocessing.AcousticWave2D`
      - |:white_check_mark:|
@@ -650,7 +650,12 @@ Medical:
    :meth:`scipy.signal.convolve` and :meth:`jax.scipy.signal.convolve` with
    nd-arrays.
 
-   4. The JAX backend of the :class:`pylops.avo.prestack.PrestackLinearModelling`
+   4. The CuPy backend of the :class:`pylops.waveeqprocessing.Kirchhoff` operator
+   does not support ``paired=True`` nor a single traveltime table (``trav``
+   of size :math:`\lbrack (n_y) n_x n_z \times n_s n_r \rbrack`): a
+   :obj:`NotImplementedError` is raised.
+
+   5. The JAX backend of the :class:`pylops.avo.prestack.PrestackLinearModelling`
    operator currently works only with ``explicit=True`` due to the same issue as
    in point 1 for the :class:`pylops.signalprocessing.Convolve1D` operator employed
    when ``explicit=False``.

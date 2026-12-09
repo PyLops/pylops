@@ -9,7 +9,7 @@ parallel = True if numba_threads != 1 else False
 cache = bool(int(os.getenv("NUMBA_CACHE_PYLOPS", 0)))
 
 
-@jit(nopython=True, parallel=parallel, nogil=True, cache=cache)
+@jit(nopython=True, nogil=True, cache=cache)
 def _matvec_numba_table(x, y, dims, interp, table, dtable):
     """numba implementation of forward mode with table.
     See official documentation for description of variables
@@ -59,7 +59,7 @@ def _rmatvec_numba_table(x, y, dims, dimsd, interp, table, dtable):
     return y.ravel()
 
 
-@jit(nopython=True, parallel=parallel, nogil=True, cache=cache)
+@jit(nopython=True, nogil=True, cache=cache)
 def _matvec_numba_onthefly(x, y, dims, interp, fh):
     """numba implementation of forward mode with on-the-fly computations.
     See official documentation for description of variables

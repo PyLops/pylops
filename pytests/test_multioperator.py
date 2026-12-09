@@ -27,7 +27,6 @@ par1js = {"ny": 11, "nx": 7, "imag": 1j, "dtype": "complex64"}
 @pytest.mark.parametrize("Stack", [HStack, VStack])
 def test_MultiOperator_parallel_kind_readonly(par, Stack):
     """Changing parallel_kind after construction raises AttributeError."""
-    np.random.seed(0)
     G = (
         np.random.normal(size=(par["ny"], par["nx"]))
         + par["imag"] * np.random.normal(size=(par["ny"], par["nx"]))
@@ -52,7 +51,6 @@ def test_MultiOperator_parallel_kind_readonly(par, Stack):
 @pytest.mark.parametrize("initial_nproc", [1, 2])
 def test_MultiOperator_thread_pool_resize(par, Stack, initial_nproc):
     """Forward/adjoint serial consistency after starting and resizing threads."""
-    np.random.seed(0)
     G = (
         np.random.normal(size=(par["ny"], par["nx"]))
         + par["imag"] * np.random.normal(size=(par["ny"], par["nx"]))
