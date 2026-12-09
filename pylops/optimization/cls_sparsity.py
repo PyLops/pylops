@@ -76,9 +76,6 @@ def _hardthreshold(x: NDArray, thresh: float) -> NDArray:
     return x1
 
 
-_ADAPTIVE_STABILIZER = 0.01
-
-
 def _softthreshold(x: NDArray, thresh: float | NDArray) -> NDArray:
     r"""Soft thresholding.
 
@@ -1498,6 +1495,9 @@ class ISTA(Solver):
         If ``perc=None`` when ``threshkind`` is soft-percentile or
         half-percentile
     ValueError
+        If ``adaptive=True`` and ``threshkind`` is not soft or
+        ``perc`` is not None
+    ValueError
         If ``monitorres=True`` and residual increases
 
     See Also
@@ -1513,14 +1513,14 @@ class ISTA(Solver):
     :math:`\mathbf{Op}` and the data :math:`\mathbf{y}`:
 
     .. math::
-        J = \|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \epsilon \|\mathbf{x}\|_p
+        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
+            \frac{\epsilon}{2} \|\mathbf{x}\|_p
 
     or the analysis problem:
 
     .. math::
-        J = \|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \epsilon \|\mathbf{SOp}^H\,\mathbf{x}\|_p
+        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
+            \frac{\epsilon}{2} \|\mathbf{SOp}^H\,\mathbf{x}\|_p
 
     if ``SOp`` is provided. Note that in the first case, ``SOp`` should be
     assimilated in the modelling operator (i.e., ``Op=GOp * SOp``).
@@ -1646,8 +1646,8 @@ class ISTA(Solver):
         monitorres: bool = False,
         preallocate: bool = False,
         show: bool = False,
-        *,
         adaptive: bool = False,
+        adaptive_damp: float = 0.01,
     ) -> NDArray:
         r"""Setup solver
 
@@ -1697,9 +1697,19 @@ class ISTA(Solver):
             Display setup log
 
         adaptive : :obj:`bool`, optional
-            Use reweighted soft thresholding with weights inversely proportional
-            to the previous coefficient magnitudes plus 0.01. The first step
-            uses unit weights. Only ordinary soft thresholding is supported.
+            .. versionadded:: 2.10.0
+
+            Use reweighted soft-thresholding with weights inversely proportional
+            to the previous coefficient magnitudes plus ``adaptive_damp``. The
+            first step uses unit weights. Only ordinary soft-thresholding is
+            supported. The reported cost uses a log-sum penalty when
+            reweighting is enabled.
+        adaptive_damp : :obj:`float`, optional
+            .. versionadded:: 2.10.0
+
+            Damping added to the coefficient magnitudes when computing the
+            adaptive weights (and used to scale the log-sum penalty in the
+            reported cost). Only used when ``adaptive=True``.
 
         Returns
         -------
@@ -1775,11 +1785,13 @@ class ISTA(Solver):
         else:
             self.threshf = _halfthreshold_percentile
 
+        # define adaptive thresholding parameters
         if adaptive and (threshkind != "soft" or perc is not None):
             msg = "Adaptive thresholding requires ordinary soft thresholding"
             raise ValueError(msg)
         self.adaptive = adaptive
-        self._adaptive_weights: NDArray | None = None
+        self.adaptive_damp = adaptive_damp
+        self.adaptive_weights: NDArray | None = None
 
         # prepare decay (if not passed)
         if perc is None and decay is None:
@@ -1864,35 +1876,36 @@ class ISTA(Solver):
             self._print_setup()
         return x
 
-    def _threshold_coefficients(self, coefficients: NDArray) -> NDArray:
-        if self.perc is not None:
-            return self.threshf(coefficients, 100 - self.perc)
+    def _threshold_coefficients(self, coeffs: NDArray) -> NDArray:
+        if self.perc is None:
+            decay = (
+                self.decay
+                if isinstance(self.decay, (int, float))
+                else self.decay[self.iiter]
+            )
+            thresh = decay * self.thresh
+            if not self.adaptive:
+                return self.threshf(coeffs, thresh)
+            else:
+                if self.adaptive_weights is not None:
+                    thresh = thresh * self.adaptive_weights
+            coeffs_thresh = _softthreshold(coeffs, thresh)
+            self.adaptive_weights = 1.0 / (
+                self.ncp.abs(coeffs_thresh) + self.adaptive_damp
+            )
+            return coeffs_thresh
+        else:
+            return self.threshf(coeffs, 100 - self.perc)
 
-        decay = (
-            self.decay
-            if isinstance(self.decay, (int, float))
-            else self.decay[self.iiter]
-        )
-        threshold = decay * self.thresh
-        if not self.adaptive:
-            return self.threshf(coefficients, threshold)
-
-        if self._adaptive_weights is not None:
-            threshold = threshold * self._adaptive_weights
-        result = _softthreshold(coefficients, threshold)
-        self._adaptive_weights = 1.0 / (self.ncp.abs(result) + _ADAPTIVE_STABILIZER)
-        return result
-
-    def _regularization_cost(self, model: NDArray, coefficients: NDArray) -> float:
+    def _regularization_cost(self, x: NDArray) -> float:
         if self.adaptive:
             return (
                 0.5
                 * self.eps
-                * self.ncp.sum(
-                    self.ncp.log1p(self.ncp.abs(coefficients) / _ADAPTIVE_STABILIZER)
-                )
+                * self.ncp.sum(self.ncp.log1p(self.ncp.abs(x) / self.adaptive_damp))
             )
-        return self.eps * np.linalg.norm(model, ord=1)
+        else:
+            return 0.5 * self.eps * self.ncp.sum(self.ncp.abs(x))
 
     def step(self, x: NDArray, show: bool = False) -> tuple[NDArray, float]:
         r"""Run one step of solver
@@ -1972,12 +1985,13 @@ class ISTA(Solver):
             x_unthesh_or_SOpx_unthesh = (
                 self.SOpx_unthesh if self.preallocate else SOpx_unthesh
             )
-        coefficients = self._threshold_coefficients(x_unthesh_or_SOpx_unthesh)
-        x = coefficients
+        x_thresh = self._threshold_coefficients(x_unthesh_or_SOpx_unthesh)
 
         # apply SOp to thresholded x
         if self.SOp is not None:
-            x = self.SOpmatvec(x)
+            x = self.SOpmatvec(x_thresh)
+        else:
+            x = x_thresh
 
         # compute model update norm
         if not self.preallocate:
@@ -1991,12 +2005,8 @@ class ISTA(Solver):
             xupdate = np.linalg.norm(self.xold)
 
         # compute cost functions
-        if self.adaptive:
-            cost_residual = self.y - self.Opmatvec(x)
-        else:
-            cost_residual = self.res if self.preallocate else res
-        costdata = 0.5 * np.linalg.norm(cost_residual) ** 2
-        costreg = self._regularization_cost(x, coefficients)
+        costdata = 0.5 * np.linalg.norm(self.y - self.Opmatvec(x)) ** 2
+        costreg = self._regularization_cost(x_thresh)
         self.cost.append(float(costdata + costreg))
 
         self.iiter += 1
@@ -2093,8 +2103,8 @@ class ISTA(Solver):
         preallocate: bool = False,
         show: bool = False,
         itershow: tuple[int, int, int] = (10, 10, 10),
-        *,
         adaptive: bool = False,
+        adaptive_damp: float = 0.01,
     ) -> tuple[NDArray, int, NDArray]:
         r"""Run entire solver
 
@@ -2147,9 +2157,19 @@ class ISTA(Solver):
             three element of the list.
 
         adaptive : :obj:`bool`, optional
-            Use reweighted soft thresholding with weights inversely proportional
-            to the previous coefficient magnitudes plus 0.01. The first step
-            uses unit weights. Only ordinary soft thresholding is supported.
+            .. versionadded:: 2.10.0
+
+            Use reweighted soft-thresholding with weights inversely proportional
+            to the previous coefficient magnitudes plus ``adaptive_damp``. The
+            first step uses unit weights. Only ordinary soft-thresholding is
+            supported. The reported cost uses a log-sum penalty when
+            reweighting is enabled.
+        adaptive_damp : :obj:`float`, optional
+            .. versionadded:: 2.10.0
+
+            Damping added to the coefficient magnitudes when computing the
+            adaptive weights (and used to scale the log-sum penalty in the
+            reported cost). Only used when ``adaptive=True``.
 
         Returns
         -------
@@ -2177,6 +2197,7 @@ class ISTA(Solver):
             preallocate=preallocate,
             show=show,
             adaptive=adaptive,
+            adaptive_damp=adaptive_damp,
         )
         x = self.run(x, niter, show=show, itershow=itershow)
         self.finalize(show)
@@ -2259,6 +2280,9 @@ class FISTA(ISTA):
     ValueError
         If ``perc=None`` when ``threshkind`` is soft-percentile or
         half-percentile
+    ValueError
+        If ``adaptive=True`` and ``threshkind`` is not soft or
+        ``perc`` is not None
 
     See Also
     --------
@@ -2273,14 +2297,14 @@ class FISTA(ISTA):
     :math:`\mathbf{Op}` and the data :math:`\mathbf{y}`:
 
     .. math::
-        J = \|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \epsilon \|\mathbf{x}\|_p
+        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
+            \frac{\epsilon}{2} \|\mathbf{x}\|_p
 
     or the analysis problem:
 
     .. math::
-        J = \|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \epsilon \|\mathbf{SOp}^H\,\mathbf{x}\|_p
+        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
+            \frac{\epsilon}{2} \|\mathbf{SOp}^H\,\mathbf{x}\|_p
 
     if ``SOp`` is provided.
 
@@ -2416,12 +2440,13 @@ class FISTA(ISTA):
             x_unthesh_or_SOpx_unthesh = (
                 self.SOpx_unthesh if self.preallocate else SOpx_unthesh
             )
-        coefficients = self._threshold_coefficients(x_unthesh_or_SOpx_unthesh)
-        x = coefficients
+        x_thresh = self._threshold_coefficients(x_unthesh_or_SOpx_unthesh)
 
         # apply SOp to thresholded x
         if self.SOp is not None:
-            x = self.SOpmatvec(x)
+            x = self.SOpmatvec(x_thresh)
+        else:
+            x = x_thresh
 
         # update auxiliary coefficients
         told = self.t
@@ -2449,7 +2474,7 @@ class FISTA(ISTA):
 
         # cost functions
         costdata = 0.5 * np.linalg.norm(self.y - self.Opmatvec(x)) ** 2
-        costreg = self._regularization_cost(x, coefficients)
+        costreg = self._regularization_cost(x_thresh)
         self.cost.append(float(costdata + costreg))
 
         self.iiter += 1

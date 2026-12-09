@@ -933,6 +933,7 @@ returnhistory
 returninfo
 returnres
 reweighted
+reweighting
 rfft
 rfftfreq
 rfftn

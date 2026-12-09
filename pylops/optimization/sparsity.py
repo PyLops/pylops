@@ -298,8 +298,8 @@ def ista(
     itershow: tuple[int, int, int] = (10, 10, 10),
     callback: Callable | None = None,
     preallocate: bool = False,
-    *,
     adaptive: bool = False,
+    adaptive_damp: float = 0.01,
 ) -> tuple[NDArray, int, NDArray]:
     r"""Iterative Shrinkage-Thresholding Algorithm (ISTA).
 
@@ -370,9 +370,19 @@ def ista(
             pre-allocated since JAX does not support in-place operations.
 
     adaptive : :obj:`bool`, optional
-        Reweight the soft threshold after each iteration using the previous
-        coefficient magnitudes. The reported cost uses a log-sum penalty when
+        .. versionadded:: 2.10.0
+
+        Use reweighted soft-thresholding with weights inversely proportional
+        to the previous coefficient magnitudes plus ``adaptive_damp``. The
+        first step uses unit weights. Only ordinary soft-thresholding is
+        supported. The reported cost uses a log-sum penalty when
         reweighting is enabled.
+    adaptive_damp : :obj:`float`, optional
+        .. versionadded:: 2.10.0
+
+        Damping added to the coefficient magnitudes when computing the
+        adaptive weights (and used to scale the log-sum penalty in the
+        reported cost). Only used when ``adaptive=True``.
 
     Returns
     -------
@@ -437,6 +447,7 @@ def ista(
         itershow=itershow,
         preallocate=preallocate,
         adaptive=adaptive,
+        adaptive_damp=adaptive_damp,
     )
     return x, iiter, cost
 
@@ -461,8 +472,8 @@ def fista(
     itershow: tuple[int, int, int] = (10, 10, 10),
     callback: Callable | None = None,
     preallocate: bool = False,
-    *,
     adaptive: bool = False,
+    adaptive_damp: float = 0.01,
 ) -> tuple[NDArray, int, NDArray]:
     r"""Fast Iterative Shrinkage-Thresholding Algorithm (FISTA).
 
@@ -533,9 +544,19 @@ def fista(
             pre-allocated since JAX does not support in-place operations.
 
     adaptive : :obj:`bool`, optional
-        Reweight the soft threshold after each iteration using the previous
-        coefficient magnitudes. The reported cost uses a log-sum penalty when
+        .. versionadded:: 2.10.0
+
+        Use reweighted soft-thresholding with weights inversely proportional
+        to the previous coefficient magnitudes plus ``adaptive_damp``. The
+        first step uses unit weights. Only ordinary soft-thresholding is
+        supported. The reported cost uses a log-sum penalty when
         reweighting is enabled.
+    adaptive_damp : :obj:`float`, optional
+        .. versionadded:: 2.10.0
+
+        Damping added to the coefficient magnitudes when computing the
+        adaptive weights (and used to scale the log-sum penalty in the
+        reported cost). Only used when ``adaptive=True``.
 
     Returns
     -------
@@ -598,6 +619,7 @@ def fista(
         itershow=itershow,
         preallocate=preallocate,
         adaptive=adaptive,
+        adaptive_damp=adaptive_damp,
     )
     return x, iiter, cost
 
