@@ -336,35 +336,18 @@ def test_OMP_stopping(par, preallocate):
     assert cost[-1] / ynorm < rtol
 
 
-def test_ISTA_FISTA_unknown_threshkind():
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_unknown_threshkind(solver):
     """Check error is raised if unknown threshkind is passed"""
     with pytest.raises(ValueError, match="`threshkind` must be"):
-        _ = ista(Identity(5), np.ones(5), 10, threshkind="foo")
-
-    with pytest.raises(ValueError, match="`threshkind` must be"):
-        _ = fista(Identity(5), np.ones(5), 10, threshkind="foo")
+        _ = solver(Identity(5), np.ones(5), 10, threshkind="foo")
 
 
 @pytest.mark.parametrize("solver", [ista, fista])
-@pytest.mark.parametrize("par", [par1, par1j])
-@pytest.mark.parametrize("preallocate", [False, True])
-def test_ISTA_FISTA_adaptive_shrinkage(solver, par, preallocate):
-    """The optional shrinkage weights come from the previous model."""
-    size = par["nx"]
-    data = np.linspace(0.025, 1.25, size).astype(par["dtype"])
-    if par["imag"]:
-        data *= par["imag"]
-    op = Identity(size, dtype=par["dtype"])
-    first, _, _ = solver(op, data, niter=1, eps=0.1, alpha=1.0)
-    result, iterations, cost = solver(
-        op, data, niter=2, eps=0.1, alpha=1.0, adaptive=True, preallocate=preallocate
-    )
-    magnitude = np.abs(data)
-    shrinkage = 0.05 / (np.abs(first) + 0.01)
-    expected = np.maximum(magnitude - shrinkage, 0) * data / magnitude
-    assert_array_almost_equal(result, expected)
-    assert iterations == 2
-    assert npp.all(npp.isfinite(cost))
+def test_ISTA_FISTA_missing_perc(solver):
+    """Check error is raised if perc=None and threshkind is percentile based"""
+    with pytest.raises(ValueError, match="Provide a percentile"):
+        _ = solver(Identity(5), np.ones(5), 10, perc=None, threshkind="soft-percentile")
 
 
 @pytest.mark.parametrize("solver", [ista, fista])
@@ -372,88 +355,6 @@ def test_ISTA_FISTA_adaptive_requires_soft_threshold(solver):
     """Adaptive coefficients need soft thresholding."""
     with pytest.raises(ValueError, match="soft"):
         solver(Identity(5), np.ones(5), alpha=1.0, adaptive=True, threshkind="hard")
-
-
-@pytest.mark.parametrize("dtype", ["float64", "complex128"])
-@pytest.mark.parametrize("preallocate", [False, True])
-@pytest.mark.parametrize("nrhs", [None, 2])
-@pytest.mark.parametrize("solver", [ista, fista])
-def test_ISTA_FISTA_flat_model_nd_data(dtype, preallocate, nrhs, solver):
-    """Check that ista/fista can handle nd data with flat models."""
-    dims = (4, 5)
-    rng = npp.random.default_rng(0)
-    values = rng.standard_normal(dims)
-    if dtype == "complex128":
-        values = values + 1j * rng.standard_normal(dims)
-    values = np.asarray(values, dtype=dtype)
-    smoothing = Smoothing2D((3, 3), dims, dtype=dtype)
-    synthesis = VStack([Identity(dims, dtype=dtype), Identity(dims, dtype=dtype)])
-    op = smoothing @ synthesis.H
-    data = (smoothing @ values).ravel()
-    if nrhs is not None:
-        data = np.column_stack([data, 2 * data])
-
-    result, niter, cost = solver(
-        op, data, niter=3, eps=0.01, alpha=0.1, preallocate=preallocate
-    )
-
-    # Use a shallow operator copy so the original shape metadata stays intact.
-    flat_op = copy(op)
-    flat_op.dimsd = (op.shape[0],)
-    expected, expected_niter, expected_cost = solver(
-        flat_op, data, niter=3, eps=0.01, alpha=0.1, preallocate=preallocate
-    )
-    assert_array_almost_equal(result, expected)
-    assert_array_almost_equal(cost, expected_cost)
-    assert niter == expected_niter == 3
-
-
-def test_ISTA_FISTA_missing_perc():
-    """Check error is raised if perc=None and threshkind is percentile based"""
-    with pytest.raises(ValueError, match="Provide a percentile"):
-        _ = ista(Identity(5), np.ones(5), 10, perc=None, threshkind="soft-percentile")
-
-    with pytest.raises(ValueError, match="Provide a percentile"):
-        _ = fista(Identity(5), np.ones(5), 10, perc=None, threshkind="soft-percentile")
-
-
-@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
-@pytest.mark.parametrize("solver", [ista, fista])
-def test_ISTA_FISTA_alpha_too_high(par, solver):
-    """Check error is raised or solver is stopped when alpha is chosen
-    too high"""
-    npp.random.seed(42)
-    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
-        par["ny"], par["nx"]
-    )
-    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
-
-    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
-    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
-    y = Aop * x
-
-    # check that exception is raised
-    with pytest.raises(ValueError, match="due to residual increasing"):
-        _, _, _ = solver(
-            Aop,
-            y,
-            niter=100,
-            eps=0.1,
-            alpha=1e5,
-            monitorres=True,
-            tol=0,
-        )
-
-    # check that CostNanInfCallback catches cost=np.inf
-    _, _, cost = solver(
-        Aop,
-        y,
-        niter=100,
-        eps=0.1,
-        alpha=1e5,
-        tol=0,
-    )
-    assert np.isinf(cost[-1])
 
 
 @pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
@@ -496,6 +397,71 @@ def test_ISTA_FISTA(par, threshkind, preallocate, solver):
         **thresh,
     )
     assert_array_almost_equal(x, xinv, decimal=1)
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("adaptive_damp", [0.01, 0.1])
+@pytest.mark.parametrize("preallocate", [False, True])
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_adaptive(par, adaptive_damp, preallocate, solver):
+    """Invert problem with adaptive ISTA/FISTA and check log-sum cost"""
+    npp.random.seed(42)
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    # Some parameters need to be tuned differently for different problem sizes
+    eps = 1.0 if par["ny"] >= par["nx"] else 2.0
+    maxit = 500
+
+    xinv, _, cost = solver(
+        Aop,
+        y,
+        niter=maxit,
+        eps=eps,
+        tol=0,
+        preallocate=preallocate,
+        adaptive=True,
+        adaptive_damp=adaptive_damp,
+    )
+    assert_array_almost_equal(x, xinv, decimal=1)
+
+    # Final reported cost is J = 1/2 ||y - Op x||^2 + eps/2 sum(log(1 + |x| / damp))
+    costdata = 0.5 * np.linalg.norm(y - Aop * xinv) ** 2
+    costreg = 0.5 * eps * np.sum(np.log1p(np.abs(xinv) / adaptive_damp))
+    assert cost[-1] == pytest.approx(float(costdata + costreg))
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("adaptive_damp", [0.01, 0.1])
+def test_ISTA_adaptive_cost_decreasing(par, adaptive_damp):
+    """Adaptive ISTA (majorize-minimize of log-sum penalty) has decreasing cost"""
+    npp.random.seed(42)
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    eps = 1.0 if par["ny"] >= par["nx"] else 2.0
+    maxit = 100
+
+    _, _, cost = ista(
+        Aop, y, niter=maxit, eps=eps, tol=0, adaptive=True, adaptive_damp=adaptive_damp
+    )
+    assert npp.all(npp.diff(cost) <= 1e-10 * cost[0])
 
 
 @pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
@@ -578,6 +544,79 @@ def test_ISTA_FISTA_stopping(par, threshkind, preallocate, solver):
     )
     assert cost[-2] / cost[0] >= rtol
     assert cost[-1] / cost[0] < rtol
+
+
+@pytest.mark.parametrize("dtype", ["float64", "complex128"])
+@pytest.mark.parametrize("preallocate", [False, True])
+@pytest.mark.parametrize("nrhs", [None, 2])
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_flat_model_nd_data(dtype, preallocate, nrhs, solver):
+    """Check that ista/fista can handle nd data with flat models."""
+    dims = (4, 5)
+    rng = npp.random.default_rng(0)
+    values = rng.standard_normal(dims)
+    if dtype == "complex128":
+        values = values + 1j * rng.standard_normal(dims)
+    values = np.asarray(values, dtype=dtype)
+    smoothing = Smoothing2D((3, 3), dims, dtype=dtype)
+    synthesis = VStack([Identity(dims, dtype=dtype), Identity(dims, dtype=dtype)])
+    op = smoothing @ synthesis.H
+    data = (smoothing @ values).ravel()
+    if nrhs is not None:
+        data = np.column_stack([data, 2 * data])
+
+    result, niter, cost = solver(
+        op, data, niter=3, eps=0.01, alpha=0.1, preallocate=preallocate
+    )
+
+    # Use a shallow operator copy so the original shape metadata stays intact.
+    flat_op = copy(op)
+    flat_op.dimsd = (op.shape[0],)
+    expected, expected_niter, expected_cost = solver(
+        flat_op, data, niter=3, eps=0.01, alpha=0.1, preallocate=preallocate
+    )
+    assert_array_almost_equal(result, expected)
+    assert_array_almost_equal(cost, expected_cost)
+    assert niter == expected_niter == 3
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_alpha_too_high(par, solver):
+    """Check error is raised or solver is stopped when alpha is chosen
+    too high"""
+    npp.random.seed(42)
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    y = Aop * x
+
+    # check that exception is raised
+    with pytest.raises(ValueError, match="due to residual increasing"):
+        _, _, _ = solver(
+            Aop,
+            y,
+            niter=100,
+            eps=0.1,
+            alpha=1e5,
+            monitorres=True,
+            tol=0,
+        )
+
+    # check that CostNanInfCallback catches cost=np.inf
+    _, _, cost = solver(
+        Aop,
+        y,
+        niter=100,
+        eps=0.1,
+        alpha=1e5,
+        tol=0,
+    )
+    assert np.isinf(cost[-1])
 
 
 @pytest.mark.skipif(
