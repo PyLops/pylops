@@ -712,7 +712,7 @@ class RegularizedInversion(Solver):
         itn : :obj:`int`
             Iteration number upon termination
         r1norm : :obj:`float`
-            :math:`||\mathbf{r}||_2^2`, where
+            :math:`||\mathbf{r}||_2`, where
             :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
         r2norm : :obj:`float`
             :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +
@@ -795,7 +795,7 @@ class RegularizedInversion(Solver):
         itn : :obj:`int`
             Iteration number upon termination
         r1norm : :obj:`float`
-            :math:`||\mathbf{r}||_2^2`, where
+            :math:`||\mathbf{r}||_2`, where
             :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
         r2norm : :obj:`float`
             :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +
@@ -989,7 +989,7 @@ class PreconditionedInversion(Solver):
         itn : :obj:`int`
             Iteration number upon termination
         r1norm : :obj:`float`
-            :math:`||\mathbf{r}||_2^2`, where
+            :math:`||\mathbf{r}||_2`, where
             :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
         r2norm : :obj:`float`
             :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +
@@ -1068,7 +1068,7 @@ class PreconditionedInversion(Solver):
         itn : :obj:`int`
             Iteration number upon termination
         r1norm : :obj:`float`
-            :math:`||\mathbf{r}||_2^2`, where
+            :math:`||\mathbf{r}||_2`, where
             :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
         r2norm : :obj:`float`
             :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +

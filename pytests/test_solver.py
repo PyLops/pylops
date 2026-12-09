@@ -389,7 +389,7 @@ def test_cgls_damp(par, preallocate):
     y = Aop * x
 
     damp = 50.0
-    xinv = cgls(
+    xinv, _, _, r1norm, r2norm, _ = cgls(
         Aop,
         y,
         x0=x0,
@@ -397,7 +397,7 @@ def test_cgls_damp(par, preallocate):
         damp=damp,
         tol=0,
         preallocate=preallocate,
-    )[0]
+    )
     xinv_reg = regularized_inversion(
         Aop,
         y,
@@ -409,6 +409,15 @@ def test_cgls_damp(par, preallocate):
         tol=0,
     )[0]
     assert_array_almost_equal(xinv, xinv_reg, decimal=4)
+
+    # r1norm and r2norm are the data residual norm and the norm of the
+    # entire (damped) objective function
+    r1norm_true = np.linalg.norm(y - Aop * xinv)
+    r2norm_true = np.sqrt(r1norm_true**2 + damp**2 * np.abs(np.vdot(xinv, xinv)))
+    assert isinstance(r1norm, float)
+    assert isinstance(r2norm, float)
+    assert_array_almost_equal(r1norm / r1norm_true, 1.0, decimal=4)
+    assert_array_almost_equal(r2norm / r2norm_true, 1.0, decimal=4)
 
 
 @pytest.mark.skipif(

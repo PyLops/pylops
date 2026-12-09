@@ -49,8 +49,8 @@ def cg(
     damp : :obj:`float`, optional
         Damping coefficient
     tol : :obj:`float`, optional
-        Absolute tolerance on residual norm. Stops the solver when the
-        residual norm is below this value.
+        Absolute tolerance on the squared residual norm. Stops the solver
+        when the squared residual norm is below this value.
     rtol : :obj:`float`, optional
         Relative tolerance on residual norm wrt initial residual norm. Stops
         the solver when the ratio of the current residual norm to the initial
@@ -145,8 +145,9 @@ def cgls(
     damp : :obj:`float`, optional
         Damping coefficient
     tol : :obj:`float`, optional
-        Absolute tolerance on residual norm. Stops the solver when the
-        residual norm is below this value.
+        Absolute tolerance on the squared norm of the residual of the normal
+        equations, :math:`||\mathbf{Op}^H\mathbf{r} - \epsilon^2\mathbf{x}||_2^2`.
+        Stops the solver when this value is below the tolerance.
     rtol : :obj:`float`, optional
         Relative tolerance on residual norm wrt initial residual norm. Stops
         the solver when the ratio of the current residual norm to the initial
@@ -318,7 +319,7 @@ def lsqr(
     iiter : :obj:`int`
         Iteration number upon termination
     r1norm : :obj:`float`
-        :math:`||\mathbf{r}||_2^2`, where
+        :math:`||\mathbf{r}||_2`, where
         :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
     r2norm : :obj:`float`
         :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +
