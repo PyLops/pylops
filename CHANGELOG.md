@@ -1,6 +1,43 @@
 Changelog
 =========
 
+# 2.10.0
+* Added `pylops.LinearOperator.lipschitz` method to compute the Lipschitz constant
+  (largest singular value) of an operator
+* Added `paired` to `pylops.waveeqprocessing.Kirchhoff` to model zero-offset /
+  common-offset data
+* Added support for per-angle wavelets in `pylops.avo.prestack.PrestackLinearModelling`
+  and `pylops.avo.prestack.PrestackInversion`
+* Numba kernels of `pylops.signalprocessing.NonStationaryConvolve2D`,
+  `pylops.signalprocessing.NonStationaryConvolve3D`,
+  `pylops.signalprocessing.NonStationaryFilters2D`, `pylops.signalprocessing.PWSprayer2D`
+  and `pylops.utils.signalprocessing.pwd_slope_estimate` now respect
+  `NUMBA_NUM_THREADS` (single-threaded when unset)
+* Fall back to numpy (with a warning) when `engine="numba"` is requested but numba is
+  not installed in `pylops.Spread`, `pylops.signalprocessing.NonStationaryConvolve2D`,
+  `pylops.signalprocessing.NonStationaryConvolve3D` and
+  `pylops.signalprocessing.NonStationaryFilters2D`
+* `pylops.Diagonal` now raises an error for a single-element `diag`
+* Fixed use of `damp` in `pylops.optimization.cls_basic.CGLS` setup
+* Fixed print of `tol` in `pylops.optimization.cls_sparsity.IRLS`
+* Fixed reference cycle in `pylops.optimization.basesolver.Solver` callbacks, so
+  solvers are released as soon as they go out of scope
+* Fixed nested numba parallelism in `pylops.signalprocessing.Radon2D` and
+  `pylops.signalprocessing.Radon3D`, which made on-the-fly mode abort with the
+  `workqueue` threading layer (and greatly speeds up 3D table creation)
+* Fixed race condition in numba forward of `pylops.signalprocessing.NonStationaryConvolve2D`,
+  `pylops.signalprocessing.NonStationaryConvolve3D` and
+  `pylops.signalprocessing.NonStationaryFilters2D`
+* Fixed compilation failure of numba adjoint of `pylops.signalprocessing.NonStationaryFilters2D`
+* Fixed `pylops.utils.signalprocessing.pwd_slope_estimate` with `smoothing="boxcar"`
+  on 2D inputs
+* Fixed `todense` of `pylops.Diagonal` for N-d `diag`
+* Fixed `pylops.avo.prestack.PrestackInversion` to check `m0` against the number of
+  parameters of the chosen linearization
+* Fixed handling of `axes` in `pylops.signalprocessing.Convolve2D`,
+  `pylops.signalprocessing.ConvolveND`, `pylops.Smoothing2D` and `pylops.SmoothingND`
+  so that the filter axis order is preserved at every filter rank
+
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`
 * Added `pylops.signalprocessing.Downsample2D` operator
