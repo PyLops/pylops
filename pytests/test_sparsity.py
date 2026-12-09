@@ -527,6 +527,73 @@ def test_ISTA_adaptive_cost_decreasing(par, adaptive_damp):
 
 
 @pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("threshkind", ["hard", "soft", "half"])
+@pytest.mark.parametrize("preallocate", [False, True])
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_cost(par, threshkind, preallocate, solver):
+    """Check reported cost of ISTA/FISTA for each thresholding rule"""
+    if backend != "numpy" and threshkind == "hard":
+        pytest.skip(f"threshkind={threshkind} only tested with numpy")
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    eps = 0.5
+    maxit = 50
+
+    xinv, _, cost = solver(
+        Aop,
+        y,
+        niter=maxit,
+        eps=eps,
+        tol=0,
+        threshkind=threshkind,
+        preallocate=preallocate,
+    )
+
+    # Final reported cost is J = 1/2 ||y - Op x||^2 + eps/2 ||x||_p
+    costdata = 0.5 * np.linalg.norm(y - Aop * xinv) ** 2
+    norms = {
+        "hard": np.count_nonzero(xinv),
+        "soft": np.sum(np.abs(xinv)),
+        "half": 0.5 * np.sum(np.sqrt(np.abs(xinv))),
+    }
+    costreg = 0.5 * eps * norms[threshkind]
+    assert cost[-1] == pytest.approx(float(costdata + costreg))
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("threshkind", ["hard", "soft", "half"])
+def test_ISTA_cost_decreasing(par, threshkind):
+    """ISTA (proximal gradient on J) has decreasing cost for each thresholding rule"""
+    if backend != "numpy" and threshkind == "hard":
+        pytest.skip(f"threshkind={threshkind} only tested with numpy")
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    eps = 0.5
+    maxit = 100
+
+    _, _, cost = ista(Aop, y, niter=maxit, eps=eps, tol=0, threshkind=threshkind)
+    assert npp.all(npp.diff(cost) <= 1e-10 * cost[0])
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
 @pytest.mark.parametrize(
     "threshkind",
     ["hard", "soft", "half", "hard-percentile", "soft-percentile", "half-percentile"],

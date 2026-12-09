@@ -783,6 +783,7 @@ nttot
 ntwav
 NUMFOCUS
 numpydoc
+nvec
 nvertlayers
 Nvirtualsources
 nwav
