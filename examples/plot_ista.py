@@ -192,3 +192,35 @@ ax.set_xlabel("Iteration")
 ax.legend()
 ax.grid(True, which="both")
 plt.tight_layout()
+
+###############################################################################
+# To conclude, we can use the adaptive version of FISTA to reduce
+# the bias on large spikes while suppressing more effectively small values that
+# are zero in the true solution. We will compare the prediction errors of the
+# the original and adaptive FISTA algorithm as function of iteration for the
+# both noise free and noisy cases.
+
+alpha = 0.95 / np.abs((Cop.H * Cop).eigs(1)[0])
+
+fig, axes = plt.subplots(2, 1, figsize=(8, 5), sharey=True)
+for ax, data, title in zip(axes, (y, yn), ("Noise-free", "Noisy"), strict=True):
+    for (adaptive, label), color in zip(
+        ((False, "FISTA"), (True, "Adaptive FISTA")), ("r", "b"), strict=True
+    ):
+        errors = []
+        pylops.optimization.sparsity.fista(
+            Cop,
+            data,
+            niter=200,
+            eps=0.05,
+            alpha=alpha,
+            adaptive=adaptive,
+            callback=lambda model, errors=errors: errors.append(
+                np.linalg.norm(x - model)
+            ),
+        )
+        ax.plot(np.arange(1, len(errors) + 1), errors, color=color, lw=4, label=label)
+    ax.set(title=title, xlabel="Iteration")
+    ax.legend()
+axes[0].set_ylabel("Reflectivity error")
+plt.tight_layout()

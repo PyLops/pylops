@@ -298,6 +298,8 @@ def ista(
     itershow: tuple[int, int, int] = (10, 10, 10),
     callback: Callable | None = None,
     preallocate: bool = False,
+    adaptive: bool = False,
+    adaptive_damp: float = 0.01,
 ) -> tuple[NDArray, int, NDArray]:
     r"""Iterative Shrinkage-Thresholding Algorithm (ISTA).
 
@@ -367,6 +369,21 @@ def ista(
             is a JAX array, this option is ignored and variables are not
             pre-allocated since JAX does not support in-place operations.
 
+    adaptive : :obj:`bool`, optional
+        .. versionadded:: 2.10.0
+
+        Use reweighted soft-thresholding with weights inversely proportional
+        to the previous coefficient magnitudes plus ``adaptive_damp``. The
+        first step uses unit weights. Only ordinary soft-thresholding is
+        supported. The reported cost uses a log-sum penalty when
+        reweighting is enabled.
+    adaptive_damp : :obj:`float`, optional
+        .. versionadded:: 2.10.0
+
+        Damping added to the coefficient magnitudes when computing the
+        adaptive weights (and used to scale the log-sum penalty in the
+        reported cost). Only used when ``adaptive=True``.
+
     Returns
     -------
     xinv : :obj:`numpy.ndarray`
@@ -374,7 +391,11 @@ def ista(
     niter : :obj:`int`
         Number of effective iterations
     cost : :obj:`numpy.ndarray`
-        History of cost (including regularization term)
+        History of cost function (including regularization term)
+
+        .. versionchanged:: 2.10.0
+            The regularization term is now consistent with ``threshkind``.
+            Previously it was always computed as the L1 norm of the coefficients.
 
     Raises
     ------
@@ -429,6 +450,8 @@ def ista(
         show=show,
         itershow=itershow,
         preallocate=preallocate,
+        adaptive=adaptive,
+        adaptive_damp=adaptive_damp,
     )
     return x, iiter, cost
 
@@ -453,6 +476,8 @@ def fista(
     itershow: tuple[int, int, int] = (10, 10, 10),
     callback: Callable | None = None,
     preallocate: bool = False,
+    adaptive: bool = False,
+    adaptive_damp: float = 0.01,
 ) -> tuple[NDArray, int, NDArray]:
     r"""Fast Iterative Shrinkage-Thresholding Algorithm (FISTA).
 
@@ -522,14 +547,33 @@ def fista(
             is a JAX array, this option is ignored and variables are not
             pre-allocated since JAX does not support in-place operations.
 
+    adaptive : :obj:`bool`, optional
+        .. versionadded:: 2.10.0
+
+        Use reweighted soft-thresholding with weights inversely proportional
+        to the previous coefficient magnitudes plus ``adaptive_damp``. The
+        first step uses unit weights. Only ordinary soft-thresholding is
+        supported. The reported cost uses a log-sum penalty when
+        reweighting is enabled.
+    adaptive_damp : :obj:`float`, optional
+        .. versionadded:: 2.10.0
+
+        Damping added to the coefficient magnitudes when computing the
+        adaptive weights (and used to scale the log-sum penalty in the
+        reported cost). Only used when ``adaptive=True``.
+
     Returns
     -------
     xinv : :obj:`numpy.ndarray`
         Inverted model
     niter : :obj:`int`
         Number of effective iterations
-    cost : :obj:`numpy.ndarray`, optional
-        History of cost (including regularization term)
+    cost : :obj:`numpy.ndarray`
+        History of cost function (including regularization term)
+
+        .. versionchanged:: 2.10.0
+            The regularization term is now consistent with ``threshkind``.
+            Previously it was always computed as the L1 norm of the coefficients.
 
     Raises
     ------
@@ -582,6 +626,8 @@ def fista(
         show=show,
         itershow=itershow,
         preallocate=preallocate,
+        adaptive=adaptive,
+        adaptive_damp=adaptive_damp,
     )
     return x, iiter, cost
 
@@ -835,8 +881,8 @@ def splitbregman(
         Inverted model
     itn_out : :obj:`int`
         Iteration number of outer loop upon termination
-    cost : :obj:`numpy.ndarray`, optional
-        History of the total cost function through iterations
+    cost : :obj:`numpy.ndarray`
+        History of cost function (including regularization terms)
 
     Notes
     -----

@@ -329,13 +329,11 @@ def test_OMP_stopping(par, preallocate):
     assert cost[-1] / ynorm < rtol
 
 
-def test_ISTA_FISTA_unknown_threshkind():
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_unknown_threshkind(solver):
     """Check error is raised if unknown threshkind is passed"""
     with pytest.raises(ValueError, match="`threshkind` must be"):
-        _ = ista(Identity(5), np.ones(5), 10, threshkind="foo")
-
-    with pytest.raises(ValueError, match="`threshkind` must be"):
-        _ = fista(Identity(5), np.ones(5), 10, threshkind="foo")
+        _ = solver(Identity(5), np.ones(5), 10, threshkind="foo")
 
 
 @pytest.mark.parametrize("dtype", ["float64", "complex128"])
@@ -372,13 +370,18 @@ def test_ISTA_FISTA_flat_model_nd_data(dtype, preallocate, nrhs, solver):
     assert niter == expected_niter == 3
 
 
-def test_ISTA_FISTA_missing_perc():
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_missing_perc(solver):
     """Check error is raised if perc=None and threshkind is percentile based"""
     with pytest.raises(ValueError, match="Provide a percentile"):
-        _ = ista(Identity(5), np.ones(5), 10, perc=None, threshkind="soft-percentile")
+        _ = solver(Identity(5), np.ones(5), 10, perc=None, threshkind="soft-percentile")
 
-    with pytest.raises(ValueError, match="Provide a percentile"):
-        _ = fista(Identity(5), np.ones(5), 10, perc=None, threshkind="soft-percentile")
+
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_adaptive_requires_soft_threshold(solver):
+    """Adaptive coefficients need soft thresholding."""
+    with pytest.raises(ValueError, match="soft"):
+        solver(Identity(5), np.ones(5), alpha=1.0, adaptive=True, threshkind="hard")
 
 
 @pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
@@ -458,6 +461,136 @@ def test_ISTA_FISTA(par, threshkind, preallocate, solver):
         **thresh,
     )
     assert_array_almost_equal(x, xinv, decimal=1)
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("adaptive_damp", [0.01, 0.1])
+@pytest.mark.parametrize("preallocate", [False, True])
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_adaptive(par, adaptive_damp, preallocate, solver):
+    """Invert problem with adaptive ISTA/FISTA and check log-sum cost"""
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    # Some parameters need to be tuned differently for different problem sizes
+    eps = 1.0 if par["ny"] >= par["nx"] else 0.5
+    maxit = 500
+
+    xinv, _, cost = solver(
+        Aop,
+        y,
+        niter=maxit,
+        eps=eps,
+        tol=0,
+        preallocate=preallocate,
+        adaptive=True,
+        adaptive_damp=adaptive_damp,
+    )
+    assert_array_almost_equal(x, xinv, decimal=1)
+
+    # Final reported cost is J = 1/2 ||y - Op x||^2 + eps/2 sum(log(1 + |x| / damp))
+    costdata = 0.5 * np.linalg.norm(y - Aop * xinv) ** 2
+    costreg = 0.5 * eps * np.sum(np.log1p(np.abs(xinv) / adaptive_damp))
+    assert cost[-1] == pytest.approx(float(costdata + costreg))
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("adaptive_damp", [0.01, 0.1])
+def test_ISTA_adaptive_cost_decreasing(par, adaptive_damp):
+    """Adaptive ISTA (majorize-minimize of log-sum penalty) has decreasing cost"""
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    eps = 1.0 if par["ny"] >= par["nx"] else 2.0
+    maxit = 100
+
+    _, _, cost = ista(
+        Aop, y, niter=maxit, eps=eps, tol=0, adaptive=True, adaptive_damp=adaptive_damp
+    )
+    assert npp.all(npp.diff(cost) <= 1e-10 * cost[0])
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("threshkind", ["hard", "soft", "half"])
+@pytest.mark.parametrize("preallocate", [False, True])
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_cost(par, threshkind, preallocate, solver):
+    """Check reported cost of ISTA/FISTA for each thresholding rule"""
+    if backend != "numpy" and threshkind == "hard":
+        pytest.skip(f"threshkind={threshkind} only tested with numpy")
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    eps = 0.5
+    maxit = 50
+
+    xinv, _, cost = solver(
+        Aop,
+        y,
+        niter=maxit,
+        eps=eps,
+        tol=0,
+        threshkind=threshkind,
+        preallocate=preallocate,
+    )
+
+    # Final reported cost is J = 1/2 ||y - Op x||^2 + eps/2 ||x||_p
+    costdata = 0.5 * np.linalg.norm(y - Aop * xinv) ** 2
+    norms = {
+        "hard": np.count_nonzero(xinv),
+        "soft": np.sum(np.abs(xinv)),
+        "half": 0.5 * np.sum(np.sqrt(np.abs(xinv))),
+    }
+    costreg = 0.5 * eps * norms[threshkind]
+    assert cost[-1] == pytest.approx(float(costdata + costreg))
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("threshkind", ["hard", "soft", "half"])
+def test_ISTA_cost_decreasing(par, threshkind):
+    """ISTA (proximal gradient on J) has decreasing cost for each thresholding rule"""
+    if backend != "numpy" and threshkind == "hard":
+        pytest.skip(f"threshkind={threshkind} only tested with numpy")
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    eps = 0.5
+    maxit = 100
+
+    _, _, cost = ista(Aop, y, niter=maxit, eps=eps, tol=0, threshkind=threshkind)
+    assert npp.all(npp.diff(cost) <= 1e-10 * cost[0])
 
 
 @pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])

@@ -599,6 +599,7 @@ madj
 maecmp
 maesame
 makeaxis
+majorize
 Manen
 marchenko
 Mardan
@@ -673,6 +674,7 @@ nbins
 nbsp
 nbsphinx
 nbytes
+ncoeffs
 ncol
 ndarrays
 ndataregs
@@ -781,6 +783,7 @@ nttot
 ntwav
 NUMFOCUS
 numpydoc
+nvec
 nvertlayers
 Nvirtualsources
 nwav
@@ -936,6 +939,7 @@ returnhistory
 returninfo
 returnres
 reweighted
+reweighting
 rfft
 rfftfreq
 rfftn
