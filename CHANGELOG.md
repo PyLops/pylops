@@ -8,11 +8,6 @@ Changelog
   common-offset data
 * Added support for per-angle wavelets in `pylops.avo.prestack.PrestackLinearModelling`
   and `pylops.avo.prestack.PrestackInversion`
-* Numba kernels of `pylops.signalprocessing.NonStationaryConvolve2D`,
-  `pylops.signalprocessing.NonStationaryConvolve3D`,
-  `pylops.signalprocessing.NonStationaryFilters2D`, `pylops.signalprocessing.PWSprayer2D`
-  and `pylops.utils.signalprocessing.pwd_slope_estimate` now respect
-  `NUMBA_NUM_THREADS` (single-threaded when unset)
 * Fall back to numpy (with a warning) when `engine="numba"` is requested but numba is
   not installed in `pylops.Spread`, `pylops.signalprocessing.NonStationaryConvolve2D`,
   `pylops.signalprocessing.NonStationaryConvolve3D` and
@@ -25,6 +20,10 @@ Changelog
 * Fixed nested numba parallelism in `pylops.signalprocessing.Radon2D` and
   `pylops.signalprocessing.Radon3D`, which made on-the-fly mode abort with the
   `workqueue` threading layer (and greatly speeds up 3D table creation)
+* Added ``parallel=True`` to kernels of `pylops.signalprocessing.NonStationaryConvolve2D`,
+  `pylops.signalprocessing.NonStationaryConvolve3D`,
+  `pylops.signalprocessing.NonStationaryFilters2D` using ``prange`` (and removed it from
+  other kernels)
 * Fixed race condition in numba forward of `pylops.signalprocessing.NonStationaryConvolve2D`,
   `pylops.signalprocessing.NonStationaryConvolve3D` and
   `pylops.signalprocessing.NonStationaryFilters2D`
