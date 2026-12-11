@@ -4,6 +4,7 @@ __all__ = [
     "trace_nahutchpp",
 ]
 
+import warnings
 from itertools import chain
 from types import ModuleType
 
@@ -23,8 +24,7 @@ def _sampler_rayleigh(
     m: float, batch_size: int, backend_module: ModuleType = numpy
 ) -> NDArray:
     z = backend_module.random.randn(m, batch_size)
-    for i in range(batch_size):
-        z[:, i] *= m / backend_module.dot(z[:, i].T, z[:, i])
+    z *= m**0.5 / backend_module.linalg.norm(z, axis=0)
     return z
 
 
@@ -71,7 +71,13 @@ def trace_hutchinson(
 
             - "gaussian": Mean zero, unit variance Gaussian.
             - "rayleigh": Sample from mean zero, unit variance Gaussian and
-              normalize the columns.
+              scale each column to Euclidean norm :math:`\sqrt{m}`, where
+              :math:`m` is the number of columns of the operator.
+
+              .. versionchanged:: 2.10.0
+                  The probes are now scaled to have identity covariance.
+                  Previously they were scaled by ``m / norm(g) ** 2``,
+                  which inflated trace estimates.
             - "rademacher": Random sign.
             - "unitvector": Samples from the unit vectors :math:`\mathrm{e}_i`
               without replacement.
@@ -118,6 +124,17 @@ def trace_hutchinson(
            estimating the trace of an implicit symmetric positive semi-definite
            matrix*. Journal of the ACM, 58(2), 1–34.
     """
+
+    if sampler == "rayleigh":
+        warnings.warn(
+            "The rayleigh sampler of the trace estimators has been "
+            "fixed in v2.10.0: probes are now normalized to have unit "
+            "covariance, whereas in previous versions trace estimates "
+            "were inflated by a factor of m / (m - 2).",
+            FutureWarning,
+            stacklevel=2,
+        )
+
     ncp = get_module(backend)
     m = Op.shape[1]
     neval = int(numpy.round(m * 0.1)) if neval is None else neval
@@ -181,7 +198,13 @@ def trace_hutchpp(
 
             - "gaussian": Mean zero, unit variance Gaussian.
             - "rayleigh": Sample from mean zero, unit variance Gaussian and
-              normalize the columns.
+              scale each column to Euclidean norm :math:`\sqrt{m}`, where
+              :math:`m` is the number of columns of the operator.
+
+              .. versionchanged:: 2.10.0
+                  The probes are now scaled to have identity covariance.
+                  Previously they were scaled by ``m / norm(g) ** 2``,
+                  which inflated trace estimates.
             - "rademacher": Random sign.
 
     backend : :obj:`str`, optional
@@ -222,6 +245,16 @@ def trace_hutchpp(
         in Algorithms (SOSA) (pp. 142–155). Philadelphia, PA: Society for
         Industrial and Applied Mathematics. `link <https://arxiv.org/abs/2010.09649>`_
     """
+
+    if sampler == "rayleigh":
+        warnings.warn(
+            "The rayleigh sampler of the trace estimators has been "
+            "fixed in v2.10.0: probes are now normalized to have unit "
+            "covariance, whereas in previous versions trace estimates "
+            "were inflated by a factor of m / (m - 2).",
+            FutureWarning,
+            stacklevel=2,
+        )
 
     ncp = get_module(backend)
     m = Op.shape[1]
@@ -276,7 +309,13 @@ def trace_nahutchpp(
 
             - "gaussian": Mean zero, unit variance Gaussian.
             - "rayleigh": Sample from mean zero, unit variance Gaussian and
-              normalize the columns.
+              scale each column to Euclidean norm :math:`\sqrt{m}`, where
+              :math:`m` is the number of columns of the operator.
+
+              .. versionchanged:: 2.10.0
+                  The probes are now scaled to have identity covariance.
+                  Previously they were scaled by ``m / norm(g) ** 2``,
+                  which inflated trace estimates.
             - "rademacher": Random sign.
 
     c1 : :obj:`float`, optional
@@ -331,6 +370,16 @@ def trace_nahutchpp(
         Industrial and Applied Mathematics. `link <https://arxiv.org/abs/2010.09649>`_
     """
 
+    if sampler == "rayleigh":
+        warnings.warn(
+            "The rayleigh sampler of the trace estimators has been "
+            "fixed in v2.10.0: probes are now normalized to have unit "
+            "covariance, whereas in previous versions trace estimates "
+            "were inflated by a factor of m / (m - 2).",
+            FutureWarning,
+            stacklevel=2,
+        )
+
     ncp = get_module(backend)
     m = Op.shape[1]
     neval = int(numpy.round(m * 0.1)) if neval is None else neval
@@ -355,7 +404,13 @@ def trace_nahutchpp(
 
     Z = Op @ R
     Wt = (Op @ S).T
-    Y = ncp.linalg.pinv(S.T @ Z)
+    sketch = S.T @ Z
+    if min(sketch.shape) > m and sketch.dtype in (numpy.float32, numpy.complex64):
+        # The sketch has rank at most m; do not invert single-precision roundoff.
+        rcond = max(sketch.shape) * numpy.finfo(sketch.dtype).eps
+        Y = ncp.linalg.pinv(sketch, rcond=rcond)
+    else:
+        Y = ncp.linalg.pinv(sketch)
     trace = ncp.zeros(1, dtype=Op.dtype)
     trace += (
         ncp.trace(Y @ Wt @ Z)
