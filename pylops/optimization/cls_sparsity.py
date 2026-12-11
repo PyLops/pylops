@@ -1480,7 +1480,7 @@ class ISTA(Solver):
     t : :obj:`float`
         FISTA auxiliary coefficient (not used in ISTA).
     cost : :obj:`list`
-        History of the L2 norm of the total objective function. Available
+        History of cost function (including regularization terms). Available
         only after ``setup`` is called and updated at each call to ``step``.
     iiter : :obj:`int`
         Current iteration number. Available only after
@@ -2206,7 +2206,11 @@ class ISTA(Solver):
         niter : :obj:`int`
             Number of effective iterations
         cost : :obj:`numpy.ndarray`, optional
-            History of cost function
+            History of cost function (including regularization term)
+
+        .. versionchanged:: 2.10.0
+            The regularization term is now consistent with ``threshkind``.
+            Previously it was always computed as the L1 norm of the coefficients.
 
         """
         x = self.setup(
@@ -2294,7 +2298,7 @@ class FISTA(ISTA):
     t : :obj:`float`
         FISTA auxiliary coefficient (not used in ISTA).
     cost : :obj:`list`
-        History of the L2 norm of the total objective function. Available
+        History of cost function (including regularization terms). Available
         only after ``setup`` is called and updated at each call to ``step``.
     iiter : :obj:`int`
         Current iteration number. Available only after
@@ -2923,7 +2927,7 @@ class SplitBregman(Solver):
         List of thresholds of the shrinkage steps (one per :math:`L_1`
         regularization term).
     cost : :obj:`numpy.ndarray`, optional
-        History of total cost function through iterations.
+        History of cost function (including regularization term).
     iiter : :obj:`int`
         Current iteration number. Available only after
         ``setup`` is called and updated at each call to ``step``.
@@ -3569,7 +3573,7 @@ class SplitBregman(Solver):
         iiter : :obj:`int`
             Iteration number of outer loop upon termination
         cost : :obj:`numpy.ndarray`
-            History of total cost function through iterations
+            History of cost function (including regularization terms)
 
         """
         x = self.setup(

@@ -391,7 +391,11 @@ def ista(
     niter : :obj:`int`
         Number of effective iterations
     cost : :obj:`numpy.ndarray`
-        History of cost (including regularization term)
+        History of cost function (including regularization term)
+
+        .. versionchanged:: 2.10.0
+            The regularization term is now consistent with ``threshkind``.
+            Previously it was always computed as the L1 norm of the coefficients.
 
     Raises
     ------
@@ -564,8 +568,12 @@ def fista(
         Inverted model
     niter : :obj:`int`
         Number of effective iterations
-    cost : :obj:`numpy.ndarray`, optional
-        History of cost (including regularization term)
+    cost : :obj:`numpy.ndarray`
+        History of cost function (including regularization term)
+
+        .. versionchanged:: 2.10.0
+            The regularization term is now consistent with ``threshkind``.
+            Previously it was always computed as the L1 norm of the coefficients.
 
     Raises
     ------
@@ -873,8 +881,8 @@ def splitbregman(
         Inverted model
     itn_out : :obj:`int`
         Iteration number of outer loop upon termination
-    cost : :obj:`numpy.ndarray`, optional
-        History of the total cost function through iterations
+    cost : :obj:`numpy.ndarray`
+        History of cost function (including regularization terms)
 
     Notes
     -----
