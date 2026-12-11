@@ -3,9 +3,7 @@ import os
 import numpy as np
 from numba import jit, prange
 
-# Detect whether to use parallel and cache or not
-numba_threads = int(os.getenv("NUMBA_NUM_THREADS", "1"))
-parallel = True if numba_threads != 1 else False
+# Detect whether to cache or not
 cache = bool(int(os.getenv("NUMBA_CACHE_PYLOPS", 0)))
 
 
@@ -62,7 +60,7 @@ def _indices_2d_onthefly_numba(f, x, px, ip, t, nt, interp=True):
     return xscan, tscan, dtscan
 
 
-@jit(nopython=True, parallel=parallel, nogil=True, cache=cache)
+@jit(nopython=True, parallel=True, nogil=True, cache=cache)
 def _create_table_numba(f, x, pxaxis, nt, npx, nx, interp):
     """Create look up table using numba"""
     table = np.full((npx, nt, nx), np.nan, dtype=np.float32)

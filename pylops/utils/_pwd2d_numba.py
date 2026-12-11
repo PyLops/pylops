@@ -18,9 +18,7 @@ except ImportError:  # pragma: no cover - executed only without numba
         return range(*args, **kwargs)
 
 
-# Detect whether to use parallel and cache or not
-numba_threads = int(os.getenv("NUMBA_NUM_THREADS", "1"))
-parallel = True if numba_threads != 1 else False
+# Detect whether to cache or not
 cache = bool(int(os.getenv("NUMBA_CACHE_PYLOPS", 0)))
 
 
@@ -96,7 +94,7 @@ def _B5d(sigma: float) -> tuple[float, float, float, float, float]:
     return b0, b1, b2, b3, b4
 
 
-@njit(parallel=parallel, fastmath=True, cache=cache)
+@njit(parallel=True, fastmath=True, cache=cache)
 def _conv_allpass_numba(
     din: NDArray,
     dip: NDArray,

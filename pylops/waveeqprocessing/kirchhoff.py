@@ -2,7 +2,6 @@ __all__ = ["Kirchhoff"]
 
 
 import logging
-import os
 import warnings
 from functools import partial
 from typing import Literal
@@ -29,9 +28,6 @@ if jit_message is None:
 
     from ._kirchhoff_cuda import _KirchhoffCudaHelper
 
-    # detect whether to use parallel or not
-    numba_threads = int(os.getenv("NUMBA_NUM_THREADS", "1"))
-    parallel = True if numba_threads != 1 else False
 else:
     prange = range
 
@@ -1169,7 +1165,7 @@ class Kirchhoff(LinearOperator):
             raise NotImplementedError(msg)
         if engine == "numba" and jit_message is None:
             numba_opts = dict(
-                nopython=True, nogil=True, parallel=parallel
+                nopython=True, nogil=True, parallel=True
             )  # fastmath=True,
             if self.dynamic and self.travsrcrec:
                 self._kirch_matvec = jit(**numba_opts)(self._ampsrcrec_kirch_matvec)
