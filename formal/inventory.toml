@@ -1,0 +1,743 @@
+# Verification inventory for PyLops.
+#
+# Every operator, solver, prox and problem exported by PyLops has an entry here
+# (pytests/test_formal_inventory.py fails if one is missing). Each entry lists
+# its obligations and their status:
+#
+#   "todo"    not verified
+#   "tested"  checked numerically in pytests/ (e.g., dottest for "adjoint")
+#   "proved"  proved in Lean; the theorems are listed in `theorems` and in
+#             AxiomCheck.lean, and the module in `lean` exists
+#   "user"    cannot be verified by PyLops (e.g., user-provided functions)
+#
+# `lean` is the module where the proofs live (or will live), following the
+# layout described in formal/README.md. Combinators get no module of their own:
+# their adjointness follows from that of their blocks (Foundations).
+
+# ----------------------------------------------------------------------------
+# Problems
+# ----------------------------------------------------------------------------
+
+[problem.Lasso]
+python = "pylops.optimization.certificates.lasso_dualitygap"
+lean = "PylopsFormal.Problems.Lasso"
+tests = ["pytests/test_certificates.py"]
+obligations = { weak_duality = "proved", certificate = "proved", zero_solution = "proved" }
+theorems = ["PylopsFormal.dualityGap_nonneg", "PylopsFormal.lasso_dualitygap_sound", "PylopsFormal.zero_isMin"]
+
+[problem.LeastSquares]
+lean = "PylopsFormal.Problems.LeastSquares"
+obligations = { optimality = "todo", certificate = "todo" }
+
+[problem.MixedL2L1]
+lean = "PylopsFormal.Problems.MixedL2L1"
+obligations = { optimality = "todo", certificate = "todo" }
+
+[problem.IRLS]
+lean = "PylopsFormal.Problems.IRLS"
+obligations = { optimality = "todo", certificate = "todo" }
+
+[problem.SparseRecovery]
+lean = "PylopsFormal.Problems.SparseRecovery"
+obligations = { optimality = "todo", certificate = "todo" }
+
+# ----------------------------------------------------------------------------
+# Prox
+# ----------------------------------------------------------------------------
+
+[prox.softthreshold]
+python = "pylops.optimization.cls_sparsity._softthreshold"
+lean = "PylopsFormal.Prox.SoftThreshold"
+obligations = { prox_real = "proved", prox_complex = "todo" }
+theorems = ["PylopsFormal.softThresh_vec_isMin"]
+
+[prox.hardthreshold]
+python = "pylops.optimization.cls_sparsity._hardthreshold"
+lean = "PylopsFormal.Prox.HardThreshold"
+obligations = { prox = "todo" }
+
+[prox.halfthreshold]
+python = "pylops.optimization.cls_sparsity._halfthreshold"
+lean = "PylopsFormal.Prox.HalfThreshold"
+obligations = { prox = "todo" }
+
+# ----------------------------------------------------------------------------
+# Operators
+# ----------------------------------------------------------------------------
+
+[operator.LinearOperator]
+python = "pylops.LinearOperator"
+lean = "PylopsFormal.Foundations.LinearOperator"
+tests = ["pytests/test_linearoperator.py"]
+obligations = { algebra = "tested" }
+
+[operator.FunctionOperator]
+python = "pylops.basicoperators.FunctionOperator"
+lean = "PylopsFormal.Foundations.LinearOperator"
+tests = ["pytests/test_functionoperator.py"]
+obligations = { adjoint = "user" }
+
+[operator.MemoizeOperator]
+python = "pylops.basicoperators.MemoizeOperator"
+lean = "PylopsFormal.Foundations.LinearOperator"
+tests = ["pytests/test_memoizeoperator.py"]
+obligations = { adjoint = "todo", transparent = "todo" }
+
+[operator.Regression]
+python = "pylops.basicoperators.Regression"
+lean = "PylopsFormal.Operators.BasicOperators.Regression"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint = "tested" }
+
+[operator.LinearRegression]
+python = "pylops.basicoperators.LinearRegression"
+lean = "PylopsFormal.Operators.BasicOperators.LinearRegression"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint = "tested" }
+
+[operator.MatrixMult]
+python = "pylops.basicoperators.MatrixMult"
+lean = "PylopsFormal.Operators.BasicOperators.MatrixMult"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Diagonal]
+python = "pylops.basicoperators.Diagonal"
+lean = "PylopsFormal.Operators.BasicOperators.Diagonal"
+tests = ["pytests/test_diagonal.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Zero]
+python = "pylops.basicoperators.Zero"
+lean = "PylopsFormal.Operators.BasicOperators.Zero"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Identity]
+python = "pylops.basicoperators.Identity"
+lean = "PylopsFormal.Operators.BasicOperators.Identity"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.Restriction]
+python = "pylops.basicoperators.Restriction"
+lean = "PylopsFormal.Operators.BasicOperators.Restriction"
+tests = ["pytests/test_restriction.py"]
+obligations = { adjoint = "tested", coisometry = "todo" }
+
+[operator.Flip]
+python = "pylops.basicoperators.Flip"
+lean = "PylopsFormal.Operators.BasicOperators.Flip"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.Symmetrize]
+python = "pylops.basicoperators.Symmetrize"
+lean = "PylopsFormal.Operators.BasicOperators.Symmetrize"
+tests = ["pytests/test_basicoperators.py", "pytests/test_linearoperator.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Spread]
+python = "pylops.basicoperators.Spread"
+lean = "PylopsFormal.Operators.BasicOperators.Spread"
+obligations = { adjoint = "todo" }
+
+[operator.Transpose]
+python = "pylops.basicoperators.Transpose"
+lean = "PylopsFormal.Operators.BasicOperators.Transpose"
+tests = ["pytests/test_transpose.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.Roll]
+python = "pylops.basicoperators.Roll"
+lean = "PylopsFormal.Operators.BasicOperators.Roll"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.Pad]
+python = "pylops.basicoperators.Pad"
+lean = "PylopsFormal.Operators.BasicOperators.Pad"
+tests = ["pytests/test_pad.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Sum]
+python = "pylops.basicoperators.Sum"
+lean = "PylopsFormal.Operators.BasicOperators.Sum"
+tests = ["pytests/test_basicoperators.py", "pytests/test_torchoperator.py"]
+obligations = { adjoint = "tested" }
+
+[operator.VStack]
+python = "pylops.basicoperators.VStack"
+lean = "PylopsFormal.Foundations.LinearOperator"
+tests = ["pytests/test_combine.py"]
+obligations = { adjoint = "tested" }
+
+[operator.HStack]
+python = "pylops.basicoperators.HStack"
+lean = "PylopsFormal.Foundations.LinearOperator"
+tests = ["pytests/test_combine.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Block]
+python = "pylops.basicoperators.Block"
+lean = "PylopsFormal.Foundations.LinearOperator"
+tests = ["pytests/test_combine.py"]
+obligations = { adjoint = "tested" }
+
+[operator.BlockDiag]
+python = "pylops.basicoperators.BlockDiag"
+lean = "PylopsFormal.Foundations.LinearOperator"
+tests = ["pytests/test_combine.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Kronecker]
+python = "pylops.basicoperators.Kronecker"
+lean = "PylopsFormal.Foundations.LinearOperator"
+tests = ["pytests/test_kronecker.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Real]
+python = "pylops.basicoperators.Real"
+lean = "PylopsFormal.Foundations.RealLinear"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint_real = "tested" }
+
+[operator.Imag]
+python = "pylops.basicoperators.Imag"
+lean = "PylopsFormal.Foundations.RealLinear"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint_real = "tested" }
+
+[operator.Conj]
+python = "pylops.basicoperators.Conj"
+lean = "PylopsFormal.Foundations.RealLinear"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint_real = "tested" }
+
+[operator.Smoothing1D]
+python = "pylops.basicoperators.Smoothing1D"
+lean = "PylopsFormal.Operators.BasicOperators.Smoothing1D"
+tests = ["pytests/test_smoothing.py"]
+obligations = { adjoint = "tested", self_adjoint = "todo" }
+
+[operator.Smoothing2D]
+python = "pylops.basicoperators.Smoothing2D"
+lean = "PylopsFormal.Operators.BasicOperators.Smoothing2D"
+tests = ["pytests/test_smoothing.py"]
+obligations = { adjoint = "tested", self_adjoint = "todo" }
+
+[operator.SmoothingND]
+python = "pylops.basicoperators.SmoothingND"
+lean = "PylopsFormal.Operators.BasicOperators.SmoothingND"
+tests = ["pytests/test_smoothing.py"]
+obligations = { adjoint = "tested", self_adjoint = "todo" }
+
+[operator.CausalIntegration]
+python = "pylops.basicoperators.CausalIntegration"
+lean = "PylopsFormal.Operators.BasicOperators.CausalIntegration"
+tests = ["pytests/test_causalintegration.py"]
+obligations = { adjoint = "tested" }
+
+[operator.FirstDerivative]
+python = "pylops.basicoperators.FirstDerivative"
+lean = "PylopsFormal.Operators.BasicOperators.FirstDerivative"
+tests = ["pytests/test_derivative.py"]
+obligations = { adjoint = "tested" }
+
+[operator.SecondDerivative]
+python = "pylops.basicoperators.SecondDerivative"
+lean = "PylopsFormal.Operators.BasicOperators.SecondDerivative"
+tests = ["pytests/test_derivative.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Laplacian]
+python = "pylops.basicoperators.Laplacian"
+lean = "PylopsFormal.Operators.BasicOperators.Laplacian"
+tests = ["pytests/test_derivative.py"]
+obligations = { adjoint = "tested", self_adjoint = "todo" }
+
+[operator.Gradient]
+python = "pylops.basicoperators.Gradient"
+lean = "PylopsFormal.Operators.BasicOperators.Gradient"
+tests = ["pytests/test_derivative.py"]
+obligations = { adjoint = "tested" }
+
+[operator.FirstDirectionalDerivative]
+python = "pylops.basicoperators.FirstDirectionalDerivative"
+lean = "PylopsFormal.Operators.BasicOperators.FirstDirectionalDerivative"
+tests = ["pytests/test_derivative.py"]
+obligations = { adjoint = "tested" }
+
+[operator.SecondDirectionalDerivative]
+python = "pylops.basicoperators.SecondDirectionalDerivative"
+lean = "PylopsFormal.Operators.BasicOperators.SecondDirectionalDerivative"
+tests = ["pytests/test_derivative.py"]
+obligations = { adjoint = "tested" }
+
+[operator.ToCupy]
+python = "pylops.basicoperators.ToCupy"
+lean = "PylopsFormal.Foundations.LinearOperator"
+tests = ["pytests/test_basicoperators.py"]
+obligations = { adjoint = "tested", transparent = "todo" }
+
+[operator.FFT]
+python = "pylops.signalprocessing.FFT"
+lean = "PylopsFormal.Operators.SignalProcessing.FFT"
+tests = ["pytests/test_ffts.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.FFT2D]
+python = "pylops.signalprocessing.FFT2D"
+lean = "PylopsFormal.Operators.SignalProcessing.FFT2D"
+tests = ["pytests/test_ffts.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.FFTND]
+python = "pylops.signalprocessing.FFTND"
+lean = "PylopsFormal.Operators.SignalProcessing.FFTND"
+tests = ["pytests/test_ffts.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.Shift]
+python = "pylops.signalprocessing.Shift"
+lean = "PylopsFormal.Operators.SignalProcessing.Shift"
+tests = ["pytests/test_linearoperator.py", "pytests/test_shift.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.Convolve1D]
+python = "pylops.signalprocessing.Convolve1D"
+lean = "PylopsFormal.Operators.SignalProcessing.Convolve1D"
+tests = ["pytests/test_convolve.py"]
+obligations = { adjoint = "tested" }
+
+[operator.ConvolveND]
+python = "pylops.signalprocessing.ConvolveND"
+lean = "PylopsFormal.Operators.SignalProcessing.ConvolveND"
+tests = ["pytests/test_convolve.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Convolve2D]
+python = "pylops.signalprocessing.Convolve2D"
+lean = "PylopsFormal.Operators.SignalProcessing.Convolve2D"
+tests = ["pytests/test_convolve.py"]
+obligations = { adjoint = "tested" }
+
+[operator.NonStationaryConvolve1D]
+python = "pylops.signalprocessing.NonStationaryConvolve1D"
+lean = "PylopsFormal.Operators.SignalProcessing.NonStationaryConvolve1D"
+tests = ["pytests/test_nonstatconvolve.py"]
+obligations = { adjoint = "tested" }
+
+[operator.NonStationaryConvolve2D]
+python = "pylops.signalprocessing.NonStationaryConvolve2D"
+lean = "PylopsFormal.Operators.SignalProcessing.NonStationaryConvolve2D"
+tests = ["pytests/test_nonstatconvolve.py"]
+obligations = { adjoint = "tested" }
+
+[operator.NonStationaryConvolve3D]
+python = "pylops.signalprocessing.NonStationaryConvolve3D"
+lean = "PylopsFormal.Operators.SignalProcessing.NonStationaryConvolve3D"
+tests = ["pytests/test_nonstatconvolve.py"]
+obligations = { adjoint = "tested" }
+
+[operator.NonStationaryFilters1D]
+python = "pylops.signalprocessing.NonStationaryFilters1D"
+lean = "PylopsFormal.Operators.SignalProcessing.NonStationaryFilters1D"
+tests = ["pytests/test_nonstatconvolve.py"]
+obligations = { adjoint = "tested" }
+
+[operator.NonStationaryFilters2D]
+python = "pylops.signalprocessing.NonStationaryFilters2D"
+lean = "PylopsFormal.Operators.SignalProcessing.NonStationaryFilters2D"
+tests = ["pytests/test_nonstatconvolve.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Interp]
+python = "pylops.signalprocessing.Interp"
+lean = "PylopsFormal.Operators.SignalProcessing.Interp"
+tests = ["pytests/test_interpolation.py"]
+obligations = { adjoint = "tested" }
+
+[operator.InterpCubicSpline]
+python = "pylops.signalprocessing.InterpCubicSpline"
+lean = "PylopsFormal.Operators.SignalProcessing.InterpCubicSpline"
+tests = ["pytests/test_interpolation_spline.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Bilinear]
+python = "pylops.signalprocessing.Bilinear"
+lean = "PylopsFormal.Operators.SignalProcessing.Bilinear"
+tests = ["pytests/test_interpolation.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Downsample2D]
+python = "pylops.signalprocessing.Downsample2D"
+lean = "PylopsFormal.Operators.SignalProcessing.Downsample2D"
+tests = ["pytests/test_downsample.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Radon2D]
+python = "pylops.signalprocessing.Radon2D"
+lean = "PylopsFormal.Operators.SignalProcessing.Radon2D"
+tests = ["pytests/test_radon.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Radon3D]
+python = "pylops.signalprocessing.Radon3D"
+lean = "PylopsFormal.Operators.SignalProcessing.Radon3D"
+tests = ["pytests/test_radon.py"]
+obligations = { adjoint = "tested" }
+
+[operator.FourierRadon2D]
+python = "pylops.signalprocessing.FourierRadon2D"
+lean = "PylopsFormal.Operators.SignalProcessing.FourierRadon2D"
+tests = ["pytests/test_fourierradon.py"]
+obligations = { adjoint = "tested" }
+
+[operator.FourierRadon3D]
+python = "pylops.signalprocessing.FourierRadon3D"
+lean = "PylopsFormal.Operators.SignalProcessing.FourierRadon3D"
+tests = ["pytests/test_fourierradon.py"]
+obligations = { adjoint = "tested" }
+
+[operator.ChirpRadon2D]
+python = "pylops.signalprocessing.ChirpRadon2D"
+lean = "PylopsFormal.Operators.SignalProcessing.ChirpRadon2D"
+tests = ["pytests/test_chirpradon.py"]
+obligations = { adjoint = "tested" }
+
+[operator.ChirpRadon3D]
+python = "pylops.signalprocessing.ChirpRadon3D"
+lean = "PylopsFormal.Operators.SignalProcessing.ChirpRadon3D"
+tests = ["pytests/test_chirpradon.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Sliding1D]
+python = "pylops.signalprocessing.Sliding1D"
+lean = "PylopsFormal.Operators.SignalProcessing.Sliding1D"
+tests = ["pytests/test_sliding.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Sliding2D]
+python = "pylops.signalprocessing.Sliding2D"
+lean = "PylopsFormal.Operators.SignalProcessing.Sliding2D"
+tests = ["pytests/test_sliding.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Sliding3D]
+python = "pylops.signalprocessing.Sliding3D"
+lean = "PylopsFormal.Operators.SignalProcessing.Sliding3D"
+tests = ["pytests/test_sliding.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Patch2D]
+python = "pylops.signalprocessing.Patch2D"
+lean = "PylopsFormal.Operators.SignalProcessing.Patch2D"
+tests = ["pytests/test_patching.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Patch3D]
+python = "pylops.signalprocessing.Patch3D"
+lean = "PylopsFormal.Operators.SignalProcessing.Patch3D"
+tests = ["pytests/test_patching.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Fredholm1]
+python = "pylops.signalprocessing.Fredholm1"
+lean = "PylopsFormal.Operators.SignalProcessing.Fredholm1"
+tests = ["pytests/test_fredholm.py"]
+obligations = { adjoint = "tested" }
+
+[operator.DWT]
+python = "pylops.signalprocessing.DWT"
+lean = "PylopsFormal.Operators.SignalProcessing.DWT"
+tests = ["pytests/test_dwts.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.DWT2D]
+python = "pylops.signalprocessing.DWT2D"
+lean = "PylopsFormal.Operators.SignalProcessing.DWT2D"
+tests = ["pytests/test_dwts.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.DWTND]
+python = "pylops.signalprocessing.DWTND"
+lean = "PylopsFormal.Operators.SignalProcessing.DWTND"
+tests = ["pytests/test_dwts.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.SWT]
+python = "pylops.signalprocessing.SWT"
+lean = "PylopsFormal.Operators.SignalProcessing.SWT"
+tests = ["pytests/test_swts.py"]
+obligations = { adjoint = "tested" }
+
+[operator.SWT2D]
+python = "pylops.signalprocessing.SWT2D"
+lean = "PylopsFormal.Operators.SignalProcessing.SWT2D"
+tests = ["pytests/test_swts.py"]
+obligations = { adjoint = "tested" }
+
+[operator.SWTND]
+python = "pylops.signalprocessing.SWTND"
+lean = "PylopsFormal.Operators.SignalProcessing.SWTND"
+tests = ["pytests/test_swts.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Seislet]
+python = "pylops.signalprocessing.Seislet"
+lean = "PylopsFormal.Operators.SignalProcessing.Seislet"
+tests = ["pytests/test_seislet.py"]
+obligations = { adjoint = "tested" }
+
+[operator.DCT]
+python = "pylops.signalprocessing.DCT"
+lean = "PylopsFormal.Operators.SignalProcessing.DCT"
+tests = ["pytests/test_dct.py"]
+obligations = { adjoint = "tested", isometry = "todo" }
+
+[operator.DTCWT]
+python = "pylops.signalprocessing.DTCWT"
+lean = "PylopsFormal.Operators.SignalProcessing.DTCWT"
+tests = ["pytests/test_dtcwt.py"]
+obligations = { adjoint = "todo" }
+
+[operator.PWSprayer2D]
+python = "pylops.signalprocessing.PWSprayer2D"
+lean = "PylopsFormal.Operators.SignalProcessing.PWSprayer2D"
+tests = ["pytests/test_pwd.py"]
+obligations = { adjoint = "tested" }
+
+[operator.PWSmoother2D]
+python = "pylops.signalprocessing.PWSmoother2D"
+lean = "PylopsFormal.Operators.SignalProcessing.PWSmoother2D"
+tests = ["pytests/test_pwd.py"]
+obligations = { adjoint = "tested" }
+
+[operator.UDCT]
+python = "pylops.signalprocessing.UDCT"
+lean = "PylopsFormal.Operators.SignalProcessing.UDCT"
+tests = ["pytests/test_udct.py"]
+obligations = { adjoint = "tested", tight_frame = "todo" }
+
+[operator.AVOLinearModelling]
+python = "pylops.avo.AVOLinearModelling"
+lean = "PylopsFormal.Operators.Avo.AVOLinearModelling"
+tests = ["pytests/test_avo.py"]
+obligations = { adjoint = "tested" }
+
+[operator.PoststackLinearModelling]
+python = "pylops.avo.PoststackLinearModelling"
+lean = "PylopsFormal.Operators.Avo.PoststackLinearModelling"
+tests = ["pytests/test_poststack.py"]
+obligations = { adjoint = "tested" }
+
+[operator.PrestackWaveletModelling]
+python = "pylops.avo.PrestackWaveletModelling"
+lean = "PylopsFormal.Operators.Avo.PrestackWaveletModelling"
+tests = ["pytests/test_prestack.py"]
+obligations = { adjoint = "tested" }
+
+[operator.PrestackLinearModelling]
+python = "pylops.avo.PrestackLinearModelling"
+lean = "PylopsFormal.Operators.Avo.PrestackLinearModelling"
+tests = ["pytests/test_prestack.py"]
+obligations = { adjoint = "tested" }
+
+[operator.MDC]
+python = "pylops.waveeqprocessing.MDC"
+lean = "PylopsFormal.Operators.WaveEqProcessing.MDC"
+tests = ["pytests/test_waveeqprocessing.py"]
+obligations = { adjoint = "tested" }
+
+[operator.PressureToVelocity]
+python = "pylops.waveeqprocessing.PressureToVelocity"
+lean = "PylopsFormal.Operators.WaveEqProcessing.PressureToVelocity"
+tests = ["pytests/test_wavedecomposition.py"]
+obligations = { adjoint = "tested" }
+
+[operator.UpDownComposition2D]
+python = "pylops.waveeqprocessing.UpDownComposition2D"
+lean = "PylopsFormal.Operators.WaveEqProcessing.UpDownComposition2D"
+tests = ["pytests/test_wavedecomposition.py"]
+obligations = { adjoint = "tested" }
+
+[operator.UpDownComposition3D]
+python = "pylops.waveeqprocessing.UpDownComposition3D"
+lean = "PylopsFormal.Operators.WaveEqProcessing.UpDownComposition3D"
+tests = ["pytests/test_wavedecomposition.py"]
+obligations = { adjoint = "tested" }
+
+[operator.PhaseShift]
+python = "pylops.waveeqprocessing.PhaseShift"
+lean = "PylopsFormal.Operators.WaveEqProcessing.PhaseShift"
+tests = ["pytests/test_oneway.py"]
+obligations = { adjoint = "tested" }
+
+[operator.BlendingContinuous]
+python = "pylops.waveeqprocessing.BlendingContinuous"
+lean = "PylopsFormal.Operators.WaveEqProcessing.BlendingContinuous"
+tests = ["pytests/test_blending.py"]
+obligations = { adjoint = "tested" }
+
+[operator.BlendingGroup]
+python = "pylops.waveeqprocessing.BlendingGroup"
+lean = "PylopsFormal.Operators.WaveEqProcessing.BlendingGroup"
+tests = ["pytests/test_blending.py"]
+obligations = { adjoint = "tested" }
+
+[operator.BlendingHalf]
+python = "pylops.waveeqprocessing.BlendingHalf"
+lean = "PylopsFormal.Operators.WaveEqProcessing.BlendingHalf"
+tests = ["pytests/test_blending.py"]
+obligations = { adjoint = "tested" }
+
+[operator.Kirchhoff]
+python = "pylops.waveeqprocessing.Kirchhoff"
+lean = "PylopsFormal.Operators.WaveEqProcessing.Kirchhoff"
+tests = ["pytests/test_kirchhoff.py"]
+obligations = { adjoint = "tested" }
+
+[operator.AcousticWave2D]
+python = "pylops.waveeqprocessing.AcousticWave2D"
+lean = "PylopsFormal.Operators.WaveEqProcessing.AcousticWave2D"
+tests = ["pytests/test_twoway.py"]
+obligations = { adjoint = "tested" }
+
+[operator.CT2D]
+python = "pylops.medical.CT2D"
+lean = "PylopsFormal.Operators.Medical.CT2D"
+tests = ["pytests/test_ct.py"]
+obligations = { adjoint = "tested" }
+
+[operator.MRI2D]
+python = "pylops.medical.MRI2D"
+lean = "PylopsFormal.Operators.Medical.MRI2D"
+tests = ["pytests/test_mri.py"]
+obligations = { adjoint = "tested" }
+
+[operator.JaxOperator]
+python = "pylops.JaxOperator"
+lean = "PylopsFormal.Foundations.LinearOperator"
+tests = ["pytests/test_jaxoperator.py"]
+obligations = { adjoint = "tested", transparent = "todo" }
+
+# ----------------------------------------------------------------------------
+# Solvers
+# ----------------------------------------------------------------------------
+
+[solver.CG]
+python = "pylops.optimization.cls_basic.CG"
+lean = "PylopsFormal.Solvers.Basic.CG"
+problem = "PylopsFormal.Problems.LeastSquares"
+tests = ["pytests/test_memory_usage.py"]
+obligations = { convergence = "todo" }
+
+[solver.CGLS]
+python = "pylops.optimization.cls_basic.CGLS"
+lean = "PylopsFormal.Solvers.Basic.CGLS"
+problem = "PylopsFormal.Problems.LeastSquares"
+tests = ["pytests/test_memory_usage.py"]
+obligations = { normal_equations = "todo", convergence = "todo" }
+
+[solver.LSQR]
+python = "pylops.optimization.cls_basic.LSQR"
+lean = "PylopsFormal.Solvers.Basic.LSQR"
+problem = "PylopsFormal.Problems.LeastSquares"
+tests = ["pytests/test_memory_usage.py"]
+obligations = { normal_equations = "todo", convergence = "todo" }
+
+[solver.NormalEquationsInversion]
+python = "pylops.optimization.cls_leastsquares.NormalEquationsInversion"
+lean = "PylopsFormal.Solvers.LeastSquares.NormalEquationsInversion"
+problem = "PylopsFormal.Problems.LeastSquares"
+tests = ["pytests/test_leastsquares.py"]
+obligations = { equivalence = "todo" }
+
+[solver.RegularizedInversion]
+python = "pylops.optimization.cls_leastsquares.RegularizedInversion"
+lean = "PylopsFormal.Solvers.LeastSquares.RegularizedInversion"
+problem = "PylopsFormal.Problems.LeastSquares"
+tests = ["pytests/test_leastsquares.py"]
+obligations = { equivalence = "todo" }
+
+[solver.PreconditionedInversion]
+python = "pylops.optimization.cls_leastsquares.PreconditionedInversion"
+lean = "PylopsFormal.Solvers.LeastSquares.PreconditionedInversion"
+problem = "PylopsFormal.Problems.LeastSquares"
+tests = ["pytests/test_leastsquares.py"]
+obligations = { equivalence = "todo" }
+
+[solver.ISTA]
+python = "pylops.optimization.cls_sparsity.ISTA"
+lean = "PylopsFormal.Solvers.Sparsity.ISTA"
+problem = "PylopsFormal.Problems.Lasso"
+tests = ["pytests/test_sparsity.py", "pytests/test_certificates.py"]
+obligations = { certificate = "proved", prox_step = "proved", fixed_point = "todo", descent = "todo", rate = "todo" }
+theorems = ["PylopsFormal.lasso_dualitygap_sound", "PylopsFormal.softThresh_vec_isMin"]
+
+[solver.FISTA]
+python = "pylops.optimization.cls_sparsity.FISTA"
+lean = "PylopsFormal.Solvers.Sparsity.FISTA"
+problem = "PylopsFormal.Problems.Lasso"
+tests = ["pytests/test_memory_usage.py", "pytests/test_certificates.py"]
+obligations = { certificate = "proved", prox_step = "proved", fixed_point = "todo", rate = "todo" }
+theorems = ["PylopsFormal.lasso_dualitygap_sound", "PylopsFormal.softThresh_vec_isMin"]
+
+[solver.SPGL1]
+python = "pylops.optimization.cls_sparsity.SPGL1"
+lean = "PylopsFormal.Solvers.Sparsity.SPGL1"
+problem = "PylopsFormal.Problems.Lasso"
+tests = ["pytests/test_sparsity.py"]
+obligations = { certificate = "todo", pareto = "todo" }
+
+[solver.IRLS]
+python = "pylops.optimization.cls_sparsity.IRLS"
+lean = "PylopsFormal.Solvers.Sparsity.IRLS"
+problem = "PylopsFormal.Problems.IRLS"
+tests = ["pytests/test_sparsity.py"]
+obligations = { descent = "todo" }
+
+[solver.OMP]
+python = "pylops.optimization.cls_sparsity.OMP"
+lean = "PylopsFormal.Solvers.Sparsity.OMP"
+problem = "PylopsFormal.Problems.SparseRecovery"
+tests = ["pytests/test_sparsity.py"]
+obligations = { recovery = "todo" }
+
+[solver.SplitBregman]
+python = "pylops.optimization.cls_sparsity.SplitBregman"
+lean = "PylopsFormal.Solvers.Sparsity.SplitBregman"
+problem = "PylopsFormal.Problems.MixedL2L1"
+tests = ["pytests/test_sparsity.py"]
+obligations = { convergence = "todo" }
+
+# ----------------------------------------------------------------------------
+# Applications
+# Compositions of operators and solvers: covered by the obligations of
+# the operators and solvers they call.
+# ----------------------------------------------------------------------------
+
+[application.PoststackInversion]
+python = "pylops.avo.PoststackInversion"
+
+[application.PrestackInversion]
+python = "pylops.avo.PrestackInversion"
+
+[application.MDD]
+python = "pylops.waveeqprocessing.MDD"
+
+[application.Marchenko]
+python = "pylops.waveeqprocessing.Marchenko"
+
+[application.SeismicInterpolation]
+python = "pylops.waveeqprocessing.SeismicInterpolation"
+
+[application.WavefieldDecomposition]
+python = "pylops.waveeqprocessing.WavefieldDecomposition"
+
+[application.Deghosting]
+python = "pylops.waveeqprocessing.Deghosting"
+
+[application.LSM]
+python = "pylops.waveeqprocessing.LSM"

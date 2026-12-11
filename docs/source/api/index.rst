@@ -274,7 +274,18 @@ Callbacks
     CostNanInfCallback
     CostToDataCallback
     CostToInitialCallback
+    DualityGapCallback
     MetricsCallback
+
+Certificates
+~~~~~~~~~~~~
+
+.. currentmodule:: pylops.optimization.certificates
+
+.. autosummary::
+   :toctree: generated/
+
+    lasso_dualitygap
 
 
 Applications

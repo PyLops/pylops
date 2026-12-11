@@ -14,6 +14,7 @@ from pylops.optimization.callback import (
     CostNanInfCallback,
     CostToDataCallback,
     CostToInitialCallback,
+    DualityGapCallback,
 )
 from pylops.optimization.cls_sparsity import FISTA, IRLS, ISTA, OMP, SPGL1, SplitBregman
 from pylops.utils.decorators import add_ndarray_support_to_solver
@@ -298,6 +299,7 @@ def ista(
     itershow: tuple[int, int, int] = (10, 10, 10),
     callback: Callable | None = None,
     preallocate: bool = False,
+    certtol: float = 0.0,
 ) -> tuple[NDArray, int, NDArray]:
     r"""Iterative Shrinkage-Thresholding Algorithm (ISTA).
 
@@ -366,6 +368,16 @@ def ista(
             Pre-allocate all variables used by the solver. Note that if ``y``
             is a JAX array, this option is ignored and variables are not
             pre-allocated since JAX does not support in-place operations.
+    certtol : :obj:`float`, optional
+        .. versionadded:: 2.10.0
+
+        Tolerance on the duality gap. If larger than zero, stop iterations as
+        soon as the duality gap of the current model is smaller than
+        ``certtol``, which certifies that the total cost function is within
+        ``certtol`` of its minimum (see
+        :func:`pylops.optimization.certificates.lasso_dualitygap`). Only valid
+        for ``threshkind="soft"`` and ``SOp=None``. Requires one additional
+        application of ``Op`` and its adjoint per iteration.
 
     Returns
     -------
@@ -406,6 +418,11 @@ def ista(
         callbacks.append(CostToInitialCallback(rtol))
     if rtol1 > 0.0:
         callbacks.append(CostToDataCallback(rtol1))
+    if certtol > 0.0:
+        if threshkind != "soft" or SOp is not None:
+            msg = "`certtol` can only be used with threshkind='soft' and SOp=None"
+            raise ValueError(msg)
+        callbacks.append(DualityGapCallback(eps, certtol=certtol))
 
     istasolve = ISTA(
         Op,
@@ -453,6 +470,7 @@ def fista(
     itershow: tuple[int, int, int] = (10, 10, 10),
     callback: Callable | None = None,
     preallocate: bool = False,
+    certtol: float = 0.0,
 ) -> tuple[NDArray, int, NDArray]:
     r"""Fast Iterative Shrinkage-Thresholding Algorithm (FISTA).
 
@@ -521,6 +539,16 @@ def fista(
             Pre-allocate all variables used by the solver. Note that if ``y``
             is a JAX array, this option is ignored and variables are not
             pre-allocated since JAX does not support in-place operations.
+    certtol : :obj:`float`, optional
+        .. versionadded:: 2.10.0
+
+        Tolerance on the duality gap. If larger than zero, stop iterations as
+        soon as the duality gap of the current model is smaller than
+        ``certtol``, which certifies that the total cost function is within
+        ``certtol`` of its minimum (see
+        :func:`pylops.optimization.certificates.lasso_dualitygap`). Only valid
+        for ``threshkind="soft"`` and ``SOp=None``. Requires one additional
+        application of ``Op`` and its adjoint per iteration.
 
     Returns
     -------
@@ -559,6 +587,11 @@ def fista(
         callbacks.append(CostToInitialCallback(rtol))
     if rtol1 > 0.0:
         callbacks.append(CostToDataCallback(rtol1))
+    if certtol > 0.0:
+        if threshkind != "soft" or SOp is not None:
+            msg = "`certtol` can only be used with threshkind='soft' and SOp=None"
+            raise ValueError(msg)
+        callbacks.append(DualityGapCallback(eps, certtol=certtol))
 
     fistasolve = FISTA(
         Op,

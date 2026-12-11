@@ -1,0 +1,12 @@
+name = "pylops-formal"
+version = "0.1.0"
+defaultTargets = ["PylopsFormal"]
+leanOptions = { autoImplicit = false, relaxedAutoImplicit = false }
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "PylopsFormal"
