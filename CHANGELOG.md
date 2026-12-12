@@ -80,6 +80,9 @@ Changelog
 * Fixed scaling of `pylops.signalprocessing.FFT2D` with `norm="none"` and `norm="1/n"`
   for `engine="scipy"` and `engine="mkl_fft"`, and its adjoint for `engine="scipy"` when
   `nffts` is smaller than `dims`
+* Fixed dtype upcast in `rmatvec`, `rmatmat` and `.H` of a scaled `pylops.LinearOperator`,
+  which returned `float64` (`complex128`) for a `float32` (`complex64`) operator (also
+  affecting solvers such as `pylops.optimization.basic.cgls`)
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`
