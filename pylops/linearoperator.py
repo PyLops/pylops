@@ -1630,17 +1630,20 @@ class _ScaledLinearOperator(LinearOperator):
         return self.args[1] * self.args[0].matvec(x)
 
     def _rmatvec(self, x: NDArray) -> NDArray:
-        return np.conj(self.args[1]) * self.args[0].rmatvec(x)
+        # conjugate() is used instead of np.conj: the latter turns a Python scalar
+        # into a NumPy scalar, which upcasts single-precision operators in the
+        # adjoint (NEP 50 promotion), unlike the forward
+        return self.args[1].conjugate() * self.args[0].rmatvec(x)
 
     def _matmat(self, x: NDArray, pool: Tpool | None = None) -> NDArray:
         return self.args[1] * self.args[0]._matmat(x, pool=pool)
 
     def _rmatmat(self, x: NDArray, pool: Tpool | None = None) -> NDArray:
-        return np.conj(self.args[1]) * self.args[0]._rmatmat(x, pool=pool)
+        return self.args[1].conjugate() * self.args[0]._rmatmat(x, pool=pool)
 
     def _adjoint(self) -> LinearOperator:
         A, alpha = self.args
-        return A.H * np.conj(alpha)
+        return A.H * alpha.conjugate()
 
 
 class _ConjLinearOperator(LinearOperator):
