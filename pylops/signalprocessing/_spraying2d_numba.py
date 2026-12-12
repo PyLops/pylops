@@ -19,9 +19,7 @@ except ImportError:  # pragma: no cover - executed only in no-numba builds
         return range(*args, **kwargs)
 
 
-# Detect whether to use parallel and cache or not
-numba_threads = int(os.getenv("NUMBA_NUM_THREADS", "1"))
-parallel = True if numba_threads != 1 else False
+# Detect whether to cache or not
 cache = bool(int(os.getenv("NUMBA_CACHE_PYLOPS", 0)))
 
 
@@ -76,7 +74,7 @@ def _spray_forward_numba(
                 out[zi1, x] += t * amp
 
 
-@njit(cache=cache, fastmath=True, parallel=parallel)
+@njit(cache=cache, fastmath=True, parallel=True)
 def _spray_adjoint_numba(
     d: NDArray, sigma: NDArray, radius: int, alpha: float, out: NDArray
 ) -> None:
