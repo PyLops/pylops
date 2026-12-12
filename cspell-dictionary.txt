@@ -1295,6 +1295,7 @@ winst
 winsx
 winsy
 WKBJ
+workqueue
 xadj
 xadjcached
 xadjflat

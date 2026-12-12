@@ -1384,6 +1384,8 @@ class LinearOperator(_LinearOperator):
     ) -> float:
         r"""Lipschitz constant of linear operator.
 
+        .. versionadded:: 2.10.0
+
         Return the Lipschitz constant of the linear operator, defined as the
         largest singular value of the operator
 

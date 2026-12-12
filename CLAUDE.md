@@ -35,3 +35,12 @@ Before writing a test, read an existing `pytests/test_*.py` for a similar operat
 - Use `docs/source/contributing.rst` as the source of truth for longer contribution workflows.
 - If functionality changes, update docs and run the relevant tests before handing off.
 - Avoid editing generated artifacts or build output unless the task explicitly requires it.
+
+## Changelog
+- `CHANGELOG.md` is kept up to date as work happens: every PR that changes library behaviour
+  or public API adds a bullet to the topmost (unreleased) version section in the same PR.
+- Match the existing style: `* Added ...` / `* Fixed ...` / improvements, full dotted
+  paths in backticks (e.g. `pylops.signalprocessing.Convolve1D`), wrapped at ~90 chars,
+  ordered Added → improvements/changes → Fixed.
+- Skip CI-, docs-, test-only and dependency-bump PRs.
+- If no unreleased section exists, add one above the latest release, with the next version.
