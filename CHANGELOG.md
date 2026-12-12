@@ -50,6 +50,9 @@ Changelog
   so that the filter axis order is preserved at every filter rank
 * Fixed `pylops.signalprocessing.Fredholm1` for inputs with axes of length one, which raised
   an error and/or returned wrong results
+* Fixed dtype upcast in `rmatvec`, `rmatmat` and `.H` of a scaled `pylops.LinearOperator`,
+  which returned `float64` (`complex128`) for a `float32` (`complex64`) operator (also
+  affecting solvers such as `pylops.optimization.basic.cgls`)
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`

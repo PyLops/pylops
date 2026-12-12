@@ -38,6 +38,14 @@ par1 = {"ny": 11, "nx": 11, "imag": 0, "dtype": "float64"}  # square real
 par2 = {"ny": 21, "nx": 11, "imag": 0, "dtype": "float64"}  # overdetermined real
 par1j = {"ny": 11, "nx": 11, "imag": 1j, "dtype": "complex128"}  # square imag
 par2j = {"ny": 21, "nx": 11, "imag": 1j, "dtype": "complex128"}  # overdetermined imag
+par1s = {"ny": 11, "nx": 11, "imag": 0, "dtype": "float32"}  # square real single
+par2s = {
+    "ny": 21,
+    "nx": 11,
+    "imag": 0,
+    "dtype": "float32",
+}  # overdetermined real single
+par1sj = {"ny": 11, "nx": 11, "imag": 1j, "dtype": "complex64"}  # square imag single
 
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1j)])
@@ -82,6 +90,72 @@ def test_scaled(par, dtype):
     assert S1op.dtype == dtype
     assert S2op.dtype == dtype
     assert S3op.dtype == dtype
+
+
+@pytest.mark.parametrize(
+    "par, scalar",
+    [
+        (par1s, 2),
+        (par1s, 2.5),
+        (par1s, -1.5),
+        (par1sj, 2),
+        (par1sj, 2.5),
+        (par1sj, -1.5),
+        (par1sj, 1 + 2j),
+    ],
+)
+def test_scaled_adjoint_dtype(par, scalar):
+    """Verify that the adjoint of a scaled single-precision operator keeps
+    the dtype of the forward and is a valid adjoint
+    """
+    complexflag = 3 if par["imag"] else 0
+    shape = (par["ny"], par["nx"])
+    A = np.random.normal(0, 10, shape) + par["imag"] * np.random.normal(0, 10, shape)
+    A = A.astype(par["dtype"])
+    x = np.random.normal(0, 1, par["nx"]).astype(par["dtype"])
+    y = np.random.normal(0, 1, par["ny"]).astype(par["dtype"])
+    Op = MatrixMult(A, dtype=par["dtype"])
+    for Sop in (scalar * Op, Op * scalar, -Op, Op / scalar):
+        assert Sop.dtype == par["dtype"]
+        assert Sop.matvec(x).dtype == par["dtype"]
+        assert Sop.rmatvec(y).dtype == par["dtype"]
+        assert Sop.rmatmat(y[:, None]).dtype == par["dtype"]
+        assert Sop.H.matvec(y).dtype == par["dtype"]
+        assert Sop.H.rmatvec(x).dtype == par["dtype"]
+        # loosened tolerances for single precision
+        assert dottest(
+            Sop,
+            par["ny"],
+            par["nx"],
+            rtol=1e-4,
+            atol=1e-5,
+            complexflag=complexflag,
+            backend=backend,
+        )
+        assert dottest(
+            Sop.H,
+            par["nx"],
+            par["ny"],
+            rtol=1e-4,
+            atol=1e-5,
+            complexflag=complexflag,
+            backend=backend,
+        )
+
+
+def test_scaled_adjoint_dtype_solver():
+    """Verify that a solver applied to a scaled single-precision operator
+    returns a solution with the dtype of the operator and the scaling of
+    the solution
+    """
+    A = np.random.normal(0, 1, (par2s["ny"], par2s["nx"])).astype(par2s["dtype"])
+    y = np.random.normal(0, 1, par2s["ny"]).astype(par2s["dtype"])
+    Op = MatrixMult(A, dtype=par2s["dtype"])
+    x = pylops.optimization.basic.cgls(Op, y, niter=3)[0]
+    xs = pylops.optimization.basic.cgls(2 * Op, y, niter=3)[0]
+    assert x.dtype == par2s["dtype"]
+    assert xs.dtype == par2s["dtype"]
+    assert_array_almost_equal(x, 2 * xs, decimal=5)
 
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1j)])
