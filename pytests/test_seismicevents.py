@@ -51,7 +51,7 @@ def test_makeaxis(par):
     # Create t, x, and y axis
     t, _, x, y = makeaxis(par)
 
-    # Check axis lenght
+    # Check axis length
     assert len(t) == par["nt"]
     assert len(x) == par["nx"]
     assert len(y) == par["ny"]

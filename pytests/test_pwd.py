@@ -15,8 +15,6 @@ par2 = {
     "nt": 31,
 }  # odd
 
-np.random.seed(10)
-
 
 @pytest.mark.skipif(
     int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"

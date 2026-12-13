@@ -84,7 +84,6 @@ par4j = {
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_NormalEquationsInversion(par, preallocate):
     """Solve normal equations in least squares sense"""
-    np.random.seed(10)
     G = np.random.normal(0, 10, (par["ny"], par["nx"])).astype("float32") + par[
         "imag"
     ] * np.random.normal(0, 10, (par["ny"], par["nx"])).astype("float32")
@@ -92,7 +91,7 @@ def test_NormalEquationsInversion(par, preallocate):
 
     Reg = MatrixMult(np.eye(par["nx"]), dtype=par["dtype"])
     NReg = MatrixMult(np.eye(par["nx"]), dtype=par["dtype"])
-    Weigth = Diagonal(np.ones(par["ny"]), dtype=par["dtype"])
+    Wop = Diagonal(np.ones(par["ny"]), dtype=par["dtype"])
     x = np.ones(par["nx"]) + par["imag"] * np.ones(par["nx"])
     x0 = (
         np.random.normal(0, 10, par["nx"])
@@ -119,7 +118,7 @@ def test_NormalEquationsInversion(par, preallocate):
         Gop,
         y,
         None,
-        Weight=Weigth,
+        Weight=Wop,
         epsI=1e-5,
         x0=x0,
         engine="pylops",
@@ -131,7 +130,7 @@ def test_NormalEquationsInversion(par, preallocate):
         Gop,
         y,
         [Reg],
-        Weight=Weigth,
+        Weight=Wop,
         epsI=1e-5,
         epsRs=[1e-8],
         x0=x0,
@@ -145,7 +144,7 @@ def test_NormalEquationsInversion(par, preallocate):
         y,
         [],
         NRegs=[NReg],
-        Weight=Weigth,
+        Weight=Wop,
         epsI=1e-5,
         epsNRs=[1e-8],
         x0=x0,
@@ -158,7 +157,6 @@ def test_NormalEquationsInversion(par, preallocate):
 @pytest.mark.parametrize("par", [(par1), (par2)])
 def test_cg_preconditioned_normal_equations(par):
     """Normal-equation inversion forwards the inverse preconditioner."""
-    np.random.seed(10)
     diagonal = np.exp(np.random.normal(size=par["nx"]))
     Aop = Diagonal(diagonal)
     M = Diagonal(1.0 / diagonal**2)
@@ -176,13 +174,12 @@ def test_cg_preconditioned_normal_equations(par):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_RegularizedInversion(par, preallocate):
     """Solve regularized inversion in least squares sense"""
-    np.random.seed(10)
     G = np.random.normal(0, 10, (par["ny"], par["nx"])).astype("float32") + par[
         "imag"
     ] * np.random.normal(0, 10, (par["ny"], par["nx"])).astype("float32")
     Gop = MatrixMult(G, dtype=par["dtype"])
     Reg = MatrixMult(np.eye(par["nx"]), dtype=par["dtype"])
-    Weigth = Diagonal(np.ones(par["ny"]), dtype=par["dtype"])
+    Wop = Diagonal(np.ones(par["ny"]), dtype=par["dtype"])
     x = np.ones(par["nx"]) + par["imag"] * np.ones(par["nx"])
     x0 = (
         np.random.normal(0, 10, par["nx"])
@@ -208,7 +205,7 @@ def test_RegularizedInversion(par, preallocate):
         Gop,
         y,
         None,
-        Weight=Weigth,
+        Weight=Wop,
         x0=x0,
         engine="pylops",
         **dict(damp=0, niter=200, preallocate=preallocate),
@@ -219,7 +216,7 @@ def test_RegularizedInversion(par, preallocate):
         Gop,
         y,
         [Reg],
-        Weight=Weigth,
+        Weight=Wop,
         epsRs=[1e-8],
         x0=x0,
         engine="pylops",
@@ -236,15 +233,14 @@ def test_WeightedInversion(par, preallocate):
     """Compare results for normal equations and regularized inversion
     when used to solve weighted least square inversion
     """
-    np.random.seed(10)
     G = np.random.normal(0, 10, (par["ny"], par["nx"])).astype("float32") + par[
         "imag"
     ] * np.random.normal(0, 10, (par["ny"], par["nx"])).astype("float32")
     Gop = MatrixMult(G, dtype=par["dtype"])
     w = np.arange(par["ny"])
     w1 = np.sqrt(w)
-    Weigth = Diagonal(w, dtype=par["dtype"])
-    Weigth1 = Diagonal(w1, dtype=par["dtype"])
+    Wop = Diagonal(w, dtype=par["dtype"])
+    Wop1 = Diagonal(w1, dtype=par["dtype"])
     x = np.ones(par["nx"]) + par["imag"] * np.ones(par["nx"])
     y = Gop * x
 
@@ -252,7 +248,7 @@ def test_WeightedInversion(par, preallocate):
         Gop,
         y,
         None,
-        Weight=Weigth,
+        Weight=Wop,
         engine="pylops",
         **dict(niter=5, tol=1e-10, preallocate=preallocate),
     )[0]
@@ -260,7 +256,7 @@ def test_WeightedInversion(par, preallocate):
         Gop,
         y,
         None,
-        Weight=Weigth1,
+        Weight=Wop1,
         engine="pylops",
         **dict(damp=0, niter=5, preallocate=preallocate),
     )[0]
@@ -273,7 +269,6 @@ def test_WeightedInversion(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_PreconditionedInversion(par, preallocate):
     """Solve regularized inversion in least squares sense"""
-    np.random.seed(10)
     G = np.random.normal(0, 10, (par["ny"], par["nx"])).astype("float32") + par[
         "imag"
     ] * np.random.normal(0, 10, (par["ny"], par["nx"])).astype("float32")
@@ -307,7 +302,6 @@ def test_skinnyregularization(par, preallocate):
     """Solve inversion with a skinny regularization (rows are smaller than
     the number of elements in the model vector)
     """
-    np.random.seed(10)
     d = np.arange(par["nx"] - 1).astype(par["dtype"]) + 1.0
     Dop = Diagonal(d, dtype=par["dtype"])
     Regop = HStack([Identity(par["nx"] // 2), Identity(par["nx"] // 2)])

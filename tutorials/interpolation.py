@@ -64,7 +64,7 @@ xcg_reg_lop = pylops.optimization.leastsquares.normal_equations_inversion(
     Rop, y, [D2op], epsRs=[np.sqrt(0.1)], **dict(maxiter=200)
 )[0]
 
-# Invert for interpolated signal, lsqrt
+# Invert for interpolated signal, lsqr
 xlsqr_reg_lop = pylops.optimization.leastsquares.regularized_inversion(
     Rop,
     y,

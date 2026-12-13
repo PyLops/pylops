@@ -107,7 +107,6 @@ def test_MRI2D_mask_array(par, dtype):
     """Dot-test and forward/adjoint for MRI2D operator with numpy array mask"""
     if par["fft_engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(10)
     rdtype = np.empty(0, dtype=dtype).real.dtype
 
     # Create a random mask
@@ -150,7 +149,6 @@ def test_MRI2D_vertical_reg(par, dtype):
     """Dot-test and forward/adjoint for MRI2D operator with vertical-reg mask"""
     if par["fft_engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(10)
     rdtype = np.empty(0, dtype=dtype).real.dtype
 
     nlines = 16
@@ -189,7 +187,6 @@ def test_MRI2D_vertical_mask_regularity(par):
     """Test that vertical-reg mask produces regularly spaced lines"""
     if par["fft_engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(10)
 
     nlines = 8
     Mop = MRI2D(
@@ -218,7 +215,6 @@ def test_MRI2D_vertical_uni(par, dtype):
     """Dot-test and forward/adjoint for MRI2D operator with vertical-uni mask"""
     if par["fft_engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(10)
     rdtype = np.empty(0, dtype=dtype).real.dtype
 
     nlines = 16
@@ -260,7 +256,6 @@ def test_MRI2D_vertical_uni_no_center(par, dtype):
     """Test MRI2D operator with vertical mask and no center lines"""
     if par["fft_engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(10)
     rdtype = np.empty(0, dtype=dtype).real.dtype
 
     nlines = 16
@@ -301,7 +296,6 @@ def test_MRI2D_radial_reg(par, dtype):
     """Dot-test and forward/adjoint for MRI2D operator with radial-reg mask"""
     if par["fft_engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(10)
     rdtype = np.empty(0, dtype=dtype).real.dtype
 
     nlines = 8
@@ -343,7 +337,6 @@ def test_MRI2D_radial_uni(par, dtype):
     """Dot-test and forward/adjoint for MRI2D operator with radial-uni mask"""
     if par["fft_engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(10)
     rdtype = np.empty(0, dtype=dtype).real.dtype
 
     nlines = 8

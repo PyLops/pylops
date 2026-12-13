@@ -57,8 +57,6 @@ par3s = {
     "dtype": "float64",
 }  # underdetermined real (fp32)
 
-np.random.seed(10)
-
 
 @pytest.mark.parametrize(
     "par", [(par1), (par2), (par3), (par1s), (par2s), (par3s), (par1j), (par2j)]
@@ -66,7 +64,6 @@ np.random.seed(10)
 @pytest.mark.parametrize("t_dtype", ["int64", "float64"])
 def test_Regression(par, t_dtype):
     """Dot-test, inversion and apply for Regression operator"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     order = 4
@@ -117,7 +114,6 @@ def test_Regression(par, t_dtype):
 @pytest.mark.parametrize("t_dtype", ["int64", "float64"])
 def test_LinearRegression(par, t_dtype):
     """Dot-test and inversion for LinearRegression operator"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     t = np.arange(par["ny"], dtype=t_dtype)
@@ -164,7 +160,6 @@ def test_LinearRegression(par, t_dtype):
 @pytest.mark.parametrize("par", [(par1), (par2), (par1s), (par2s), (par1j), (par2j)])
 def test_MatrixMult(par):
     """Dot-test and inversion for MatrixMult operator"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     G = np.random.normal(0, 10, (par["ny"], par["nx"])).astype(dtype) + par[
@@ -201,7 +196,6 @@ def test_MatrixMult_sparse(par):
     """Dot-test and inversion for MatrixMult operator using sparse
     matrix
     """
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     G = rand(par["ny"], par["nx"], density=0.75).astype(dtype) + par["imag"] * rand(
@@ -239,7 +233,6 @@ def test_MatrixMult_complexcast(par):
     """Automatic upcasting of MatrixMult operator dtype based on complex
     matrix
     """
-    np.random.seed(10)
     G = rand(par["ny"], par["nx"], density=0.75).astype("float32") + par["imag"] * rand(
         par["ny"], par["nx"], density=0.75
     ).astype("float32")
@@ -253,7 +246,6 @@ def test_MatrixMult_repeated(par):
     """Dot-test and inversion for test_MatrixMult operator repeated
     along another dimension
     """
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     G = np.random.normal(0, 10, (par["ny"], par["nx"])).astype(dtype) + par[
@@ -293,7 +285,6 @@ def test_MatrixMult_repeated(par):
 )
 def test_Identity_inplace(par):
     """Dot-test, forward and adjoint for Identity operator"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     Iop = Identity(par["ny"], par["nx"], dtype=par["dtype"], inplace=True)
@@ -325,7 +316,6 @@ def test_Identity_inplace(par):
 )
 def test_Identity_noinplace(par):
     """Dot-test, forward and adjoint for Identity operator (not in place)"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     Iop = Identity(par["ny"], par["nx"], dtype=par["dtype"], inplace=False)
@@ -361,7 +351,6 @@ def test_Identity_noinplace(par):
 )
 def test_Zero(par):
     """Dot-test, forward and adjoint for Zero operator"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     Zop = Zero(par["ny"], par["nx"], dtype=par["dtype"])
@@ -388,7 +377,6 @@ def test_Zero(par):
 )
 def test_Flip1D(par):
     """Dot-test, forward and adjoint for Flip operator on 1d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = np.arange(par["ny"], dtype=dtype) + par["imag"] * np.arange(
@@ -417,7 +405,6 @@ def test_Flip1D(par):
 @pytest.mark.parametrize("axis", [0, 1])
 def test_Flip2D(par, axis):
     """Dot-test, forward and adjoint for Flip operator on 2d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = {}
@@ -459,7 +446,6 @@ def test_Flip2D(par, axis):
 @pytest.mark.parametrize("axis", [0, 1, 2])
 def test_Flip3D(par, axis):
     """Dot-test, forward and adjoint for Flip operator on 3d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = {}
@@ -506,7 +492,6 @@ def test_Flip3D(par, axis):
 )
 def test_Symmetrize1D(par):
     """Dot-test, forward and inverse for Symmetrize operator on 1d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = np.arange(par["ny"], dtype=dtype) + par["imag"] * np.arange(
@@ -534,7 +519,6 @@ def test_Symmetrize1D(par):
 @pytest.mark.parametrize("axis", [0, 1])
 def test_Symmetrize2D(par, axis):
     """Dot-test, forward and inverse for Symmetrize operator on 2d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = {}
@@ -574,7 +558,6 @@ def test_Symmetrize2D(par, axis):
 @pytest.mark.parametrize("axis", [0, 1, 2])
 def test_Symmetrize3D(par, axis):
     """Dot-test, forward and adjoint for Symmetrize operator on 3d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = {}
@@ -619,7 +602,6 @@ def test_Symmetrize3D(par, axis):
 )
 def test_Roll1D(par):
     """Dot-test, forward and adjoint for Roll operator on 1d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = np.arange(par["ny"], dtype=dtype) + par["imag"] * np.arange(
@@ -648,7 +630,6 @@ def test_Roll1D(par):
 @pytest.mark.parametrize("axis", [0, 1])
 def test_Roll2D(par, axis):
     """Dot-test, forward and inverse for Roll operator on 2d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = {}
@@ -690,7 +671,6 @@ def test_Roll2D(par, axis):
 @pytest.mark.parametrize("axis", [0, 1, 2])
 def test_Roll3D(par, axis):
     """Dot-test, forward and adjoint for Roll operator on 3d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = {}
@@ -761,7 +741,6 @@ def test_Sum2D(par, axis):
 @pytest.mark.parametrize("par", [(par1), (par2), (par1j), (par2j), (par3)])
 def test_Sum2D_forceflat(par):
     """Dot-test for Sum operator on 2d signal with forceflat"""
-    np.random.seed(10)
     flat_dimsd = par["ny"]
     flat_dims = par["ny"] * par["nx"]
     x = np.random.randn(flat_dims) + par["imag"] * np.random.randn(flat_dims)
@@ -839,7 +818,6 @@ def test_Real(par):
         backend=backend,
     )
 
-    np.random.seed(10)
     x = np.random.randn(par["nx"] * par["ny"]) + par["imag"] * np.random.randn(
         par["nx"] * par["ny"]
     )
@@ -868,7 +846,6 @@ def test_Imag(par):
         backend=backend,
     )
 
-    np.random.seed(10)
     x = np.random.randn(par["nx"] * par["ny"]) + par["imag"] * np.random.randn(
         par["nx"] * par["ny"]
     )
@@ -904,7 +881,6 @@ def test_Conj(par):
         backend=backend,
     )
 
-    np.random.seed(10)
     x = np.random.randn(par["nx"] * par["ny"]).astype(dtype) + par[
         "imag"
     ] * np.random.randn(par["nx"] * par["ny"]).astype(dtype)
@@ -924,7 +900,6 @@ def test_ToCupy(par):
     """Forward and adjoint for ToCupy operator (checking that it works also
     when cupy is not available)
     """
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     Top = ToCupy(par["nx"], dtype=par["dtype"])

@@ -1,7 +1,7 @@
 """
 Bilinear Interpolation
 ======================
-This example shows how to use the :py:class:`pylops.signalprocessing.Bilinar`
+This example shows how to use the :py:class:`pylops.signalprocessing.Bilinear`
 operator to perform bilinear interpolation to a 2-dimensional input vector.
 """
 import matplotlib.pyplot as plt

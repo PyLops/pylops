@@ -17,8 +17,6 @@ if jax_message is None:
 par1 = {"ny": 11, "nx": 11, "dtype": np.float32}  # square
 par2 = {"ny": 21, "nx": 11, "dtype": np.float32}  # overdetermined
 
-np.random.seed(0)
-
 
 @pytest.mark.skipif(
     int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"

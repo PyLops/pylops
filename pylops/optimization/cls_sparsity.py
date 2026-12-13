@@ -68,7 +68,7 @@ def _hardthreshold(x: NDArray, thresh: float) -> NDArray:
     Returns
     -------
     x1 : :obj:`numpy.ndarray`
-        Tresholded vector
+        Thresholded vector
 
     """
     x1 = x.copy()
@@ -76,7 +76,7 @@ def _hardthreshold(x: NDArray, thresh: float) -> NDArray:
     return x1
 
 
-def _softthreshold(x: NDArray, thresh: float) -> NDArray:
+def _softthreshold(x: NDArray, thresh: float | NDArray) -> NDArray:
     r"""Soft thresholding.
 
     Applies soft thresholding to vector ``x`` (equal to the proximity
@@ -96,7 +96,7 @@ def _softthreshold(x: NDArray, thresh: float) -> NDArray:
     Returns
     -------
     x1 : :obj:`numpy.ndarray`
-        Tresholded vector
+        Thresholded vector
 
     """
     if np.iscomplexobj(x):
@@ -128,7 +128,7 @@ def _halfthreshold(x: NDArray, thresh: float) -> NDArray:
     Returns
     -------
     x1 : :obj:`numpy.ndarray`
-        Tresholded vector
+        Thresholded vector
 
         .. warning::
             Since version 1.17.0 does not produce ``np.nan`` on bad input.
@@ -168,7 +168,7 @@ def _hardthreshold_percentile(x: NDArray, perc: float) -> NDArray:
     Returns
     -------
     x1 : :obj:`numpy.ndarray`
-        Tresholded vector
+        Thresholded vector
 
     """
     thresh = np.percentile(np.abs(x), perc)
@@ -195,7 +195,7 @@ def _softthreshold_percentile(x: NDArray, perc: float) -> NDArray:
     Returns
     -------
     x : :obj:`numpy.ndarray`
-        Tresholded vector
+        Thresholded vector
 
     """
     thresh = np.percentile(np.abs(x), perc)
@@ -265,7 +265,7 @@ class IRLS(Solver):
         solver when ``preallocate=True``. Available only after ``setup``
         is called.
     rw : :obj:`numpy.ndarray`
-        Weigthing vector of size :math:`[N \times 1]` for ``kind=data``
+        Weighting vector of size :math:`[N \times 1]` for ``kind=data``
         or ``kind=datamodel`` or of size :math:`[M \times 1]` for ``kind=model``
         used in the solver when ``preallocate=True``. Available only
         after ``setup`` is called and updated at each call to ``step``.
@@ -352,9 +352,9 @@ class IRLS(Solver):
 
         strpar = f"threshR = {self.threshR}\tepsR = {self.epsR}\tepsI = {self.epsI}"
         if self.nouter is not None:
-            strpar1 = f"tolIRL = {self.nouter}\tnouter = {self.nouter}"
+            strpar1 = f"tol = {self.tolIRLS}\tnouter = {self.nouter}"
         else:
-            strpar1 = f"tolIRL = {self.nouter}"
+            strpar1 = f"tol = {self.tolIRLS}"
         print(strpar)
         print(strpar1)
         print("-" * 80)
@@ -965,7 +965,7 @@ class OMP(Solver):
           :math:`\mathbf{r} - c * \mathbf{Op}^j` at every iteration (this is
           done by choosing ``optimal_coeff=True``).
 
-    Finally, when the operator is a chain of operators, with the rigth-most
+    Finally, when the operator is a chain of operators, with the right-most
     representing the basis function, if the operator of the basis function is
     provided in the ``Opbasis`` parameter, the solver will use this operator
     to find the normalization factor for each column of the operator.
@@ -1480,7 +1480,7 @@ class ISTA(Solver):
     t : :obj:`float`
         FISTA auxiliary coefficient (not used in ISTA).
     cost : :obj:`list`
-        History of the L2 norm of the total objectiv function. Available
+        History of cost function (including regularization terms). Available
         only after ``setup`` is called and updated at each call to ``step``.
     iiter : :obj:`int`
         Current iteration number. Available only after
@@ -1494,6 +1494,9 @@ class ISTA(Solver):
     ValueError
         If ``perc=None`` when ``threshkind`` is soft-percentile or
         half-percentile
+    ValueError
+        If ``adaptive=True`` and ``threshkind`` is not soft or
+        ``perc`` is not None
     ValueError
         If ``monitorres=True`` and residual increases
 
@@ -1510,17 +1513,23 @@ class ISTA(Solver):
     :math:`\mathbf{Op}` and the data :math:`\mathbf{y}`:
 
     .. math::
-        J = \|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \epsilon \|\mathbf{x}\|_p
+        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
+            \frac{\epsilon}{2} \|\mathbf{x}\|_p
 
     or the analysis problem:
 
     .. math::
-        J = \|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \epsilon \|\mathbf{SOp}^H\,\mathbf{x}\|_p
+        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
+            \frac{\epsilon}{2} \|\mathbf{SOp}^H\,\mathbf{x}\|_p
 
     if ``SOp`` is provided. Note that in the first case, ``SOp`` should be
     assimilated in the modelling operator (i.e., ``Op=GOp * SOp``).
+
+    Here :math:`\|\mathbf{x}\|_0` is the number of non-zero elements of
+    :math:`\mathbf{x}`, :math:`\|\mathbf{x}\|_1 = \sum_i |x_i|`, and
+    :math:`\|\mathbf{x}\|_{1/2} = \frac{1}{2} \sum_i |x_i|^{1/2}`
+    (the half-thresholding rule with threshold :math:`\epsilon \alpha /2` is
+    the proximal operator of :math:`\frac{\epsilon \alpha}{4} \sum_i |x_i|^{1/2}`).
 
     The Iterative Shrinkage-Thresholding Algorithms (ISTA) [1]_ is used, where
     :math:`p=0, 0.5, 1`. This is a very simple iterative algorithm which
@@ -1590,6 +1599,7 @@ class ISTA(Solver):
         SOp: LinearOperator | None = None,
         show: bool = False,
         unit: Tmemunit = "B",
+        adaptive: bool = False,
     ) -> float:
         """Compute memory usage of the solver
 
@@ -1602,6 +1612,10 @@ class ISTA(Solver):
         unit: :obj:`str`, optional
             Unit used to display memory usage (
             ``B``, ``KB``, ``MB`` or ``GB``)
+        adaptive : :obj:`bool`, optional
+            .. versionadded:: 2.10.0
+
+            Adaptive thresholding (if used in ``setup``)
 
         Returns
         -------
@@ -1621,6 +1635,15 @@ class ISTA(Solver):
         # Sparsifying transform: SOpx_unthesh
         if SOp is not None:
             memuse += SOp.shape[1] * np.dtype(SOp.dtype).itemsize
+
+        # Adaptive thresholding: adaptive_weights (real-valued, coefficient space)
+        if adaptive:
+            ncoeffs, cdtype = (
+                (self.Op.shape[1], self.Op.dtype)
+                if SOp is None
+                else (SOp.shape[1], SOp.dtype)
+            )
+            memuse += ncoeffs * np.dtype(get_real_dtype(cdtype)).itemsize
 
         if show:
             print(f"ISTA predicted memory usage: {memuse / _units[unit]:.2f} {unit}")
@@ -1643,6 +1666,8 @@ class ISTA(Solver):
         monitorres: bool = False,
         preallocate: bool = False,
         show: bool = False,
+        adaptive: bool = False,
+        adaptive_damp: float = 0.01,
     ) -> NDArray:
         r"""Setup solver
 
@@ -1690,6 +1715,21 @@ class ISTA(Solver):
             pre-allocated since JAX does not support in-place operations.
         show : :obj:`bool`, optional
             Display setup log
+
+        adaptive : :obj:`bool`, optional
+            .. versionadded:: 2.10.0
+
+            Use reweighted soft-thresholding with weights inversely proportional
+            to the previous coefficient magnitudes plus ``adaptive_damp``. The
+            first step uses unit weights. Only ordinary soft-thresholding is
+            supported. The reported cost uses a log-sum penalty when
+            reweighting is enabled.
+        adaptive_damp : :obj:`float`, optional
+            .. versionadded:: 2.10.0
+
+            Damping added to the coefficient magnitudes when computing the
+            adaptive weights (and used to scale the log-sum penalty in the
+            reported cost). Only used when ``adaptive=True``.
 
         Returns
         -------
@@ -1765,6 +1805,14 @@ class ISTA(Solver):
         else:
             self.threshf = _halfthreshold_percentile
 
+        # define adaptive thresholding parameters
+        if adaptive and (threshkind != "soft" or perc is not None):
+            msg = "Adaptive thresholding requires ordinary soft thresholding"
+            raise ValueError(msg)
+        self.adaptive = adaptive
+        self.adaptive_damp = adaptive_damp
+        self.adaptive_weights: NDArray | None = None
+
         # prepare decay (if not passed)
         if perc is None and decay is None:
             self.decay = (
@@ -1821,7 +1869,7 @@ class ISTA(Solver):
             else:
                 x = x0.copy()
 
-        # initialize other internal variabled
+        # initialize other internal variables
         if self.preallocate:
             self.res = self.ncp.empty_like(y)
             self.grad = self.ncp.empty_like(x)
@@ -1847,6 +1895,41 @@ class ISTA(Solver):
         if show:
             self._print_setup()
         return x
+
+    def _threshold_coefficients(self, coeffs: NDArray) -> NDArray:
+        if self.perc is None:
+            decay = (
+                self.decay
+                if isinstance(self.decay, (int, float))
+                else self.decay[self.iiter]
+            )
+            thresh = decay * self.thresh
+            if not self.adaptive:
+                return self.threshf(coeffs, thresh)
+            else:
+                if self.adaptive_weights is not None:
+                    thresh = thresh * self.adaptive_weights
+                coeffs_thresh = _softthreshold(coeffs, thresh)
+                self.adaptive_weights = 1.0 / (
+                    self.ncp.abs(coeffs_thresh) + self.adaptive_damp
+                )
+                return coeffs_thresh
+        else:
+            return self.threshf(coeffs, 100 - self.perc)
+
+    def _regularization_cost(self, x: NDArray) -> float:
+        """Compute penalties for which the thresholding rules (applied with threshold
+        eps * alpha / 2) are the proximal operators (see Notes)
+        """
+        if self.adaptive:
+            reg = self.ncp.sum(self.ncp.log1p(self.ncp.abs(x) / self.adaptive_damp))
+        elif "hard" in self.threshkind:
+            reg = self.ncp.count_nonzero(x)
+        elif "half" in self.threshkind:
+            reg = 0.5 * self.ncp.sum(self.ncp.sqrt(self.ncp.abs(x)))
+        else:
+            reg = self.ncp.sum(self.ncp.abs(x))
+        return 0.5 * self.eps * reg
 
     def step(self, x: NDArray, show: bool = False) -> tuple[NDArray, float]:
         r"""Run one step of solver
@@ -1926,22 +2009,13 @@ class ISTA(Solver):
             x_unthesh_or_SOpx_unthesh = (
                 self.SOpx_unthesh if self.preallocate else SOpx_unthesh
             )
-        if self.perc is None:
-            decay = (
-                self.decay
-                if isinstance(self.decay, (int, float))
-                else self.decay[self.iiter]
-            ) * self.thresh  # single-valued decay when niter is not set in setup
-            x = self.threshf(
-                x_unthesh_or_SOpx_unthesh,
-                decay,
-            )
-        else:
-            x = self.threshf(x_unthesh_or_SOpx_unthesh, 100 - self.perc)
+        x_thresh = self._threshold_coefficients(x_unthesh_or_SOpx_unthesh)
 
         # apply SOp to thresholded x
         if self.SOp is not None:
-            x = self.SOpmatvec(x)
+            x = self.SOpmatvec(x_thresh)
+        else:
+            x = x_thresh
 
         # compute model update norm
         if not self.preallocate:
@@ -1955,8 +2029,12 @@ class ISTA(Solver):
             xupdate = np.linalg.norm(self.xold)
 
         # compute cost functions
+        if not self.preallocate:
+            res = self.y - self.Opmatvec(x)
+        else:
+            self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
         costdata = 0.5 * np.linalg.norm(self.res if self.preallocate else res) ** 2
-        costreg = self.eps * np.linalg.norm(x, ord=1)
+        costreg = self._regularization_cost(x_thresh)
         self.cost.append(float(costdata + costreg))
 
         self.iiter += 1
@@ -1998,7 +2076,9 @@ class ISTA(Solver):
         if niter is None:
             msg = "`niter` must not be None"
             raise ValueError(msg)
-        while self.iiter < niter and xupdate > self.tol:
+        while self.iiter < niter and (
+            xupdate > self.tol or (self.adaptive and self.iiter == 1)
+        ):
             showstep = (
                 True
                 if show
@@ -2051,6 +2131,8 @@ class ISTA(Solver):
         preallocate: bool = False,
         show: bool = False,
         itershow: tuple[int, int, int] = (10, 10, 10),
+        adaptive: bool = False,
+        adaptive_damp: float = 0.01,
     ) -> tuple[NDArray, int, NDArray]:
         r"""Run entire solver
 
@@ -2102,6 +2184,21 @@ class ISTA(Solver):
             and every N3 steps in between where N1, N2, N3 are the
             three element of the list.
 
+        adaptive : :obj:`bool`, optional
+            .. versionadded:: 2.10.0
+
+            Use reweighted soft-thresholding with weights inversely proportional
+            to the previous coefficient magnitudes plus ``adaptive_damp``. The
+            first step uses unit weights. Only ordinary soft-thresholding is
+            supported. The reported cost uses a log-sum penalty when
+            reweighting is enabled.
+        adaptive_damp : :obj:`float`, optional
+            .. versionadded:: 2.10.0
+
+            Damping added to the coefficient magnitudes when computing the
+            adaptive weights (and used to scale the log-sum penalty in the
+            reported cost). Only used when ``adaptive=True``.
+
         Returns
         -------
         x : :obj:`numpy.ndarray`
@@ -2109,7 +2206,11 @@ class ISTA(Solver):
         niter : :obj:`int`
             Number of effective iterations
         cost : :obj:`numpy.ndarray`, optional
-            History of cost function
+            History of cost function (including regularization term)
+
+        .. versionchanged:: 2.10.0
+            The regularization term is now consistent with ``threshkind``.
+            Previously it was always computed as the L1 norm of the coefficients.
 
         """
         x = self.setup(
@@ -2127,6 +2228,8 @@ class ISTA(Solver):
             monitorres=monitorres,
             preallocate=preallocate,
             show=show,
+            adaptive=adaptive,
+            adaptive_damp=adaptive_damp,
         )
         x = self.run(x, niter, show=show, itershow=itershow)
         self.finalize(show)
@@ -2195,7 +2298,7 @@ class FISTA(ISTA):
     t : :obj:`float`
         FISTA auxiliary coefficient (not used in ISTA).
     cost : :obj:`list`
-        History of the L2 norm of the total objectiv function. Available
+        History of cost function (including regularization terms). Available
         only after ``setup`` is called and updated at each call to ``step``.
     iiter : :obj:`int`
         Current iteration number. Available only after
@@ -2209,6 +2312,9 @@ class FISTA(ISTA):
     ValueError
         If ``perc=None`` when ``threshkind`` is soft-percentile or
         half-percentile
+    ValueError
+        If ``adaptive=True`` and ``threshkind`` is not soft or
+        ``perc`` is not None
 
     See Also
     --------
@@ -2223,16 +2329,22 @@ class FISTA(ISTA):
     :math:`\mathbf{Op}` and the data :math:`\mathbf{y}`:
 
     .. math::
-        J = \|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \epsilon \|\mathbf{x}\|_p
+        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
+            \frac{\epsilon}{2} \|\mathbf{x}\|_p
 
     or the analysis problem:
 
     .. math::
-        J = \|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \epsilon \|\mathbf{SOp}^H\,\mathbf{x}\|_p
+        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
+            \frac{\epsilon}{2} \|\mathbf{SOp}^H\,\mathbf{x}\|_p
 
     if ``SOp`` is provided.
+
+    Here :math:`\|\mathbf{x}\|_0` is the number of non-zero elements of
+    :math:`\mathbf{x}`, :math:`\|\mathbf{x}\|_1 = \sum_i |x_i|`, and
+    :math:`\|\mathbf{x}\|_{1/2} = \frac{1}{2} \sum_i |x_i|^{1/2}`
+    (the half-thresholding rule with threshold :math:`\epsilon \alpha /2` is
+    the proximal operator of :math:`\frac{\epsilon \alpha}{4} \sum_i |x_i|^{1/2}`).
 
     The Fast Iterative Shrinkage-Thresholding Algorithm (FISTA) [1]_ is used,
     where :math:`p=0, 0.5, 1`. This is a modified version of ISTA solver with
@@ -2251,6 +2363,7 @@ class FISTA(ISTA):
         SOp: LinearOperator | None = None,
         show: bool = False,
         unit: Tmemunit = "B",
+        adaptive: bool = False,
     ) -> float:
         """Compute memory usage of the solver
 
@@ -2263,6 +2376,10 @@ class FISTA(ISTA):
         unit: :obj:`str`, optional
             Unit used to display memory usage (
             ``B``, ``KB``, ``MB`` or ``GB``)
+        adaptive : :obj:`bool`, optional
+            .. versionadded:: 2.10.0
+
+            Adaptive thresholding (if used in ``setup``)
 
         Returns
         -------
@@ -2282,6 +2399,15 @@ class FISTA(ISTA):
         # Sparsifying transform: SOpx_unthesh
         if SOp is not None:
             memuse += SOp.shape[1] * np.dtype(SOp.dtype).itemsize
+
+        # Adaptive thresholding: adaptive_weights (real-valued, coefficient space)
+        if adaptive:
+            ncoeffs, cdtype = (
+                (self.Op.shape[1], self.Op.dtype)
+                if SOp is None
+                else (SOp.shape[1], SOp.dtype)
+            )
+            memuse += ncoeffs * np.dtype(get_real_dtype(cdtype)).itemsize
 
         if show:
             print(f"FISTA predicted memory usage: {memuse / _units[unit]:.2f} {unit}")
@@ -2366,22 +2492,13 @@ class FISTA(ISTA):
             x_unthesh_or_SOpx_unthesh = (
                 self.SOpx_unthesh if self.preallocate else SOpx_unthesh
             )
-        if self.perc is None:
-            decay = (
-                self.decay
-                if isinstance(self.decay, (int, float))
-                else self.decay[self.iiter]
-            ) * self.thresh  # single-valued decay when niter is not set in setup
-            x = self.threshf(
-                x_unthesh_or_SOpx_unthesh,
-                decay,
-            )
-        else:
-            x = self.threshf(x_unthesh_or_SOpx_unthesh, 100 - self.perc)
+        x_thresh = self._threshold_coefficients(x_unthesh_or_SOpx_unthesh)
 
         # apply SOp to thresholded x
         if self.SOp is not None:
-            x = self.SOpmatvec(x)
+            x = self.SOpmatvec(x_thresh)
+        else:
+            x = x_thresh
 
         # update auxiliary coefficients
         told = self.t
@@ -2408,8 +2525,12 @@ class FISTA(ISTA):
             xupdate = np.linalg.norm(self.xold)
 
         # cost functions
-        costdata = 0.5 * np.linalg.norm(self.y - self.Opmatvec(x)) ** 2
-        costreg = self.eps * np.linalg.norm(x, ord=1)
+        if not self.preallocate:
+            res = self.y - self.Opmatvec(x)
+        else:
+            self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
+        costdata = 0.5 * np.linalg.norm(self.res if self.preallocate else res) ** 2
+        costreg = self._regularization_cost(x_thresh)
         self.cost.append(float(costdata + costreg))
 
         self.iiter += 1
@@ -2452,7 +2573,9 @@ class FISTA(ISTA):
         if niter is None:
             msg = "`niter` must not be None"
             raise ValueError(msg)
-        while self.iiter < niter and xupdate > self.tol:
+        while self.iiter < niter and (
+            xupdate > self.tol or (self.adaptive and self.iiter == 1)
+        ):
             showstep = (
                 True
                 if show
@@ -2478,7 +2601,7 @@ class SPGL1(Solver):
     r"""Spectral Projected-Gradient for L1 norm.
 
     Solve a constrained system of equations given the operator ``Op``
-    and a sparsyfing transform ``SOp`` aiming to retrive a model that
+    and a sparsifying transform ``SOp`` aiming to retrieve a model that
     is sparse in the sparsifying domain.
 
     This is a simple wrapper to :py:func:`spgl1.spgl1`
@@ -2804,7 +2927,7 @@ class SplitBregman(Solver):
         List of thresholds of the shrinkage steps (one per :math:`L_1`
         regularization term).
     cost : :obj:`numpy.ndarray`, optional
-        History of total cost function through iterations.
+        History of cost function (including regularization term).
     iiter : :obj:`int`
         Current iteration number. Available only after
         ``setup`` is called and updated at each call to ``step``.
@@ -3450,7 +3573,7 @@ class SplitBregman(Solver):
         iiter : :obj:`int`
             Iteration number of outer loop upon termination
         cost : :obj:`numpy.ndarray`
-            History of total cost function through iterations
+            History of cost function (including regularization terms)
 
         """
         x = self.setup(

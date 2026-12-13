@@ -379,7 +379,7 @@ class Convolve1D(LinearOperator):
     :py:func:`scipy.signal.convolve`, which automatically chooses the best
     domain for the operation to be carried out. For signals in 2 or more
     dimensions, the default is instead the fft implementation
-    :py:func:`scipy.signal.fftconvolve`, as this routine efficently operates on
+    :py:func:`scipy.signal.fftconvolve`, as this routine efficiently operates on
     multi-dimensional arrays; the overlap-add implementation
     :py:func:`scipy.signal.oaconvolve` can be selected via the ``method``
     parameter, and may be faster when the filter is much shorter than the

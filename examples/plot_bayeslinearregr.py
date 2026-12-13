@@ -69,7 +69,7 @@ yn = y + np.random.normal(0, sigma, N)
 # :math:`\mathbf{y} =  \mathbf{A} \mathbf{x}` in a least-squares sense.
 # Using PyLops, the ``/`` operator solves the iteratively (i.e.,
 # :py:func:`scipy.sparse.linalg.lsqr`).
-# In Bayesian terminology, this estimator is known as the maximulum likelihood
+# In Bayesian terminology, this estimator is known as the maximum likelihood
 # estimation (MLE).
 x_mle = LRop / yn
 noise_mle = np.sqrt(np.sum((yn - LRop @ x_mle) ** 2) / (N - 1))
@@ -122,7 +122,7 @@ fig.tight_layout()
 # In addition, the weight of the regularization is controlled by the "scale" of
 # the distribution of the prior; the standard deviation (in the case of a Gaussian)
 # is inversely proportional strength of the regularization. So if we use the same
-# sigma_prior above as the standard deviation of our prior distribition, we
+# sigma_prior above as the standard deviation of our prior distribution, we
 # should get the same MAP out of them. In practice, in Bayesian analysis we are
 # not only interested in point estimates like MAP, but rather, the whole
 # posterior distribution. If you want the MAP only, there are better,
@@ -198,9 +198,9 @@ ax.get_figure().tight_layout()
 
 ################################################################################
 # With this model, we can obtain an uncertainty measurement via the High Density
-# Interval. To do that, we need to sample the "preditive posterior", that is,
+# Interval. To do that, we need to sample the "predictive posterior", that is,
 # the posterior distribution of the data, given the model. What this does is
-# sample the latent vetors from their posteriors (above), and use the model
+# sample the latent vectors from their posteriors (above), and use the model
 # to construct realizations of the data given these realizations. They represent
 # what the model thinks the data should look like, given everything it has
 # already seen.

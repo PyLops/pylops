@@ -28,7 +28,7 @@ im = np.load("../testdata/python.npy")[::5, ::5, 0].astype(np.float32)
 
 Nz, Nx = im.shape
 
-# Blurring guassian operator
+# Blurring gaussian operator
 nh = [15, 25]
 hz = np.exp(-0.1 * np.linspace(-(nh[0] // 2), nh[0] // 2, nh[0]) ** 2)
 hx = np.exp(-0.03 * np.linspace(-(nh[1] // 2), nh[1] // 2, nh[1]) ** 2)

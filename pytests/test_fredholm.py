@@ -82,7 +82,6 @@ par6 = {
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4), (par5), (par6)])
 def test_Fredholm1(par):
     """Dot-test and inversion for Fredholm1 operator"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     _F = (

@@ -79,8 +79,6 @@ par4j = {
 par1f = {**par1, "dtype": "float32"}
 par1j128 = {**par1j, "dtype": "complex128"}
 
-np.random.seed(10)
-
 
 @pytest.mark.parametrize(
     "par", [(par1), (par2), (par3), (par4), (par1j), (par2j), (par3j), (par3j)]
@@ -88,7 +86,6 @@ np.random.seed(10)
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cg(par, preallocate):
     """CG with linear operator"""
-    np.random.seed(10)
 
     A = np.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
@@ -119,7 +116,6 @@ def test_cg_damp(par, preallocate):
     operator (with ``damp=0`` in the solver), and the dense solution; and that
     ``damp=0`` reproduces the undamped result.
     """
-    np.random.seed(10)
 
     n = par["nx"]
     A = np.random.normal(0, 1, (n, n)) + par["imag"] * np.random.normal(0, 1, (n, n))
@@ -149,7 +145,6 @@ def test_cg_damp(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cg_ndarray(par, preallocate):
     """CG with linear operator (and ndarray as input and output)"""
-    np.random.seed(10)
 
     dims = dimsd = (par["nx"], par["ny"])
     x = np.ones(dims) + par["imag"] * np.ones(dims)
@@ -180,7 +175,6 @@ def test_cg_ndarray(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cg_forceflat(par, preallocate):
     """CG with linear operator (and forced 1darray as input and output)"""
-    np.random.seed(10)
 
     dims = dimsd = (par["nx"], par["ny"])
     x = np.ones(dims) + par["imag"] * np.ones(dims)
@@ -211,7 +205,6 @@ def test_cg_forceflat(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cg_stopping(par, preallocate):
     """CG testing stopping criterion rtol"""
-    np.random.seed(10)
 
     A = np.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
@@ -250,7 +243,6 @@ def test_cg_stopping(par, preallocate):
 @pytest.mark.parametrize("par", [(par1)])
 def test_cg_preconditioner_shape(par):
     """Reject a preconditioner with incompatible dimensions."""
-    np.random.seed(10)
     Aop = Identity(par["nx"])
     M = MatrixMult(np.random.normal(size=(par["nx"] + 1, par["nx"])))
     with pytest.raises(ValueError, match="M must have shape"):
@@ -262,7 +254,6 @@ def test_cg_preconditioner_shape(par):
 @pytest.mark.parametrize("damp", [0.0, 0.8])
 def test_cg_preconditioned(par, preallocate, damp):
     """Preconditioned CG solves the damped system and reports true residuals."""
-    np.random.seed(10)
     A = np.random.normal(size=(par["nx"], par["nx"])) + par["imag"] * np.random.normal(
         size=(par["nx"], par["nx"])
     )
@@ -298,7 +289,6 @@ def test_cg_preconditioned(par, preallocate, damp):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cg_identity_preconditioner(par, preallocate):
     """An identity preconditioner may return its input without copying it."""
-    np.random.seed(10)
     A = np.random.normal(size=(par["nx"], par["nx"])) + par["imag"] * np.random.normal(
         size=(par["nx"], par["nx"])
     )
@@ -327,7 +317,6 @@ def test_cg_identity_preconditioner(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cg_preconditioned_stopping(par, preallocate):
     """A small preconditioned inner product must not stop CG at iteration zero."""
-    np.random.seed(10)
     y = np.random.normal(size=par["nx"])
     x0 = np.random.normal(size=par["nx"]) if par["x0"] else None
     r0 = y if x0 is None else y - x0
@@ -358,7 +347,6 @@ def test_cg_preconditioned_stopping(par, preallocate):
 @pytest.mark.parametrize("M", [False, True])
 def test_cg_scipy(par, preallocate, M):
     """Compare three CG steps against SciPy with and without preconditioning."""
-    np.random.seed(10)
     A = np.random.normal(size=(par["nx"], par["nx"])) + par["imag"] * np.random.normal(
         size=(par["nx"], par["nx"])
     )
@@ -381,7 +369,6 @@ def test_cg_scipy(par, preallocate, M):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cgls(par, preallocate):
     """CGLS with linear operator"""
-    np.random.seed(10)
 
     A = np.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
@@ -408,7 +395,6 @@ def test_cgls(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cgls_ndarray(par, preallocate):
     """CGLS with linear operator (and ndarray as input and output)"""
-    np.random.seed(10)
 
     dims = dimsd = (par["nx"], par["ny"])
     x = np.ones(dims) + par["imag"] * np.ones(dims)
@@ -438,7 +424,6 @@ def test_cgls_ndarray(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cgls_forceflat(par, preallocate):
     """CGLS with linear operator (and forced 1darray as input and output)"""
-    np.random.seed(10)
 
     dims = dimsd = (par["nx"], par["ny"])
     x = np.ones(dims) + par["imag"] * np.ones(dims)
@@ -468,7 +453,6 @@ def test_cgls_forceflat(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cgls_stopping(par, preallocate):
     """CGLS testing stopping criterion rtol"""
-    np.random.seed(10)
 
     A = np.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
@@ -509,7 +493,6 @@ def test_cgls_stopping(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_cgls_damp(par, preallocate):
     """CGLS with damping against regularized_inversion with Identity"""
-    np.random.seed(10)
     dtype = par["dtype"]
 
     A = (
@@ -534,7 +517,7 @@ def test_cgls_damp(par, preallocate):
     y = Aop * x
 
     damp = 50.0
-    xinv = cgls(
+    xinv, _, _, r1norm, r2norm, _ = cgls(
         Aop,
         y,
         x0=x0,
@@ -542,7 +525,7 @@ def test_cgls_damp(par, preallocate):
         damp=damp,
         tol=0,
         preallocate=preallocate,
-    )[0]
+    )
     xinv_reg = regularized_inversion(
         Aop,
         y,
@@ -555,6 +538,15 @@ def test_cgls_damp(par, preallocate):
     )[0]
     assert_array_almost_equal(xinv, xinv_reg, decimal=4)
 
+    # r1norm and r2norm are the data residual norm and the norm of the
+    # entire (damped) objective function
+    r1norm_true = np.linalg.norm(y - Aop * xinv)
+    r2norm_true = np.sqrt(r1norm_true**2 + damp**2 * np.abs(np.vdot(xinv, xinv)))
+    assert isinstance(r1norm, float)
+    assert isinstance(r2norm, float)
+    assert_array_almost_equal(r1norm / r1norm_true, 1.0, decimal=4)
+    assert_array_almost_equal(r2norm / r2norm_true, 1.0, decimal=4)
+
 
 @pytest.mark.skipif(
     int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
@@ -565,7 +557,6 @@ def test_cgls_damp(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_lsqr_pylops_scipy(par, preallocate):
     """Compare Pylops and scipy LSQR"""
-    np.random.seed(10)
 
     A = np.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
@@ -602,7 +593,6 @@ def test_lsqr_pylops_scipy(par, preallocate):
 def test_lsqr_calc_var(par):
     """Compare PyLops and scipy LSQR variance computation for the diagonal of
     (A^H A)^-1 (issue #639)."""
-    np.random.seed(10)
 
     A = np.random.normal(0, 1, (par["ny"], par["nx"]))
     Aop = MatrixMult(A, dtype=par["dtype"])
@@ -624,7 +614,6 @@ def test_lsqr_calc_var(par):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_lsqr(par, preallocate):
     """LSQR with linear operator"""
-    np.random.seed(10)
 
     A = np.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
@@ -651,7 +640,6 @@ def test_lsqr(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_lsqr_ndarray(par, preallocate):
     """LSQR with linear operator (and ndarray as input and output)"""
-    np.random.seed(10)
 
     dims = dimsd = (par["nx"], par["ny"])
     x = np.ones(dims) + par["imag"] * np.ones(dims)
@@ -681,7 +669,6 @@ def test_lsqr_ndarray(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_lsqr_forceflat(par, preallocate):
     """LSQR with linear operator (and forced 1darray as input and output)"""
-    np.random.seed(10)
 
     dims = dimsd = (par["nx"], par["ny"])
     x = np.ones(dims) + par["imag"] * np.ones(dims)

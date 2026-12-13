@@ -262,7 +262,7 @@ axs3.legend()
 plt.tight_layout()
 
 ###############################################################################
-# The up- and down-going constituents have been succesfully separated in both
+# The up- and down-going constituents have been successfully separated in both
 # cases. Finally, we use the
 # :func:`pylops.waveeqprocessing.UpDownComposition2D` operator to reconstruct
 # the particle velocity wavefield from its up- and down-going pressure

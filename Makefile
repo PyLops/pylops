@@ -7,6 +7,7 @@ NOX := $(shell command -v nox 2> /dev/null || command which nox 2> /dev/null)
 .PHONY: dev-install_uv dev-install_uvcu126 dev-install_uvcu128 dev-install_uvcu13
 .PHONY: tests tests_cpu_ongpu tests_gpu tests_uv tests_cpu_ongpu_uv tests_gpu_uv tests_nox
 .PHONY: doc doc_uv docupdate docupdate_uv servedoc servedoc_uv lint lint_uv typeannot typeannot_uv
+.PHONY: spellcheck spellcheck_uv
 .PHONY: coverage coverage_uv
 
 pipcheck:
@@ -151,6 +152,16 @@ lint_uv:
 	# Run ruff linter on the source code and examples using uv
 	make uvcheck
 	$(UV) run ruff check docs/source examples/ pylops/ pytests/ tutorials/
+
+spellcheck:
+	# Run cspell spell checker on all tracked files (via pre-commit)
+	make pythoncheck
+	pre-commit run cspell --all-files
+
+spellcheck_uv:
+	# Run cspell spell checker on all tracked files (via pre-commit) using uv
+	make uvcheck
+	$(UV) run pre-commit run cspell --all-files
 
 typeannot:
 	# Run mypy type checker on the source code

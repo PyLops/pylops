@@ -34,6 +34,7 @@ else:
 from pylops import get_ndarray_multiplication
 from pylops._multioperator import _matvec_rmatvec_map
 from pylops.optimization.basic import cgls
+from pylops.optimization.eigs import power_iteration
 from pylops.utils._internal import _get_dtype
 from pylops.utils.backend import (
     get_array_module,
@@ -1035,7 +1036,7 @@ class LinearOperator(_LinearOperator):
 
         The operator in converted into its sparse (CSR) matrix equivalent. In order
         to do so, the operator is applied to series of unit vectors with length equal
-        to the number of coloumns in the original operator.
+        to the number of columns in the original operator.
 
         Returns
         -------
@@ -1095,7 +1096,7 @@ class LinearOperator(_LinearOperator):
 
         .. note::
             If ``backend="cupy"``, the eigenvalues of a square operator
-            can be computed only when in symmetric (``symmetric=True``),
+            can be computed only when is symmetric (``symmetric=True``),
             since CuPy does not provide an equivalent
             of :func:`scipy.sparse.linalg.eigs`. A
             :obj:`NotImplementedError` is raised.
@@ -1203,7 +1204,7 @@ class LinearOperator(_LinearOperator):
                 )
                 raise ValueError(msg)
 
-        # Check if lobpcgc is feasible, raise error otherwise
+        # Check if lobpcg is feasible, raise error otherwise
         square = self.shape[0] == self.shape[1]
         if square and not symmetric and uselobpcg:
             msg = (
@@ -1308,8 +1309,8 @@ class LinearOperator(_LinearOperator):
 
         .. note::
             If ``backend="cupy"``, the condition number can only be computed
-            with the ``uselobpcg=True`` option (and therefore for square,
-            symmetric operators only).
+            with the ``uselobpcg=True`` option in ``kwargs_eig`` (and therefore
+            for square, symmetric operators only).
 
         Parameters
         ----------
@@ -1374,6 +1375,69 @@ class LinearOperator(_LinearOperator):
 
         return cond
 
+    def lipschitz(
+        self,
+        square: bool = False,
+        power_iter: bool = False,
+        backend: str = "numpy",
+        **kwargs_eig: dict[str, Any],
+    ) -> float:
+        r"""Lipschitz constant of linear operator.
+
+        .. versionadded:: 2.10.0
+
+        Return the Lipschitz constant of the linear operator, defined as the
+        largest singular value of the operator
+
+        .. math::
+            L = \|\mathbf{A}\|_2 = \sqrt{\lambda_{max}(\mathbf{A}^H\mathbf{A})}
+
+        i.e. the square root of the largest eigenvalue of the normal operator
+        :math:`\mathbf{A}^H\mathbf{A}`. This is the constant that appears in
+        the convergence condition of many gradient- and proximal-based solvers,
+        so it is frequently needed to select a step size.
+
+        Parameters
+        ----------
+        square : :obj:`bool`, optional
+            Return the square of the Lipschitz constant
+            :math:`\lambda_{max}(\mathbf{A}^H\mathbf{A})` (``True``) instead of
+            the Lipschitz constant itself (``False``).
+        power_iter : :obj:`bool`, optional
+            Use power iteration to compute the largest eigenvalue of the normal
+            operator :math:`\mathbf{A}^H\mathbf{A}`.
+        backend : :obj:`str`, optional
+            Backend used to (``numpy`` or ``cupy`` or ``jax``). Note that
+            ``jax`` will always use the
+            :func:`pylops.optimization.eigs.power_iteration` function.
+        **kwargs_eig
+            Arbitrary keyword arguments for
+            :func:`pylops.LinearOperator.eigs` (``numpy`` or ``cupy`` backends
+            with ``power_iter=False``)
+            or :func:`pylops.optimization.eigs.power_iteration` (``numpy`` or
+            ``cupy`` backends with ``power_iter=True`` or ``jax`` backend)
+
+        Returns
+        -------
+        lip : :obj:`float`
+            Lipschitz constant (or its square if ``square=True``).
+
+        """
+        ncp = get_module(backend)
+        Op1 = self.H * self
+        if backend == "jax" or power_iter:
+            maxeig = power_iteration(
+                Op1,
+                dtype=Op1.dtype,
+                backend=backend,
+                **kwargs_eig,
+            )[0]
+        else:
+            maxeig = Op1.eigs(neigs=1, symmetric=True, backend=backend, **kwargs_eig)[0]
+        maxeig = ncp.abs(maxeig)
+        lip = float(maxeig) if square else float(ncp.sqrt(maxeig))
+        return lip
+
     def conj(self) -> LinearOperator:
         """Complex conjugate operator
 
@@ -1395,7 +1459,7 @@ class LinearOperator(_LinearOperator):
 
         Note that unless the operator has ``explicit=True``, this is not
         optimal as the entire forward and adjoint passes of the original
-        operator will have to be perfomed. It can however be useful for the
+        operator will have to be performed. It can however be useful for the
         implementation of solvers such as Orthogonal Matching Pursuit (OMP)
         that iteratively build a solution by evaluate only a subset of the
         columns of the operator.

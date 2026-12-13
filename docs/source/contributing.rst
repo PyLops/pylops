@@ -117,7 +117,32 @@ Note that PyLops does not enforce full compliance with flake8, rather this is us
 guideline and will also be run as part of our CI.
 Make sure to limit to a minimum flake8 warnings before making a PR.
 
-5. Update the docs
+5. Run the spell checker (`cspell <https://cspell.org>`_) on code, docs, examples and tutorials:
+
+.. tab-set::
+
+   .. tab-item::  conda
+
+        .. code-block:: bash
+
+            >> make spellcheck
+
+   .. tab-item:: :iconify:`material-icon-theme:uv` uv
+
+        .. code-block:: bash
+
+            >> make spellcheck_uv
+
+``cspell`` is also run as a pre-commit hook on the files you commit. Since it is a Node.js
+tool, ``pre-commit`` takes care of installing it in an isolated environment (no manual
+installation required); conda users also get the ``cspell`` executable in the development
+environment and can run it directly (e.g., ``cspell pylops/basicoperators/diagonal.py``).
+The spell checker is configured in ``cspell.json``. If it flags a legitimate word
+(e.g., an operator or parameter name, an author name, or a technical term), add it to the
+project dictionary ``cspell-dictionary.txt`` (one word per line, keeping the list sorted)
+instead of changing the word; genuine typos should instead be fixed.
+
+6. Update the docs
 
 .. tab-set::
    
@@ -133,7 +158,7 @@ Make sure to limit to a minimum flake8 warnings before making a PR.
 
             >> make docupdate_uv
 
-6. Commit your changes and push your branch to GitHub:
+7. Commit your changes and push your branch to GitHub:
 
 .. code-block:: bash
 
@@ -145,7 +170,7 @@ Remember to add ``-u`` when pushing the branch for the first time.
 We recommend using `Conventional Commits <https://www.conventionalcommits.org/en/v1.0.0/#summary>`_ to
 format your commit messages, but this is not enforced.
 
-7. Submit a pull request through the GitHub website.
+8. Submit a pull request through the GitHub website.
 
 
 Pull Request Guidelines

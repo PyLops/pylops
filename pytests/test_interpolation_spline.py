@@ -141,8 +141,6 @@ def test_natural_cubic_spline_against_scipy(
 
     # Setup
 
-    np.random.seed(0)
-
     num_samples = TEST_ARRAY_SHAPE[axis]
     x_fit = np.linspace(
         start=TEST_X_RANGE[0],

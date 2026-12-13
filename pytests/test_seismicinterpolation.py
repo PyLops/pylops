@@ -8,14 +8,6 @@ from pylops.utils.seismicevents import linear2d, linear3d, makeaxis
 from pylops.utils.wavelets import ricker
 from pylops.waveeqprocessing.seismicinterpolation import SeismicInterpolation
 
-np.random.seed(5)
-
-# avoid timeout in travis and azure-pipeline(linux) for numba
-# if multiprocessing.cpu_count() >= 4:
-#    engine = 'numba'
-# else:
-engine = "numpy"
-
 # params
 par = {
     "oy": 0,
@@ -145,8 +137,11 @@ par4_3d.update(par)
     int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
 )
 @pytest.mark.parametrize("par", [(par1_2d), (par2_2d), (par3_2d), (par4_2d)])
-def test_SeismicInterpolation2d(par):
+@pytest.mark.parametrize("engine", ["numpy", "numba"])
+def test_SeismicInterpolation2d(par, engine):
     """Dot-test and inversion for SeismicInterpolation in 2d"""
+    if engine == "numba" and par["kind"] in ("spatial", "fk"):
+        pytest.skip("engine is only used by Radon-based kinds")
     xinv, _, _ = SeismicInterpolation(
         y2d,
         par["ny"],
@@ -156,7 +151,7 @@ def test_SeismicInterpolation2d(par):
         taxis=taxis,
         engine=engine,
         dottest=True,
-        **par["kwargs"]
+        **par["kwargs"],
     )
     assert np.linalg.norm(x2d - xinv) / np.linalg.norm(xinv) < 2e-1
 
@@ -165,8 +160,11 @@ def test_SeismicInterpolation2d(par):
     int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
 )
 @pytest.mark.parametrize("par", [(par1_3d), (par2_3d)])
-def test_SeismicInterpolation3d(par):
+@pytest.mark.parametrize("engine", ["numpy", "numba"])
+def test_SeismicInterpolation3d(par, engine):
     """Dot-test and inversion for SeismicInterpolation in 3d"""
+    if engine == "numba" and par["kind"] in ("spatial", "fk"):
+        pytest.skip("engine is only used by Radon-based kinds")
     xinv, _, _ = SeismicInterpolation(
         y3d,
         (par["ny"], par["nx"]),
@@ -177,7 +175,7 @@ def test_SeismicInterpolation3d(par):
         taxis=taxis,
         engine=engine,
         dottest=True,
-        **par["kwargs"]
+        **par["kwargs"],
     )
     # remove edges before checking inversion if using sliding windows
     if par["kind"] == "sliding":

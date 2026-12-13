@@ -9,7 +9,7 @@ Derivative (or roughening) operators are generally used *regularization*
 in inverse problems. Smoothing has the opposite effect of roughening and
 it can be employed as *preconditioning* in inverse problems.
 
-A smoothing operator is a simple compact filter on lenght :math:`n_{smooth}`
+A smoothing operator is a simple compact filter on length :math:`n_{smooth}`
 and each elements is equal to :math:`1/n_{smooth}`.
 """
 
@@ -22,7 +22,7 @@ plt.close("all")
 
 ###############################################################################
 # Define the input parameters: number of samples of input signal (``N``) and
-# lenght of the smoothing filter regression coefficients (:math:`n_{smooth}`).
+# length of the smoothing filter regression coefficients (:math:`n_{smooth}`).
 # In this first case the input signal is one at the center and zero elsewhere.
 N = 31
 nsmooth = 7

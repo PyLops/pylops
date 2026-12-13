@@ -58,7 +58,7 @@ class Transpose(LinearOperator):
 
     Similarly, in adjoint mode the data is reshaped into a multi-dimensional
     array whose size is a permuted version of ``dims`` defined by ``axes``.
-    The array is then rearragned into the original model dimensions ``dims``.
+    The array is then rearranged into the original model dimensions ``dims``.
 
     """
 

@@ -16,10 +16,10 @@ logger = logging.getLogger(__name__)
 class Bilinear(LinearOperator):
     r"""Bilinear interpolation operator.
 
-    Apply bilinear interpolation onto fractionary positions ``iava``
+    Apply bilinear interpolation onto fractional positions ``iava``
     along the first two axes of a n-dimensional array.
 
-    .. note:: The vector ``iava`` should contain unique pais. If the same
+    .. note:: The vector ``iava`` should contain unique pairs. If the same
        pair is repeated twice an error will be raised.
 
     Parameters

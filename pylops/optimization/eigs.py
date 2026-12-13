@@ -70,7 +70,7 @@ def power_iteration(
         # compute largest eigenvector
         b1_k = Op.matvec(b_k)
 
-        # compute largest eigevalue
+        # compute largest eigenvalue
         maxeig = ncp.vdot(b_k, b1_k)
 
         # renormalize the vector

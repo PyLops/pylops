@@ -183,8 +183,8 @@ class CG(Solver):
         damp : :obj:`float`, optional
             Damping coefficient
         tol : :obj:`float`, optional
-            Absolute tolerance on residual norm. Stops the solver when the
-            residual norm is below this value.
+            Absolute tolerance on the squared residual norm. Stops the solver
+            when the squared residual norm is below this value.
         preallocate : :obj:`bool`, optional
             .. versionadded:: 2.6.0
 
@@ -247,7 +247,7 @@ class CG(Solver):
         self.c = self.M.matvec(self.r).copy()
         self.kold = self.ncp.abs(self.r.dot(self.c.conj()))
 
-        # initialize other internal variabled
+        # initialize other internal variables
         if self.preallocate:
             self.c1 = self.ncp.empty_like(x)
 
@@ -400,8 +400,8 @@ class CG(Solver):
         damp : :obj:`float`, optional
             Damping coefficient
         tol : :obj:`float`, optional
-            Absolute tolerance on residual norm. Stops the solver when the
-            residual norm is below this value.
+            Absolute tolerance on the squared residual norm. Stops the solver
+            when the squared residual norm is below this value.
         preallocate : :obj:`bool`, optional
             .. versionadded:: 2.6.0
 
@@ -489,8 +489,10 @@ class CGLS(Solver):
         solver when ``preallocate=True``. Available only after ``setup``
         is called and updated at each call to ``step``.
     kold : :obj:`float`
-        Squared norm of the residual at previous iteration. Available
-        only after ``setup`` is called and updated at each call to ``step``.
+        Squared norm of the residual of the normal equations,
+        :math:`||\mathbf{Op}^H\mathbf{r} - \epsilon^2\mathbf{x}||_2^2`, at the
+        current iteration. Available only after ``setup`` is called and
+        updated at each call to ``step``.
     cost : :obj:`list`
         History of the L2 norm of the residual. Available only after
         ``setup`` is called and updated at each call to ``step``.
@@ -601,8 +603,9 @@ class CGLS(Solver):
         damp : :obj:`float`, optional
             Damping coefficient
         tol : :obj:`float`, optional
-            Absolute tolerance on residual norm. Stops the solver when the
-            residual norm is below this value.
+            Absolute tolerance on the squared norm of the residual of the normal
+            equations, :math:`||\mathbf{Op}^H\mathbf{r} - \epsilon^2\mathbf{x}||_2^2`.
+            Stops the solver when this value is below the tolerance.
         preallocate : :obj:`bool`, optional
             .. versionadded:: 2.6.0
 
@@ -716,8 +719,8 @@ class CGLS(Solver):
         self.iiter += 1
         self.cost.append(float(self.ncp.linalg.norm(self.s)))
         self.cost1.append(
-            self.ncp.sqrt(
-                float(
+            float(
+                self.ncp.sqrt(
                     self.cost[self.iiter] ** 2.0
                     + self.damp * self.ncp.abs(x.dot(x.conj()))
                 )
@@ -797,7 +800,7 @@ class CGLS(Solver):
             self.istop = 2
         else:
             self.istop = 3
-        self.r1norm = self.kold
+        self.r1norm = self.cost[self.iiter]
         self.r2norm = self.cost1[self.iiter]
         if show:
             self._print_finalize(nbar=65)
@@ -829,8 +832,9 @@ class CGLS(Solver):
         damp : :obj:`float`, optional
             Damping coefficient
         tol : :obj:`float`, optional
-            Absolute tolerance on residual norm. Stops the solver when the
-            residual norm is below this value.
+            Absolute tolerance on the squared norm of the residual of the normal
+            equations, :math:`||\mathbf{Op}^H\mathbf{r} - \epsilon^2\mathbf{x}||_2^2`.
+            Stops the solver when this value is below the tolerance.
         preallocate : :obj:`bool`, optional
             .. versionadded:: 2.6.0
 
@@ -863,7 +867,7 @@ class CGLS(Solver):
         iit : :obj:`int`
             Iteration number upon termination
         r1norm : :obj:`float`
-            :math:`||\mathbf{r}||_2^2`, where
+            :math:`||\mathbf{r}||_2`, where
             :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
         r2norm : :obj:`float`
             :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +
@@ -1568,7 +1572,7 @@ class LSQR(Solver):
         iiter : :obj:`int`
             Iteration number upon termination
         r1norm : :obj:`float`
-            :math:`||\mathbf{r}||_2^2`, where
+            :math:`||\mathbf{r}||_2`, where
             :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
         r2norm : :obj:`float`
             :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +

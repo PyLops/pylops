@@ -22,7 +22,7 @@ plt.close("all")
 # To begin with consider the same input of the first tutorial of the
 # `curvelets <https://curvelets.readthedocs.io/en/stable/auto_examples/plot_01_zone_plate.html>`_
 # library. However, we will use here the PyLops operator to apply the 2D UDCT.
-# A round-trip (i.e., forward-adjoing) is performed and the output is shown to be
+# A round-trip (i.e., forward-adjoint) is performed and the output is shown to be
 # equal to the input, meaning that the adjoint of this transform is also the inverse.
 
 shape = (256, 256)

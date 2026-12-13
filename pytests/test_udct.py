@@ -17,7 +17,6 @@ par1j = {"ny": 16, "nx": 20, "nz": 16, "imag": 1j}  # complex
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_UDCT2D(par, dtype):
     """Dot test for UDCT Operator to 2D inputs"""
-    np.random.seed(0)
     cdtype = (np.empty(0, dtype=dtype) + 1j * np.empty(0, dtype=dtype)).dtype
     x = np.random.normal(0.0, 1.0, (par["ny"], par["nx"])).astype(dtype) + par[
         "imag"
@@ -45,7 +44,6 @@ def test_UDCT2D(par, dtype):
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_UDCT3D(par, dtype):
     """Dot test for UDCT Operator to 3D inputs"""
-    np.random.seed(0)
     cdtype = (np.empty(0, dtype=dtype) + 1j * np.empty(0, dtype=dtype)).dtype
     x = np.random.normal(0.0, 1.0, (par["ny"], par["nx"], par["nz"])).astype(
         dtype

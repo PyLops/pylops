@@ -76,7 +76,6 @@ def test_unknown_engine(par):
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j)])
 def test_Shift1D(par):
     """Dot-test and forward/adjoint/inversion for Shift operator on 1d data"""
-    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     shift = 5.5
@@ -123,7 +122,6 @@ def test_Shift1D(par):
 def test_Shift1D_scipy(par):
     """Dot-test and forward/adjoint/inversion for Shift operator on 1d data
     with scipy engine and workers"""
-    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     shift = 5.5
@@ -170,7 +168,6 @@ def test_Shift1D_scipy(par):
 @pytest.mark.parametrize("par", [(par1), (par2), (par1s), (par2s), (par1j), (par2j)])
 def test_Shift2D(par):
     """Dot-test and forward/adjoint/inversion for Shift operator on 2d data"""
-    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     shift = 5.5
@@ -257,7 +254,6 @@ def test_Shift2D(par):
 @pytest.mark.parametrize("par", [(par1), (par2), (par1s), (par2s), (par1j), (par2j)])
 def test_Shift2Dvariable(par):
     """Dot-test and forward/adjoint/inversion for Shift operator on 2d data with variable shift"""
-    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     shift = npp.arange(par["nx"])

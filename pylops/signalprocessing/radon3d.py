@@ -80,7 +80,7 @@ def _indices_3d(
     t : :obj:`int`
         Time sample (time axis is assumed to have sampling 1)
     nt : :obj:`int`
-        Size scaof time axis
+        Size of time axis
     interp : :obj:`bool`, optional
         Apply linear interpolation (``True``) or nearest interpolation
         (``False``) during stacking/spreading along parametric curve
@@ -254,9 +254,9 @@ def Radon3D(
     unitless, users are required to apply additional scalings to the :math:`p_x`
     axis for other relationships
 
-    - :math:`p_x` should be pre-multipled by :math:`d_x / d_y` for the parabolic
+    - :math:`p_x` should be pre-multiplied by :math:`d_x / d_y` for the parabolic
       relationship;
-    - :math:`p_x` should be pre-multipled by :math:`(d_t/d_x)^2 / (d_t/d_y)^2`
+    - :math:`p_x` should be pre-multiplied by :math:`(d_t/d_x)^2 / (d_t/d_y)^2`
       for the hyperbolic relationship.
 
     As the adjoint operator can be interpreted as a repeated summation of sets

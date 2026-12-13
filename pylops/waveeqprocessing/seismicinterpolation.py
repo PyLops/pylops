@@ -74,7 +74,7 @@ def SeismicInterpolation(
         first dimension of regularly sampled spatial grid of interpolated
         signal. The :class:`pylops.basicoperators.Restriction` operator is
         used in case of integer indices, while the
-        :class:`pylops.signalprocessing.Iterp` operator is used in
+        :class:`pylops.signalprocessing.Interp` operator is used in
         case of floating indices.
     iava1 : :obj:`list` or :obj:`numpy.ndarray`, optional
         Integer (or floating) indices of locations of available samples in
@@ -175,7 +175,7 @@ def SeismicInterpolation(
     regularly and finely sampled receiver locations :math:`r_i`.
 
     Several alternative approaches can be taken to solve such a problem. They
-    mostly differ in the choice of the regularization (or preconditining) used
+    mostly differ in the choice of the regularization (or preconditioning) used
     to mitigate the ill-posedness of the problem:
 
         * ``spatial``: least-squares inversion in the original time-space domain

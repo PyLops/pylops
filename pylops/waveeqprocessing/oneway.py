@@ -158,7 +158,7 @@ def PhaseShift(
         \mathbf{d} = \mathbf{F}^H_t \mathbf{F}^H_x  \mathbf{P}
             \mathbf{F}_x \mathbf{F}_t \mathbf{m}
 
-    where :math:`\mathbf{P}` perfoms the phase-shift as discussed above.
+    where :math:`\mathbf{P}` performs the phase-shift as discussed above.
 
     """
     dtypefft = (np.ones(1, dtype=dtype) + 1j * np.ones(1, dtype=dtype)).dtype
@@ -239,13 +239,13 @@ def Deghosting(
         Number of samples along the time axis
     nr : :obj:`int` or :obj:`tuple`
         Number of samples along the receiver axis (or axes) of the separated
-        pressure consituents. If ``restriction`` is not provided, this equals
+        pressure constituents. If ``restriction`` is not provided, this equals
         to the number of samples along the receiver axis (or axes) of ``p``.
     dt : :obj:`float`
         Sampling along the time axis
     dr : :obj:`float` or :obj:`tuple`
         Sampling along the receiver array of the separated
-        pressure consituents
+        pressure constituents
     vel : :obj:`float`
         Velocity along the receiver array (must be constant)
     zrec : :obj:`float`

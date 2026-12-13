@@ -37,8 +37,8 @@ class DTCWT(LinearOperator):
     ----------
     dims : :obj:`int` or :obj:`tuple`
         Number of samples for each dimension.
-    birot : :obj:`str`, optional
-        Level 1 wavelets to use. See :py:func:`dtcwt.coeffs.birot`. Default is `"near_sym_a"`.
+    biort : :obj:`str`, optional
+        Level 1 wavelets to use. See :py:func:`dtcwt.coeffs.biort`. Default is `"near_sym_a"`.
     qshift : :obj:`str`, optional
         Level >= 2 wavelets to use. See :py:func:`dtcwt.coeffs.qshift`. Default is `"qshift_a"`
     level : :obj:`int`, optional

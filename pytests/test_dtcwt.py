@@ -84,8 +84,8 @@ def test_dtcwt1D_input3D(par, level):
 @pytest.mark.skipif(int(np_version[0]) >= 2, reason="dtcwt does not support numpy v2")
 @pytest.mark.parametrize("par", [(par1), (par2)])
 @pytest.mark.parametrize("biort", ["antonini", "legall", "near_sym_a", "near_sym_b"])
-def test_dtcwt1D_birot(par, biort):
-    """Test for DTCWT birot (forward-inverse pair)"""
+def test_dtcwt1D_biort(par, biort):
+    """Test for DTCWT biort (forward-inverse pair)"""
 
     t = sequential_array(
         (

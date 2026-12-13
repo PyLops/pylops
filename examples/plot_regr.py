@@ -99,7 +99,7 @@ plt.tight_layout()
 # Such elements are generally referred to as *outliers* and can affect the
 # quality of the least-squares solution if not treated with care. In this
 # example we will see how using a L1 solver such as
-# :py:func:`pylops.optimization.sparsity.IRLS` can drammatically improve the
+# :py:func:`pylops.optimization.sparsity.IRLS` can dramatically improve the
 # quality of the estimation of intercept and gradient.
 
 # Add outliers

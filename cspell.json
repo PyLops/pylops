@@ -1,0 +1,78 @@
+{
+  "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
+  "version": "0.2",
+  "language": "en,en-GB",
+  "dictionaryDefinitions": [
+    {
+      "name": "pylops",
+      "path": "./cspell-dictionary.txt",
+      "addWords": true
+    }
+  ],
+  "dictionaries": [
+    "pylops",
+    "python",
+    "python-common",
+    "data-science",
+    "data-science-tools",
+    "companies",
+    "softwareTerms",
+    "software-tools"
+  ],
+  "languageSettings": [
+    {
+      "languageId": "python,restructuredtext,markdown",
+      "dictionaries": [
+        "latex"
+      ]
+    }
+  ],
+  "useGitignore": true,
+  "ignorePaths": [
+    ".git/**",
+    ".github/**",
+    ".venv*/**",
+    "build/**",
+    "dist/**",
+    "docs/build/**",
+    "docs/source/api/generated/**",
+    "docs/source/gallery/**",
+    "docs/source/tutorials/**",
+    "docs/source/examples/**",
+    "docs/source/sg_execution_times.rst",
+    "docs/source/_static/**",
+    "docs/source/_templates/**",
+    "testdata/**",
+    "htmlcov/**",
+    "*.ipynb",
+    "*.lock",
+    "*.svg",
+    "*.png",
+    "*.jpg",
+    "*.gif",
+    "*.npz",
+    "*.npy",
+    "*.bib",
+    "cspell.json",
+    "cspell-dictionary.txt"
+  ],
+  "patterns": [
+    {
+      "name": "github-handle",
+      "pattern": "/(?<![\\w.])@[A-Za-z0-9][A-Za-z0-9-]*/g"
+    },
+    {
+      "name": "rst-math-role",
+      "pattern": "/:math:`[^`]*`/g"
+    },
+    {
+      "name": "rst-xref-target",
+      "pattern": "/:(?:py:)?(?:class|func|meth|mod|attr|obj|data|exc|ref|doc):`[^`]*`/g"
+    }
+  ],
+  "ignoreRegExpList": [
+    "github-handle",
+    "rst-math-role",
+    "rst-xref-target"
+  ]
+}

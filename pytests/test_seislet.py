@@ -31,8 +31,6 @@ par3 = {
     "level": 2,
 }  # nx not power of 2, max level
 
-np.random.seed(10)
-
 
 @pytest.mark.skipif(
     int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"

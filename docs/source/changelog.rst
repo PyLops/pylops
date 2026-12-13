@@ -1,4 +1,4 @@
-.. _changlog:
+.. _changelog:
 
 |:newspaper_roll:| Changelog
 ############################
@@ -214,7 +214,7 @@ Version 2.3.0
 * Modified :py:class:`pylops.waveeqprocessing.BlendingContinuous` to use `matvec/rmatvec` instead of `@/.H @` 
   for compatibility with pylops solvers
 * Removed `cusignal` as optional dependency and `cupy`'s equivalent methods (since the library 
-  is now unmantained and merged into `cupy`)
+  is now unmaintained and merged into `cupy`)
 * Fixed ImportError of optional dependencies when installed but not correctly functioning (see https://github.com/PyLops/pylops/issues/548)
 * Fixed bug in :py:func:`pylops.utils.deps.to_cupy_conditional` (see https://github.com/PyLops/pylops/issues/579)
 * Fixed bug in the definition of `nttot` in :py:class:`pylops.waveeqprocessing.BlendingContinuous`
@@ -282,7 +282,7 @@ To aid users in navigating the breaking changes, we provide the following docume
   (e.g., :py:class:`pylops.Gradient`) support higher order stencils
 * :py:class:`pylops.waveeqprocessing.Kirchhoff` substitutes :py:class:`pylops.waveeqprocessing.Demigration` and incorporates a variety of
   new functionalities
-* New :py:class:`pylops.waveeqprocessing.AcousticWave2D` wraps the `Devito <https://www.devitoproject.org/>`_ acoutic wave propagator
+* New :py:class:`pylops.waveeqprocessing.AcousticWave2D` wraps the `Devito <https://www.devitoproject.org/>`_ acoustic wave propagator
   providing a wave-equation based Born modeling operator with a reverse-time migration adjoint
 * Solvers can now be implemented via the :py:class:`pylops.optimization.basesolver.Solver` class. They can now be used through a
   functional interface with lowercase name (e.g., :py:func:`pylops.optimization.sparsity.splitbregman`) or via class interface with CamelCase name
@@ -315,7 +315,7 @@ Version 1.18.3
 
 *Released on: 30/07/2022*
 
-* Refractored :py:func:`pylops.utils.dottest`, and added two new optional input parameters
+* Refactored :py:func:`pylops.utils.dottest`, and added two new optional input parameters
   (`atol` and `rtol`)
 * Added optional parameter `densesolver` to :py:func:`pylops.LinearOperator.div`
 * Fixed :py:class:`pylops.optimization.basic.lsqr`, :py:class:`pylops.optimization.sparsity.ISTA`, and
@@ -331,7 +331,7 @@ Version 1.18.2
 
 *Released on: 29/04/2022*
 
-* Refractored :py:func:`pylops.utils.dottest`, and added two new optional input parameters
+* Refactored :py:func:`pylops.utils.dottest`, and added two new optional input parameters
   (`atol` and `rtol`)
 * Added optional parameter `densesolver` to :py:func:`pylops.LinearOperator.div`
 
@@ -378,17 +378,17 @@ Version 1.17.0
 * Handlexd ``nfft<nt`` case in :py:class:`pylops.signalprocessing.FFT` and
   :py:class:`pylops.signalprocessing.FFT2D` and :py:class:`pylops.signalprocessing.FFTND`
 * Introduced automatic casting of dtype in :py:class:`pylops.MatrixMult`
-* Improved documentation and definition of optinal parameters
+* Improved documentation and definition of optional parameters
   of :py:class:`pylops.Spread`
 * Major clean up of documentation and mathematical formulas
-* Major refractoring of the inner structure of :py:class:`pylops.signalprocessing.FFT` and
+* Major refactoring of the inner structure of :py:class:`pylops.signalprocessing.FFT` and
   :py:class:`pylops.signalprocessing.FFT2D` and :py:class:`pylops.signalprocessing.FFTND`
 * Reduced warnings in test suite
 * Reduced computational time of ``test_wavedecomposition`` in the test suite
 * Fixed bug in :py:class:`pylops.signalprocessing.Sliding1D`,
   :py:class:`pylops.signalprocessing.Sliding2D` and
   :py:class:`pylops.signalprocessing.Sliding3D` where the ``dtype`` of the Restriction
-  operator is inffered from ``Op``
+  operator is inferred from ``Op``
 * Fixed bug in :py:class:`pylops.signalprocessing.Radon2D` and
   :py:class:`pylops.signalprocessing.Radon3D` when using centered spatial axes
 * Fixed scaling in :py:class:`pylops.signalprocessing.FFT` with ``real=True`` to pass the
@@ -499,7 +499,7 @@ Version 1.11.1
 
 *Released on: 24/10/2020*
 
-* Fixed import of ``pyfttw`` when not available in
+* Fixed import of ``pyfftw`` when not available in
   :py:class:`pylops.signalprocessing.ChirpRadon3D`
 
 
