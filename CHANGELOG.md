@@ -8,6 +8,9 @@ Changelog
   common-offset data
 * Added support for per-angle wavelets in `pylops.avo.prestack.PrestackLinearModelling`
   and `pylops.avo.prestack.PrestackInversion`
+* Added `adaptive` and `adaptive_damp` to `pylops.optimization.cls_sparsity.ISTA`,
+  `pylops.optimization.cls_sparsity.FISTA`, `pylops.optimization.sparsity.ista` and
+  `pylops.optimization.sparsity.fista` for reweighted (log-sum) soft-thresholding
 * Fall back to numpy (with a warning) when `engine="numba"` is requested but numba is
   not installed in `pylops.Spread`, `pylops.signalprocessing.NonStationaryConvolve2D`,
   `pylops.signalprocessing.NonStationaryConvolve3D` and
@@ -15,6 +18,11 @@ Changelog
 * `pylops.Diagonal` now raises an error for a single-element `diag`
 * Fixed use of `damp` in `pylops.optimization.cls_basic.CGLS` setup
 * Fixed print of `tol` in `pylops.optimization.cls_sparsity.IRLS`
+* Fixed cost of `pylops.optimization.cls_sparsity.ISTA` and
+  `pylops.optimization.cls_sparsity.FISTA` to match the objective function in the Notes:
+  data term at the current iterate, regularization term scaled by `eps/2`, computed on
+  the `SOp` coefficients in the analysis problem, summed over all right-hand sides, and
+  with the correct penalty for `threshkind="hard"` and `threshkind="half"`
 * Fixed reference cycle in `pylops.optimization.basesolver.Solver` callbacks, so
   solvers are released as soon as they go out of scope
 * Fixed nested numba parallelism in `pylops.signalprocessing.Radon2D` and
