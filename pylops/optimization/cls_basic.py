@@ -54,11 +54,8 @@ class CG(Solver):
         solver when ``preallocate=True``. Available only after ``setup``
         is called and updated at each call to ``step``.
     kold : :obj:`float`
-        Squared norm of the residual at previous iteration. Available
-        only after ``setup`` is called and updated at each call to ``step``.
-    rzold : :obj:`float`
-        Inner product of the residual and preconditioned residual at the
-        previous iteration. Available only after ``setup`` is called.
+        Inner product of the residual and preconditioned residual.
+        With the identity preconditioner this is the squared residual norm.
     cost : :obj:`list`
         History of the L2 norm of the residual. Available only after
         ``setup`` is called and updated at each call to ``step``.
@@ -92,6 +89,13 @@ class CG(Solver):
        vol. 49. 1952.
 
     """
+
+    def _update_cost(self) -> None:
+        # Both stopping and cost use the original residual, regardless of M.
+        self._rnorm2 = (
+            self.ncp.abs(self.r.dot(self.r.conj())) if self.isprec else self.kold
+        )
+        self.cost.append(float(np.sqrt(self._rnorm2)))
 
     def _print_setup(self, xcomplex: bool = False) -> None:
         self._print_solver(nbar=55)
@@ -191,6 +195,8 @@ class CG(Solver):
             Display setup log
 
         M : :obj:`pylops.LinearOperator`, optional
+            .. versionadded:: 2.10.0
+
             Fixed Hermitian positive-definite preconditioner of size
             :math:`[N \times N]`, approximating the inverse of
             ``Op + damp * I``. Only its ``matvec`` is used.
@@ -201,7 +207,13 @@ class CG(Solver):
             Initial guess of size :math:`[N \times 1]`
 
         """
-        if M is not None and M.shape != (self.Op.shape[1], self.Op.shape[1]):
+        self.isprec = M is not None
+        if M is None:
+            # LinearOperator imports this solver while pylops is initializing.
+            from pylops.basicoperators import Identity
+
+            M = Identity(self.Op.shape[1], dtype=self.Op.dtype)
+        elif M.shape != (self.Op.shape[1], self.Op.shape[1]):
             msg = "M must have shape (Op.shape[1], Op.shape[1])"
             raise ValueError(msg)
         self.M = M
@@ -231,11 +243,9 @@ class CG(Solver):
                     self.r = self.r - self.damp * x
                 else:
                     self.ncp.subtract(self.r, self.damp * x, out=self.r)
-        self.c = self.r.copy() if self.M is None else self.M.matvec(self.r).copy()
-        self.kold = self.ncp.abs(self.r.dot(self.r.conj()))
-        self.rzold = (
-            self.kold if self.M is None else self.ncp.abs(self.r.dot(self.c.conj()))
-        )
+        # Identity can return a view of r, which is updated in place.
+        self.c = self.M.matvec(self.r).copy()
+        self.kold = self.ncp.abs(self.r.dot(self.c.conj()))
 
         # initialize other internal variabled
         if self.preallocate:
@@ -243,7 +253,7 @@ class CG(Solver):
 
         # create variables to track the residual norm and iterations
         self.cost: list = []
-        self.cost.append(float(np.sqrt(self.kold)))
+        self._update_cost()
         self.iiter = 0
 
         # print setup
@@ -272,28 +282,27 @@ class CG(Solver):
         if self.damp != 0.0:
             Opc = Opc + self.damp * self.c
         cOpc = self.ncp.abs(self.c.dot(Opc.conj()))
-        a = self.rzold / cOpc
+        a = self.kold / cOpc
         if not self.preallocate:
             x += a * self.c
             self.r -= a * Opc
         else:
             self.ncp.multiply(self.c, a, out=self.c1)
             self.ncp.add(x, self.c1, out=x)
-            self.ncp.multiply(Opc, a, out=Opc)
-            self.ncp.subtract(self.r, Opc, out=self.r)
-        k = self.ncp.abs(self.r.dot(self.r.conj()))
-        z = self.r if self.M is None else self.M.matvec(self.r)
-        rz = k if self.M is None else self.ncp.abs(self.r.dot(z.conj()))
-        b = rz / self.rzold
+            # Opc may share storage with the search direction.
+            self.ncp.multiply(Opc, a, out=self.c1)
+            self.ncp.subtract(self.r, self.c1, out=self.r)
+        z = self.M.matvec(self.r)
+        k = self.ncp.abs(self.r.dot(z.conj()))
+        b = k / self.kold
         if not self.preallocate:
             self.c = z + b * self.c
         else:
             self.ncp.multiply(self.c, b, out=self.c)
             self.ncp.add(self.c, z, out=self.c)
         self.kold = k
-        self.rzold = rz
         self.iiter += 1
-        self.cost.append(float(np.sqrt(self.kold)))
+        self._update_cost()
         if show:
             self._print_step(x)
         return x
@@ -331,7 +340,7 @@ class CG(Solver):
         if niter is None:
             msg = "`niter` must not be None"
             raise ValueError(msg)
-        while self.iiter < niter and self.kold > self.tol:
+        while self.iiter < niter and self._rnorm2 > self.tol:
             showstep = (
                 True
                 if show
@@ -407,6 +416,8 @@ class CG(Solver):
             three element of the list.
 
         M : :obj:`pylops.LinearOperator`, optional
+            .. versionadded:: 2.10.0
+
             Fixed Hermitian positive-definite preconditioner of size
             :math:`[N \times N]`, approximating the inverse of
             ``Op + damp * I``. Only its ``matvec`` is used.

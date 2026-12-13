@@ -75,6 +75,8 @@ def cg(
             Pre-allocate all variables used by the solver
 
     M : :obj:`pylops.LinearOperator`, optional
+        .. versionadded:: 2.10.0
+
         Fixed Hermitian positive-definite preconditioner of size
         :math:`[N \times N]`, approximating the inverse of
         ``Op + damp * I``. Only its ``matvec`` is used.

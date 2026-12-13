@@ -155,6 +155,21 @@ def test_NormalEquationsInversion(par, preallocate):
     assert_array_almost_equal(x, xinv, decimal=3)
 
 
+@pytest.mark.parametrize("par", [(par1), (par2)])
+def test_cg_preconditioned_normal_equations(par):
+    """Normal-equation inversion forwards the inverse preconditioner."""
+    np.random.seed(10)
+    diagonal = np.exp(np.random.normal(size=par["nx"]))
+    Aop = Diagonal(diagonal)
+    M = Diagonal(1.0 / diagonal**2)
+    x = np.random.normal(size=par["nx"])
+    x0 = np.random.normal(size=par["nx"]) if par["x0"] else None
+    xinv = normal_equations_inversion(
+        Aop, Aop @ x, [], x0=x0, engine="pylops", M=M, niter=par["nx"], tol=1e-16
+    )[0]
+    assert_array_almost_equal(xinv, x, decimal=10)
+
+
 @pytest.mark.parametrize(
     "par", [(par1), (par2), (par3), (par4), (par1j), (par2j), (par3j), (par4j)]
 )
