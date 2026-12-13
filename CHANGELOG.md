@@ -2,6 +2,8 @@ Changelog
 =========
 
 # 2.10.0
+* Added an optional inverse preconditioner `M` to `pylops.optimization.basic.cg`
+  and `pylops.optimization.cls_basic.CG`
 * Added `pylops.LinearOperator.lipschitz` method to compute the Lipschitz constant
   (largest singular value) of an operator
 * Added `paired` to `pylops.waveeqprocessing.Kirchhoff` to model zero-offset /

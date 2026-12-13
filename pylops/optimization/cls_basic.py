@@ -54,8 +54,8 @@ class CG(Solver):
         solver when ``preallocate=True``. Available only after ``setup``
         is called and updated at each call to ``step``.
     kold : :obj:`float`
-        Squared norm of the residual at previous iteration. Available
-        only after ``setup`` is called and updated at each call to ``step``.
+        Inner product of the residual and preconditioned residual.
+        With the identity preconditioner this is the squared residual norm.
     cost : :obj:`list`
         History of the L2 norm of the residual. Available only after
         ``setup`` is called and updated at each call to ``step``.
@@ -67,13 +67,35 @@ class CG(Solver):
     -----
     Solve the :math:`\mathbf{y} = (\mathbf{Op} + \epsilon\mathbf{I})\,\mathbf{x}` problem
     using conjugate gradient iterations [1]_, where :math:`\epsilon` is the damping
-    coefficient.
+    coefficient. The damped operator must be Hermitian positive definite.
+
+    With a preconditioner ``M``, the search direction starts from
+    :math:`\mathbf{z}_0 = \mathbf{M}\mathbf{r}_0`. The step length and direction
+    update use :math:`\rho_k = \mathbf{r}_k^H\mathbf{z}_k`:
+
+    .. math::
+        \alpha_k = \frac{\rho_k}{\mathbf{c}_k^H(\mathbf{Op}+\epsilon\mathbf{I})\mathbf{c}_k},
+        \qquad
+        \beta_k = \frac{\rho_{k+1}}{\rho_k},
+        \qquad
+        \mathbf{c}_{k+1} = \mathbf{z}_{k+1}+\beta_k\mathbf{c}_k.
+
+    The preconditioner must be a fixed Hermitian positive-definite approximation
+    to the inverse of the damped operator. Residual costs and stopping criteria
+    continue to use the unpreconditioned residual.
 
     .. [1] Hestenes, M R., Stiefel, E., “Methods of Conjugate Gradients for Solving
        Linear Systems”, Journal of Research of the National Bureau of Standards.
        vol. 49. 1952.
 
     """
+
+    def _update_cost(self) -> None:
+        # Both stopping and cost use the original residual, regardless of M.
+        self._rnorm2 = (
+            self.ncp.abs(self.r.dot(self.r.conj())) if self.isprec else self.kold
+        )
+        self.cost.append(float(np.sqrt(self._rnorm2)))
 
     def _print_setup(self, xcomplex: bool = False) -> None:
         self._print_solver(nbar=55)
@@ -115,6 +137,11 @@ class CG(Solver):
         memuse : :obj:`float`
             Memory usage in bytes
 
+        Notes
+        -----
+        This estimate covers unpreconditioned CG. Storage and work arrays
+        allocated by a preconditioner are not included.
+
         """
         # Get number of bytes of dtype used in the solver
         nbytes = np.dtype(self.Op.dtype).itemsize
@@ -139,6 +166,7 @@ class CG(Solver):
         tol: float = 1e-4,
         preallocate: bool = False,
         show: bool = False,
+        M: "LinearOperator | None" = None,
     ) -> NDArray:
         r"""Setup solver
 
@@ -166,12 +194,29 @@ class CG(Solver):
         show : :obj:`bool`, optional
             Display setup log
 
+        M : :obj:`pylops.LinearOperator`, optional
+            .. versionadded:: 2.10.0
+
+            Fixed Hermitian positive-definite preconditioner of size
+            :math:`[N \times N]`, approximating the inverse of
+            ``Op + damp * I``. Only its ``matvec`` is used.
+
         Returns
         -------
         x : :obj:`numpy.ndarray`
             Initial guess of size :math:`[N \times 1]`
 
         """
+        self.isprec = M is not None
+        if M is None:
+            # LinearOperator imports this solver while pylops is initializing.
+            from pylops.basicoperators import Identity
+
+            M = Identity(self.Op.shape[1], dtype=self.Op.dtype)
+        elif M.shape != (self.Op.shape[1], self.Op.shape[1]):
+            msg = "M must have shape (Op.shape[1], Op.shape[1])"
+            raise ValueError(msg)
+        self.M = M
         self.y = y
         self.niter = niter
         self.damp = damp
@@ -198,8 +243,9 @@ class CG(Solver):
                     self.r = self.r - self.damp * x
                 else:
                     self.ncp.subtract(self.r, self.damp * x, out=self.r)
-        self.c = self.r.copy()
-        self.kold = self.ncp.abs(self.r.dot(self.r.conj()))
+        # Identity can return a view of r, which is updated in place.
+        self.c = self.M.matvec(self.r).copy()
+        self.kold = self.ncp.abs(self.r.dot(self.c.conj()))
 
         # initialize other internal variables
         if self.preallocate:
@@ -207,7 +253,7 @@ class CG(Solver):
 
         # create variables to track the residual norm and iterations
         self.cost: list = []
-        self.cost.append(float(np.sqrt(self.kold)))
+        self._update_cost()
         self.iiter = 0
 
         # print setup
@@ -243,18 +289,20 @@ class CG(Solver):
         else:
             self.ncp.multiply(self.c, a, out=self.c1)
             self.ncp.add(x, self.c1, out=x)
-            self.ncp.multiply(Opc, a, out=Opc)
-            self.ncp.subtract(self.r, Opc, out=self.r)
-        k = self.ncp.abs(self.r.dot(self.r.conj()))
+            # Opc may share storage with the search direction.
+            self.ncp.multiply(Opc, a, out=self.c1)
+            self.ncp.subtract(self.r, self.c1, out=self.r)
+        z = self.M.matvec(self.r)
+        k = self.ncp.abs(self.r.dot(z.conj()))
         b = k / self.kold
         if not self.preallocate:
-            self.c = self.r + b * self.c
+            self.c = z + b * self.c
         else:
             self.ncp.multiply(self.c, b, out=self.c)
-            self.ncp.add(self.c, self.r, out=self.c)
+            self.ncp.add(self.c, z, out=self.c)
         self.kold = k
         self.iiter += 1
-        self.cost.append(float(np.sqrt(self.kold)))
+        self._update_cost()
         if show:
             self._print_step(x)
         return x
@@ -292,7 +340,7 @@ class CG(Solver):
         if niter is None:
             msg = "`niter` must not be None"
             raise ValueError(msg)
-        while self.iiter < niter and self.kold > self.tol:
+        while self.iiter < niter and self._rnorm2 > self.tol:
             showstep = (
                 True
                 if show
@@ -336,6 +384,7 @@ class CG(Solver):
         preallocate: bool = False,
         show: bool = False,
         itershow: tuple[int, int, int] = (10, 10, 10),
+        M: "LinearOperator | None" = None,
     ) -> tuple[NDArray, int, NDArray]:
         r"""Run entire solver
 
@@ -366,6 +415,13 @@ class CG(Solver):
             and every N3 steps in between where N1, N2, N3 are the
             three element of the list.
 
+        M : :obj:`pylops.LinearOperator`, optional
+            .. versionadded:: 2.10.0
+
+            Fixed Hermitian positive-definite preconditioner of size
+            :math:`[N \times N]`, approximating the inverse of
+            ``Op + damp * I``. Only its ``matvec`` is used.
+
         Returns
         -------
         x : :obj:`numpy.ndarray`
@@ -384,6 +440,7 @@ class CG(Solver):
             tol=tol,
             preallocate=preallocate,
             show=show,
+            M=M,
         )
         x = self.run(x, niter, show=show, itershow=itershow)
         self.finalize(show)

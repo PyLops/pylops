@@ -11,9 +11,10 @@ else:
 
     backend = "numpy"
 import pytest
+from scipy.sparse.linalg import cg as sp_cg
 from scipy.sparse.linalg import lsqr as sp_lsqr
 
-from pylops.basicoperators import Identity, MatrixMult
+from pylops.basicoperators import Diagonal, Identity, MatrixMult
 from pylops.optimization.basic import cg, cgls, lsqr
 from pylops.optimization.leastsquares import regularized_inversion
 
@@ -73,6 +74,10 @@ par4j = {
     "x0": True,
     "dtype": "complex64",
 }  # overdetermined complex, non-zero initial guess
+
+
+par1f = {**par1, "dtype": "float32"}
+par1j128 = {**par1j, "dtype": "complex128"}
 
 
 @pytest.mark.parametrize(
@@ -233,6 +238,129 @@ def test_cg_stopping(par, preallocate):
     )
     assert cost[-2] / ynorm >= rtol
     assert cost[-1] / ynorm < rtol
+
+
+@pytest.mark.parametrize("par", [(par1)])
+def test_cg_preconditioner_shape(par):
+    """Reject a preconditioner with incompatible dimensions."""
+    Aop = Identity(par["nx"])
+    M = MatrixMult(np.random.normal(size=(par["nx"] + 1, par["nx"])))
+    with pytest.raises(ValueError, match="M must have shape"):
+        cg(Aop, np.random.normal(size=par["nx"]), M=M)
+
+
+@pytest.mark.parametrize("par", [(par1f), (par1), (par2), (par1j), (par2j), (par1j128)])
+@pytest.mark.parametrize("preallocate", [False, True])
+@pytest.mark.parametrize("damp", [0.0, 0.8])
+def test_cg_preconditioned(par, preallocate, damp):
+    """Preconditioned CG solves the damped system and reports true residuals."""
+    A = np.random.normal(size=(par["nx"], par["nx"])) + par["imag"] * np.random.normal(
+        size=(par["nx"], par["nx"])
+    )
+    A = (A.conj().T @ A + np.eye(par["nx"])).astype(par["dtype"])
+    Aop = MatrixMult(A, dtype=par["dtype"])
+    M = Diagonal(1.0 / (A.diagonal().real + damp), dtype=par["dtype"])
+    x = (
+        np.random.normal(size=par["nx"])
+        + par["imag"] * np.random.normal(size=par["nx"])
+    ).astype(par["dtype"])
+    x0 = np.random.normal(size=par["nx"]).astype(par["dtype"]) if par["x0"] else None
+    y = Aop @ x + damp * x
+    residuals = []
+    xinv, iiter, cost = cg(
+        Aop,
+        y,
+        x0=x0,
+        niter=4 * par["nx"],
+        damp=damp,
+        tol=1e-12,
+        M=M,
+        preallocate=preallocate,
+        callback=lambda value: residuals.append(
+            float(np.linalg.norm(y - Aop @ value - damp * value))
+        ),
+    )
+    assert len(residuals) == iiter
+    assert_array_almost_equal(xinv, x, decimal=4)
+    assert_array_almost_equal(cost[1:], np.asarray(residuals), decimal=3)
+
+
+@pytest.mark.parametrize("par", [(par1), (par2), (par1j), (par2j)])
+@pytest.mark.parametrize("preallocate", [False, True])
+def test_cg_identity_preconditioner(par, preallocate):
+    """An identity preconditioner may return its input without copying it."""
+    A = np.random.normal(size=(par["nx"], par["nx"])) + par["imag"] * np.random.normal(
+        size=(par["nx"], par["nx"])
+    )
+    A = (A.conj().T @ A + np.eye(par["nx"])).astype(par["dtype"])
+    Aop = MatrixMult(A, dtype=par["dtype"])
+    y = np.random.normal(size=par["nx"]) + par["imag"] * np.random.normal(
+        size=par["nx"]
+    )
+    x0 = np.random.normal(size=par["nx"]).astype(par["dtype"]) if par["x0"] else None
+    plain = cg(Aop, y, x0=x0, niter=4, tol=0.0, preallocate=preallocate)
+    preconditioned = cg(
+        Aop,
+        y,
+        x0=x0,
+        niter=4,
+        tol=0.0,
+        M=Identity(par["nx"], dtype=par["dtype"]),
+        preallocate=preallocate,
+    )
+    assert plain[1] == preconditioned[1]
+    assert_array_almost_equal(plain[0], preconditioned[0], decimal=6)
+    assert_array_almost_equal(plain[2], preconditioned[2], decimal=6)
+
+
+@pytest.mark.parametrize("par", [(par1), (par2)])
+@pytest.mark.parametrize("preallocate", [False, True])
+def test_cg_preconditioned_stopping(par, preallocate):
+    """A small preconditioned inner product must not stop CG at iteration zero."""
+    y = np.random.normal(size=par["nx"])
+    x0 = np.random.normal(size=par["nx"]) if par["x0"] else None
+    r0 = y if x0 is None else y - x0
+    # Two distinct diagonal values require two steps for the identity system.
+    diagonal = np.full(par["nx"], 1e-12)
+    diagonal[::2] *= 2
+    M = Diagonal(diagonal)
+    tol = 1e-6
+    assert r0.dot(M @ r0) < tol < r0.dot(r0)
+
+    xinv, iiter, cost = cg(
+        Identity(par["nx"]),
+        y,
+        x0=x0,
+        niter=par["nx"],
+        tol=tol,
+        M=M,
+        preallocate=preallocate,
+    )
+    assert iiter == 2
+    assert_array_almost_equal(xinv, y, decimal=10)
+    assert_array_almost_equal(cost[0], np.linalg.norm(r0))
+
+
+@pytest.mark.skipif(backend != "numpy", reason="SciPy CG is a NumPy reference")
+@pytest.mark.parametrize("par", [(par1f), (par1), (par2), (par1j), (par2j), (par1j128)])
+@pytest.mark.parametrize("preallocate", [False, True])
+@pytest.mark.parametrize("M", [False, True])
+def test_cg_scipy(par, preallocate, M):
+    """Compare three CG steps against SciPy with and without preconditioning."""
+    A = np.random.normal(size=(par["nx"], par["nx"])) + par["imag"] * np.random.normal(
+        size=(par["nx"], par["nx"])
+    )
+    A = (A.conj().T @ A + np.eye(par["nx"])).astype(par["dtype"])
+    Aop = MatrixMult(A, dtype=par["dtype"])
+    M = Diagonal(1.0 / A.diagonal().real, dtype=par["dtype"]) if M else None
+    y = (
+        np.random.normal(size=par["nx"])
+        + par["imag"] * np.random.normal(size=par["nx"])
+    ).astype(par["dtype"])
+    x0 = np.random.normal(size=par["nx"]).astype(par["dtype"]) if par["x0"] else None
+    expected = sp_cg(Aop, y, x0=x0, M=M, maxiter=3, atol=0.0, rtol=0.0)[0]
+    result = cg(Aop, y, x0=x0, M=M, niter=3, tol=0.0, preallocate=preallocate)[0]
+    assert_array_almost_equal(result, expected, decimal=5)
 
 
 @pytest.mark.parametrize(
