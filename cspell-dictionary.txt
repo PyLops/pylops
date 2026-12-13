@@ -111,6 +111,7 @@ Bsymbolic
 btol
 byot
 bysource
+Candès
 cako
 cand
 capsys
@@ -599,6 +600,7 @@ madj
 maecmp
 maesame
 makeaxis
+majorization
 majorize
 Manen
 marchenko
@@ -1257,6 +1259,7 @@ vmin
 Vmultiop
 vrms
 vsvp
+Wakin
 Wapenaar
 wavc
 wavcenter
