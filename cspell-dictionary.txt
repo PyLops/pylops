@@ -467,6 +467,7 @@ ifftpad
 ifftplan
 ifftshift
 ifreqs
+iinfo
 iiter
 ilevel
 ilines

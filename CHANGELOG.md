@@ -36,6 +36,8 @@ Changelog
 * Fixed handling of `axes` in `pylops.signalprocessing.Convolve2D`,
   `pylops.signalprocessing.ConvolveND`, `pylops.Smoothing2D` and `pylops.SmoothingND`
   so that the filter axis order is preserved at every filter rank
+* Fixed overflow for 8-, 16- and 32-bit integer samples in `pylops.utils.metrics.mae`,
+  `pylops.utils.metrics.mse`, `pylops.utils.metrics.snr` and `pylops.utils.metrics.psnr`
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`
