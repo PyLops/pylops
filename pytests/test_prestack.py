@@ -226,6 +226,14 @@ parwav2 = {"nt": 31, "ntheta": 4, "nwav": 11, "dtype": "float64"}
 parwav3 = {"nt": 31, "ntheta": 4, "nwav": 6, "dtype": "float64"}
 
 
+@pytest.mark.parametrize("par", [(parord1)])
+def test_PrestackInversion_epsR_mismatch(par):
+    """Reject an incorrect number of smoothing weights."""
+    data = np.random.normal(size=(par["nt"], ntheta)).astype(par["dtype"])
+    with pytest.raises(ValueError, match="epsR"):
+        PrestackInversion(data, theta, wav, epsR=[0.1] * (par["nm"] - 1))
+
+
 @pytest.mark.parametrize("par", [(parwav1)])
 @pytest.mark.parametrize("explicit", [False, True])
 def test_PrestackLinearModelling_wavelets_mismatch(par, explicit):
@@ -612,6 +620,71 @@ def test_PrestackWaveletModelling(par, dtype):
 
     assert_array_almost_equal(wav, wav_est, decimal=3)
     assert_array_almost_equal(wav_phase, wav_phase_est, decimal=3)
+
+
+@pytest.mark.parametrize("par", [(parord1)])
+@pytest.mark.parametrize("explicit", [False, True])
+def test_PrestackInversion_epsR_dense(par, explicit):
+    """Compare property-dependent smoothing with a dense least-squares solve."""
+    nt, nm = par["nt"], par["nm"]
+    epsR = [0.1, 0.4, 0.8]
+    epsI = 0.2
+    data = np.random.normal(size=(nt, ntheta)).astype(par["dtype"])
+    PPop = PrestackLinearModelling(wav, theta, nt0=nt)
+    assert dottest(PPop, nt * ntheta, nt * nm, backend=backend)
+
+    # In time-major order each second difference acts on all properties.
+    D2 = np.diff(np.eye(nt), n=2, axis=0)
+    reg = np.kron(D2, np.diag(np.asarray(epsR)))
+    A = np.vstack((PPop.todense(backend=backend), reg, epsI * np.eye(nt * nm)))
+    b = np.concatenate((data.ravel(), np.zeros(A.shape[0] - data.size)))
+    expected = np.linalg.lstsq(A, b, rcond=None)[0].reshape(nt, nm)
+
+    kwargs = (
+        dict(iter_lim=1000, atol=1e-11, btol=1e-11)
+        if backend == "numpy"
+        else dict(niter=1000, tol=1e-20)
+    )
+    result = PrestackInversion(
+        data, theta, wav, explicit=explicit, epsI=epsI, epsR=epsR, **kwargs
+    )
+    assert_array_almost_equal(result, expected, decimal=7)
+
+
+@pytest.mark.parametrize("par", [(parord1)])
+def test_PrestackInversion_epsR_single_trace(par):
+    """Blocky single-trace inversion has no lateral smoothing term."""
+    data = np.random.normal(size=(par["nt"], ntheta)).astype(par["dtype"])
+    kwargs = dict(epsRL1=0.1, niter_outer=2, niter_inner=2)
+    scalar = PrestackInversion(data, theta, wav, epsR=0.4, **kwargs)
+    vector = PrestackInversion(data, theta, wav, epsR=[0.1, 0.4, 0.8], **kwargs)
+    assert_array_almost_equal(vector, scalar, decimal=7)
+
+
+@pytest.mark.parametrize("par", [(parord2)])
+@pytest.mark.parametrize("epsRL1", [None, 0.1])
+@pytest.mark.parametrize(
+    "engine", ["scipy", "pylops"] if backend == "numpy" else ["pylops"]
+)
+def test_PrestackInversion_epsR_uniform(par, epsRL1, engine):
+    """Uniform property weights reproduce scalar smoothing with either solver."""
+    data = np.random.normal(size=(par["nt"], ntheta, *par["spatdims"])).astype(
+        par["dtype"]
+    )
+    kwargs = (
+        dict(iter_lim=1000, atol=1e-11, btol=1e-11)
+        if engine == "scipy"
+        else dict(niter=1000, tol=1e-20)
+    )
+    kwargs.update(epsI=0.2, epsRL1=epsRL1, engine=engine)
+    if epsRL1 is not None:
+        kwargs.update(niter_outer=2, niter_inner=2)
+        if engine == "pylops":
+            # Split Bregman consumes tol for its outer loop. Pass it to CGLS too.
+            kwargs["kwargs_solver"] = dict(tol=kwargs["tol"])
+    scalar = PrestackInversion(data, theta, wav, epsR=0.4, **kwargs)
+    vector = PrestackInversion(data, theta, wav, epsR=(0.4,) * par["nm"], **kwargs)
+    assert_array_almost_equal(vector, scalar, decimal=6)
 
 
 @pytest.mark.parametrize("par", [(parord1), (parord2), (parord3)])
