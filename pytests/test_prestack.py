@@ -663,19 +663,25 @@ def test_PrestackInversion_epsR_single_trace(par):
 
 @pytest.mark.parametrize("par", [(parord2)])
 @pytest.mark.parametrize("epsRL1", [None, 0.1])
-def test_PrestackInversion_epsR_uniform(par, epsRL1):
+@pytest.mark.parametrize(
+    "engine", ["scipy", "pylops"] if backend == "numpy" else ["pylops"]
+)
+def test_PrestackInversion_epsR_uniform(par, epsRL1, engine):
     """Uniform property weights reproduce scalar smoothing with either solver."""
     data = np.random.normal(size=(par["nt"], ntheta, *par["spatdims"])).astype(
         par["dtype"]
     )
     kwargs = (
         dict(iter_lim=1000, atol=1e-11, btol=1e-11)
-        if backend == "numpy"
+        if engine == "scipy"
         else dict(niter=1000, tol=1e-20)
     )
-    kwargs.update(epsI=0.2, epsRL1=epsRL1)
+    kwargs.update(epsI=0.2, epsRL1=epsRL1, engine=engine)
     if epsRL1 is not None:
         kwargs.update(niter_outer=2, niter_inner=2)
+        if engine == "pylops":
+            # Split Bregman consumes tol for its outer loop. Pass it to CGLS too.
+            kwargs["kwargs_solver"] = dict(tol=kwargs["tol"])
     scalar = PrestackInversion(data, theta, wav, epsR=0.4, **kwargs)
     vector = PrestackInversion(data, theta, wav, epsR=(0.4,) * par["nm"], **kwargs)
     assert_array_almost_equal(vector, scalar, decimal=6)
