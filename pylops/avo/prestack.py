@@ -5,6 +5,7 @@ __all__ = [
 ]
 
 from collections.abc import Callable
+from math import sqrt
 from typing import Literal
 
 import numpy as np
@@ -379,7 +380,7 @@ def PrestackInversion(
     explicit: bool = False,
     simultaneous: bool = False,
     epsI: float | None = None,
-    epsR: float | None = None,
+    epsR: float | list[float] | tuple[float, ...] | None = None,
     dottest: bool = False,
     returnres: bool = False,
     epsRL1: float | None = None,
@@ -432,9 +433,11 @@ def PrestackInversion(
         Damping factor(s) for Tikhonov regularization term. If a list of
         :math:`n_{m}` elements is provided, the regularization term will have
         different strength for each elastic property
-    epsR : :obj:`float`, optional
-        Damping factor for additional Laplacian regularization term
-        acting on the time and spatial axes of each elastic property
+    epsR : :obj:`float`, :obj:`list` or :obj:`tuple`, optional
+        Smoothing weight for the time or spatial derivatives. Supply a scalar
+        for uniform smoothing or one weight per elastic property in model
+        order. With ``epsRL1``, these weights apply only to spatial smoothing
+        and have no effect on a single trace.
     dottest : :obj:`bool`, optional
         Apply dot-test
     returnres : :obj:`bool`, optional
@@ -470,8 +473,8 @@ def PrestackInversion(
     ValueError
         If ``data`` and ``m0`` do not have the same time and space axes
     ValueError
-        If ``epsI`` is a list whose size differs from the number of elastic
-        properties
+        If the number of weights in ``epsI`` or ``epsR`` differs from the number
+        of elastic properties
 
     Notes
     -----
@@ -664,6 +667,23 @@ def PrestackInversion(
                 # scalar damping is invariant to the model ordering
                 RegI = epsI * Identity(nt0 * nm * nspatprod)
 
+        # Weight the smoothing residuals in time-major order.
+        if isinstance(epsR, (list, tuple)):
+            if len(epsR) != nm:
+                msg = f"epsR must have one weight per elastic property, got {epsR}"
+                raise ValueError(msg)
+            # Split Bregman weights the squared norm, not the residual.
+            weights = epsR if epsRL1 is None else [sqrt(eps) for eps in epsR]
+            weight_op = Diagonal(
+                ncp.asarray(weights, dtype=PPop.dtype),
+                dims=(nt0, nm, nspatprod),
+                axis=1,
+                dtype=PPop.dtype,
+            )
+            epsR = 1.0
+        else:
+            weight_op = None
+
         if epsRL1 is None:
             # L2 inversion with spatial regularization
             if dims == 1:
@@ -672,6 +692,8 @@ def PrestackInversion(
                 Regop = Laplacian((nt0, nm, nx), axes=(0, 2), dtype=PPop.dtype)
             else:
                 Regop = Laplacian((nt0, nm, nx, ny), axes=(2, 3), dtype=PPop.dtype)
+            if weight_op is not None:
+                Regop = weight_op @ Regop
             if explicit:
                 Regop = Regop @ Top
             if epsI is None:
@@ -699,21 +721,21 @@ def PrestackInversion(
             else:
                 RegL1op = FirstDerivative((nt0, nm, nx, ny), axis=0, dtype=PPop.dtype)
                 RegL2op = Laplacian((nt0, nm, nx, ny), axes=(2, 3), dtype=PPop.dtype)
+            if weight_op is not None and RegL2op is not None:
+                RegL2op = weight_op @ RegL2op
             if explicit:
                 RegL1op = RegL1op @ Top
                 if RegL2op is not None:
                     RegL2op = RegL2op @ Top
-            if dims == 1:
-                if epsI is not None:
-                    RegL2op = (RegI,)
-                    epsR = (1,)
-            else:
-                if epsI is None:
-                    RegL2op = (RegL2op,)
-                    epsR = (epsR,)
-                else:
-                    RegL2op = (RegL2op, RegI)
-                    epsR = (epsR, 1)
+            # A single trace has no lateral derivative to penalize.
+            regs_l2: list[LinearOperator] = []
+            epsRL2s: list[float] = []
+            if RegL2op is not None:
+                regs_l2.append(RegL2op)
+                epsRL2s.append(epsR)
+            if epsI is not None:
+                regs_l2.append(RegI)
+                epsRL2s.append(1.0)
             epsRL1 = (epsRL1,)
             if "mu" in kwargs_solver.keys():
                 mu = kwargs_solver["mu"]
@@ -733,10 +755,10 @@ def PrestackInversion(
             minv = splitbregman(
                 PPop,
                 data.ravel(),
-                (RegL1op,),
-                RegsL2=RegL2op,
+                [RegL1op],
+                RegsL2=regs_l2 or None,
                 epsRL1s=epsRL1,
-                epsRL2s=epsR,
+                epsRL2s=epsRL2s or None,
                 mu=mu,
                 niter_outer=niter_outer,
                 niter_inner=niter_inner,

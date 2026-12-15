@@ -2,6 +2,8 @@ Changelog
 =========
 
 # 2.10.0
+* Allow a separate `epsR` smoothing weight for each elastic property in
+  `pylops.avo.prestack.PrestackInversion`
 * Added `pylops.LinearOperator.lipschitz` method to compute the Lipschitz constant
   (largest singular value) of an operator
 * Added `paired` to `pylops.waveeqprocessing.Kirchhoff` to model zero-offset /
