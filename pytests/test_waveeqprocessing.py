@@ -317,3 +317,66 @@ def test_MDC_1virtualsource_scipy(par, dtype):
     d = MDCop * mwav.ravel()
     d = d.reshape(nt2, parmod["ny"])
     assert d.dtype == dtype
+
+
+@pytest.mark.parametrize("twosided", [False, True])
+@pytest.mark.parametrize(
+    "ns, nr, nv, ndim_d",
+    [
+        (1, 1, 1, 2),
+        (1, 1, 1, 3),
+        (1, 1, 3, 3),
+        (4, 1, 1, 2),
+        (4, 1, 1, 3),
+        (4, 1, 3, 3),
+    ],
+)
+def test_MDD_unit_axes(ns, nr, nv, ndim_d, twosided):
+    """Inversion with a single source, receiver, or virtual source (with data of
+    one virtual source provided as 2- or 3-dimensional array)"""
+    nt, dt, dr = 33, 0.004, 2.0
+
+    # Decaying kernel and short model, such that their convolution does not wrap around
+    G = np.zeros((ns, nr, nt))
+    G[..., 0] = 1.0
+    G[..., 1:8] = 0.05 * np.random.normal(0, 1, (ns, nr, 7))
+    m = np.zeros((nr, nv, nt))
+    m[..., 2:10] = np.random.normal(0, 1, (nr, nv, 8))
+    d = np.zeros((ns, nv, nt))
+    for it in range(8):
+        d[..., it:] += dt * dr * np.einsum("sr,rvt->svt", G[..., it], m[..., : nt - it])
+    nt2 = 2 * nt - 1 if twosided else nt
+    d *= npp.sqrt(nt2)
+
+    solver_dict = (
+        dict(iter_lim=100, atol=1e-12, btol=1e-12)
+        if backend == "numpy"
+        else dict(niter=100, tol=1e-20)
+    )
+    minv = MDD(
+        G,
+        d[:, 0] if ndim_d == 2 else d,
+        dt=dt,
+        dr=dr,
+        twosided=twosided,
+        **solver_dict,
+    )
+    minv = minv.reshape(nr, nv, nt2)
+    assert_array_almost_equal(minv[..., -nt:], m, decimal=6)
+
+
+def test_MDD_causality_precond_one_sided(caplog):
+    """Warning when causality_precond is used with one-sided data"""
+    nt = 16
+    G = np.random.normal(0, 1, (4, 3, nt))
+    d = np.random.normal(0, 1, (4, 2, nt))
+    solver_dict = dict(iter_lim=2) if backend == "numpy" else dict(niter=2)
+
+    with caplog.at_level("WARNING", logger="pylops.waveeqprocessing.mdd"):
+        MDD(G, d, twosided=False, causality_precond=True, **solver_dict)
+    assert "causality_precond" in caplog.text
+    caplog.clear()
+
+    with caplog.at_level("WARNING", logger="pylops.waveeqprocessing.mdd"):
+        MDD(G, d, twosided=False, causality_precond=False, **solver_dict)
+    assert "causality_precond" not in caplog.text

@@ -114,6 +114,7 @@ bysource
 Candès
 cako
 cand
+caplog
 capsys
 causalintegration
 cbar
