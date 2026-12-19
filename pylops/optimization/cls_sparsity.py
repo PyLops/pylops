@@ -1509,7 +1509,7 @@ class ISTA(Solver):
 
     Notes
     -----
-    Solves the following synthesis problem for the operator
+    Solves the following *synthesis* problem for the operator
     :math:`\mathbf{Op}` and the data :math:`\mathbf{y}` and
     :math:`p=0, 0.5, 1`:
 
@@ -1517,7 +1517,7 @@ class ISTA(Solver):
         J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
             \frac{\epsilon}{2} \|\mathbf{x}\|_p
 
-    or the analysis problem:
+    or the *analysis* problem:
 
     .. math::
         J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
@@ -1526,15 +1526,15 @@ class ISTA(Solver):
     if ``SOp`` is provided. Note that in the first case, ``SOp`` should be
     assimilated in the modelling operator (i.e., ``Op=GOp * SOp``).
 
-    Here :math:`\|\mathbf{x}\|_0` is the number of non-zero elements of
+    Here, :math:`\|\mathbf{x}\|_0` is the number of non-zero elements of
     :math:`\mathbf{x}`, :math:`\|\mathbf{x}\|_1 = \sum_i |x_i|`, and
     :math:`\|\mathbf{x}\|_{1/2} = \frac{1}{2} \sum_i |x_i|^{1/2}`
-    (the half-thresholding rule with threshold :math:`\epsilon \alpha /2` is
-    the proximal operator of :math:`\frac{\epsilon \alpha}{4} \sum_i |x_i|^{1/2}`).
+    (note that the half-thresholding rule with threshold
+    :math:`\epsilon \alpha /2` is effectively the proximal operator
+    of :math:`\frac{\epsilon \alpha}{4} \sum_i |x_i|^{1/2}`).
 
     The Iterative Shrinkage-Thresholding Algorithms (ISTA) [1]_ is used.
-    This is a very simple iterative algorithm which
-    applies the following step:
+    This is a very simple iterative algorithm which applies the following step:
 
     .. math::
         \mathbf{x}^{(i+1)} = T_{(\epsilon \alpha /2, p)} \left(\mathbf{x}^{(i)} +
@@ -1555,19 +1555,20 @@ class ISTA(Solver):
     are also implemented: the damping factor is not used anymore an the
     threshold changes at every iteration based on the computed percentile.
 
-    When ``adaptive=True``, soft-thresholding is reweighted at every iteration
-    as in the reweighted :math:`\ell_1` minimization of [2]_: the threshold of
-    the :math:`j`-th element at iteration :math:`i+1` is multiplied by
+    For soft-thresholding, when ``adaptive=True``, the threshold is reweighted at
+    every iteration as in the reweighted :math:`\ell_1` minimization of [2]_: the
+    threshold of the :math:`j`-th element at iteration :math:`i+1` is multiplied by
     :math:`w_j = 1 / (|x_j^{(i)}| + \delta)`, where :math:`\delta` is
     ``adaptive_damp`` (unit weights are used at the first iteration). This is
-    a majorization-minimization scheme for the log-sum objective function
+    effectively a majorization-minimization scheme for the log-sum objective function:
 
     .. math::
         J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
             \frac{\epsilon}{2} \sum_j \log\left(1 + \frac{|x_j|}{\delta}\right)
 
     where :math:`x_j` is replaced by :math:`(\mathbf{SOp}^H\,\mathbf{x})_j` in
-    the analysis problem.
+    the analysis problem. Note that this is the actual objective function
+    reported in the cost history when ``adaptive=True``.
 
     .. [1] Daubechies, I., Defrise, M., and De Mol, C., “An iterative
        thresholding algorithm for linear inverse problems with a sparsity
@@ -2343,54 +2344,15 @@ class FISTA(ISTA):
 
     Notes
     -----
-    Solves the following synthesis problem for the operator
-    :math:`\mathbf{Op}` and the data :math:`\mathbf{y}` and
-    :math:`p=0, 0.5, 1`:
+    Solves the same problem described in the Notes section of :class:`ISTA`
+    using the Fast Iterative Shrinkage-Thresholding Algorithm (FISTA) [1]_.
 
-    .. math::
-        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \frac{\epsilon}{2} \|\mathbf{x}\|_p
-
-    or the analysis problem:
-
-    .. math::
-        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \frac{\epsilon}{2} \|\mathbf{SOp}^H\,\mathbf{x}\|_p
-
-    if ``SOp`` is provided. Note that in the first case, ``SOp`` should be
-    assimilated in the modelling operator (i.e., ``Op=GOp * SOp``).
-
-    Here :math:`\|\mathbf{x}\|_0` is the number of non-zero elements of
-    :math:`\mathbf{x}`, :math:`\|\mathbf{x}\|_1 = \sum_i |x_i|`, and
-    :math:`\|\mathbf{x}\|_{1/2} = \frac{1}{2} \sum_i |x_i|^{1/2}`
-    (the half-thresholding rule with threshold :math:`\epsilon \alpha /2` is
-    the proximal operator of :math:`\frac{\epsilon \alpha}{4} \sum_i |x_i|^{1/2}`).
-
-    The Fast Iterative Shrinkage-Thresholding Algorithm (FISTA) [1]_ is used.
-    This is a modified version of ISTA solver with improved convergence properties and limited additional computational cost.
-    Similarly to the ISTA solver, the choice of the thresholding algorithm to
-    apply at every iteration is based on the choice of :math:`p`.
-
-    When ``adaptive=True``, soft-thresholding is reweighted at every iteration
-    as in the reweighted :math:`\ell_1` minimization of [2]_: the threshold of
-    the :math:`j`-th element at iteration :math:`i+1` is multiplied by
-    :math:`w_j = 1 / (|x_j^{(i)}| + \delta)`, where :math:`\delta` is
-    ``adaptive_damp`` (unit weights are used at the first iteration). This is
-    a majorization-minimization scheme for the log-sum objective function
-
-    .. math::
-        J = \frac{1}{2}\|\mathbf{y} - \mathbf{Op}\,\mathbf{x}\|_2^2 +
-            \frac{\epsilon}{2} \sum_j \log\left(1 + \frac{|x_j|}{\delta}\right)
-
-    where :math:`x_j` is replaced by :math:`(\mathbf{SOp}^H\,\mathbf{x})_j` in
-    the analysis problem.
+    This is a modified version of the ISTA solver with improved convergence
+    properties and limited additional computational cost.
 
     .. [1] Beck, A., and Teboulle, M., “A Fast Iterative Shrinkage-Thresholding
        Algorithm for Linear Inverse Problems”, SIAM Journal on
        Imaging Sciences, vol. 2, pp. 183-202. 2009.
-    .. [2] Candès, E. J., Wakin, M. B., and Boyd, S. P., “Enhancing sparsity
-       by reweighted ℓ1 minimization”, Journal of Fourier Analysis and
-       Applications, vol. 14, pp. 877-905. 2008.
 
     """
 
