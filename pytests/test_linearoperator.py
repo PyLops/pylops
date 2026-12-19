@@ -683,9 +683,9 @@ def test_non_flattened_arrays(par):
     assert_array_equal(Y_S, (S @ D @ X_1d).reshape((*S.dimsd, -1)))
 
     with pylops.disabled_ndarray_multiplication():
-        with pytest.raises(ValueError, match="only be applied to 1D"):
+        with pytest.raises(ValueError, match="only be applied to 1d"):
             D @ x_nd
-        with pytest.raises(ValueError, match="only be applied to 1D"):
+        with pytest.raises(ValueError, match="only be applied to 1d"):
             D @ X_nd
 
 
