@@ -374,14 +374,15 @@ minv_dense_noisy = pylops.avo.prestack.PrestackInversion(
     dPPn, theta, wav, m0=mback, explicit=True, epsI=4e-2, simultaneous=False
 )
 
-# spatially regularized lop inversion with noisy data
+# Smooth density more strongly than the two velocities since the angle
+# gathers constrain density less well. The weights follow the model order.
 minv_lop_reg = pylops.avo.prestack.PrestackInversion(
     dPPn,
     theta,
     wav,
     m0=minv_dense_noisy,
     explicit=False,
-    epsR=1e1,
+    epsR=[10.0, 10.0, 15.0],
     **dict(damp=np.sqrt(1e-4), iter_lim=20),
 )
 
