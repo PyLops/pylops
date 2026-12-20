@@ -18,6 +18,8 @@ Changelog
 * `pylops.Diagonal` now raises an error for a single-element `diag`
 * Fixed use of `damp` in `pylops.optimization.cls_basic.CGLS` setup
 * Fixed print of `tol` in `pylops.optimization.cls_sparsity.IRLS`
+* Fixed an out-of-bounds error in linear `pylops.signalprocessing.Interp` when
+  `float16` or `float32` indices reach or exceed the last sample
 * Fixed cost of `pylops.optimization.cls_sparsity.ISTA` and
   `pylops.optimization.cls_sparsity.FISTA` to match the objective function in the Notes:
   data term at the current iterate, regularization term scaled by `eps/2`, computed on
