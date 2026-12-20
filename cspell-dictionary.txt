@@ -1374,6 +1374,8 @@ ylim
 yline
 ylocal
 ymask
+ymaskr
+ymasks
 ymatched
 ymatchedsparse
 ynmask
