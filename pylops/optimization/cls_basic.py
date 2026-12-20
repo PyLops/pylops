@@ -75,20 +75,10 @@ class CG(Solver):
     using conjugate gradient iterations [1]_, where :math:`\epsilon` is the damping
     coefficient.
 
-    When a preconditioner :math:`\mathbf{M}` is used, the search direction starts from
-    :math:`\mathbf{z}_0 = \mathbf{M}\mathbf{r}_0`. The step length and direction
-    update use :math:`\rho_k = \mathbf{r}_k^H\mathbf{z}_k`:
-
-    .. math::
-        \alpha_k = \frac{\rho_k}{\mathbf{c}_k^H(\mathbf{Op}+\epsilon\mathbf{I})\mathbf{c}_k},
-        \qquad
-        \beta_k = \frac{\rho_{k+1}}{\rho_k},
-        \qquad
-        \mathbf{c}_{k+1} = \mathbf{z}_{k+1}+\beta_k\mathbf{c}_k.
-
-    The preconditioner must be a fixed Hermitian positive-definite approximation
-    to the inverse of the damped operator. Residual costs and stopping criteria
-    continue to use the unpreconditioned residual.
+    When a preconditioner :math:`\mathbf{M}` is used, the step length and direction
+    update are weighted by the preconditioner. The preconditioner must be a fixed
+    Hermitian positive-definite approximation to the inverse of the damped operator.
+    Residual costs and stopping criteria continue to use the unpreconditioned residual.
 
     .. [1] Hestenes, M R., Stiefel, E., “Methods of Conjugate Gradients for Solving
        Linear Systems”, Journal of Research of the National Bureau of Standards.
