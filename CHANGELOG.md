@@ -44,6 +44,8 @@ Changelog
 * Fixed handling of `axes` in `pylops.signalprocessing.Convolve2D`,
   `pylops.signalprocessing.ConvolveND`, `pylops.Smoothing2D` and `pylops.SmoothingND`
   so that the filter axis order is preserved at every filter rank
+* Fixed sinc interpolation in `pylops.signalprocessing.Interp` for negative axes,
+  including the default last axis on multidimensional inputs
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`
