@@ -46,9 +46,8 @@ Changelog
 * Fixed handling of `axes` in `pylops.signalprocessing.Convolve2D`,
   `pylops.signalprocessing.ConvolveND`, `pylops.Smoothing2D` and `pylops.SmoothingND`
   so that the filter axis order is preserved at every filter rank
-* Fixed `pylops.signalprocessing.Fredholm1`, `pylops.waveeqprocessing.MDC`, and
-  `pylops.waveeqprocessing.MDD` for inputs with axes of length one (e.g., a single source
-  or receiver), which raised an error or, in rare cases, returned wrong results
+* Fixed `pylops.signalprocessing.Fredholm1` for inputs with axes of length one, which raised
+  an error and/or returned wrong results
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`
