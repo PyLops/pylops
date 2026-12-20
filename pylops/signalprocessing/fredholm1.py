@@ -13,9 +13,9 @@ class Fredholm1(LinearOperator):
 
     Implement a multi-dimensional Fredholm integral of first kind. Note that if
     the integral is two dimensional, this can be directly implemented using
-    :class:`pylops.basicoperators.MatrixMult`. A multi-dimensional
-    Fredholm integral can be performed as a :class:`pylops.basicoperators.BlockDiag`
-    operator of a series of :class:`pylops.basicoperators.MatrixMult`. However,
+    :class:`pylops.MatrixMult`. A multi-dimensional
+    Fredholm integral can be performed as a :class:`pylops.BlockDiag`
+    operator of a series of :class:`pylops.MatrixMult`. However,
     here we take advantage of the structure of the kernel and perform it in a
     more efficient manner.
 
@@ -123,13 +123,10 @@ class Fredholm1(LinearOperator):
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
-        x = x.squeeze()
         if self.usematmul:
-            if self.nz == 1:
-                x = x[..., ncp.newaxis]
             y = ncp.matmul(self.G, x)
         else:
-            y = ncp.squeeze(ncp.zeros((self.nsl, self.nx, self.nz), dtype=self.dtype))
+            y = ncp.zeros((self.nsl, self.nx, self.nz), dtype=self.dtype)
             for isl in range(self.nsl):
                 y = inplace_set(ncp.dot(self.G[isl], x[isl]), y, isl)
         return y
@@ -137,10 +134,7 @@ class Fredholm1(LinearOperator):
     @reshaped
     def _rmatvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
-        x = x.squeeze()
         if self.usematmul:
-            if self.nz == 1:
-                x = x[..., ncp.newaxis]
             if hasattr(self, "GT"):
                 y = ncp.matmul(self.GT, x)
             else:
@@ -150,7 +144,7 @@ class Fredholm1(LinearOperator):
                     .conj()
                 )
         else:
-            y = ncp.squeeze(ncp.zeros((self.nsl, self.ny, self.nz), dtype=self.dtype))
+            y = ncp.zeros((self.nsl, self.ny, self.nz), dtype=self.dtype)
             if hasattr(self, "GT"):
                 for isl in range(self.nsl):
                     y = inplace_set(ncp.dot(self.GT[isl], x[isl]), y, isl)
@@ -159,4 +153,4 @@ class Fredholm1(LinearOperator):
                     y = inplace_set(
                         ncp.dot(x[isl].T.conj(), self.G[isl]).T.conj(), y, isl
                     )
-        return y.ravel()
+        return y
