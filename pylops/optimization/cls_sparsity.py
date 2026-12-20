@@ -256,8 +256,8 @@ class IRLS(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         Whether the input data is a JAX array or not.
     r : :obj:`numpy.ndarray`
@@ -892,8 +892,8 @@ class OMP(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         Whether the input data is a JAX array or not.
     norms : :obj:`numpy.ndarray`
@@ -1435,8 +1435,8 @@ class ISTA(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         Whether the input data is a JAX array or not.
     Opmatvec : :obj:`callable`
@@ -2253,8 +2253,8 @@ class FISTA(ISTA):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         Whether the input data is a JAX array or not.
     Opmatvec : :obj:`callable`
@@ -2619,8 +2619,8 @@ class SPGL1(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
 
     Raises
     ------
@@ -2906,8 +2906,8 @@ class SplitBregman(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         Whether the input data is a JAX array or not.
     nregsL1 : :obj:`int`

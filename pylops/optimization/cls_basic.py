@@ -26,8 +26,9 @@ if TYPE_CHECKING:
 class CG(Solver):
     r"""Conjugate gradient
 
-    Solve a square system of equations given an operator ``Op`` and
-    data ``y`` using conjugate gradient iterations.
+    Solve a square system of equations given an Hermitian positive
+    definite operator ``Op`` and data ``y`` using conjugate
+    gradient iterations.
 
     Parameters
     ----------
@@ -38,8 +39,8 @@ class CG(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         True if the input data is a JAX array. Available only after
         ``setup`` is called and updated at each call to ``step``.
@@ -55,7 +56,12 @@ class CG(Solver):
         is called and updated at each call to ``step``.
     kold : :obj:`float`
         Inner product of the residual and preconditioned residual.
-        With the identity preconditioner this is the squared residual norm.
+        With the identity preconditioner this becomes the squared residual
+        norm and is equal to ``rnorm2``. Available only after ``setup``
+        is called and updated at each call to ``step``.
+    rnorm2 : :obj:`float`
+        Squared norm of the residual at previous iteration. Available
+        only after ``setup`` is called and updated at each call to ``step``.
     cost : :obj:`list`
         History of the L2 norm of the residual. Available only after
         ``setup`` is called and updated at each call to ``step``.
@@ -67,9 +73,9 @@ class CG(Solver):
     -----
     Solve the :math:`\mathbf{y} = (\mathbf{Op} + \epsilon\mathbf{I})\,\mathbf{x}` problem
     using conjugate gradient iterations [1]_, where :math:`\epsilon` is the damping
-    coefficient. The damped operator must be Hermitian positive definite.
+    coefficient.
 
-    With a preconditioner ``M``, the search direction starts from
+    When a preconditioner :math:`\mathbf{M}` is used, the search direction starts from
     :math:`\mathbf{z}_0 = \mathbf{M}\mathbf{r}_0`. The step length and direction
     update use :math:`\rho_k = \mathbf{r}_k^H\mathbf{z}_k`:
 
@@ -90,12 +96,11 @@ class CG(Solver):
 
     """
 
-    def _update_cost(self) -> None:
-        # Both stopping and cost use the original residual, regardless of M.
-        self._rnorm2 = (
-            self.ncp.abs(self.r.dot(self.r.conj())) if self.isprec else self.kold
+    def _compute_cost(self) -> None:
+        self.rnorm2 = (
+            self.ncp.abs(self.r.dot(self.r.conj())) if self.hasprec else self.kold
         )
-        self.cost.append(float(np.sqrt(self._rnorm2)))
+        self.cost.append(float(self.ncp.sqrt(self.rnorm2)))
 
     def _print_setup(self, xcomplex: bool = False) -> None:
         self._print_solver(nbar=55)
@@ -124,6 +129,9 @@ class CG(Solver):
     ) -> float:
         """Compute memory usage of the solver
 
+        .. note:: The memory required by the preconditioner ``M``
+        is not taken into account.
+
         Parameters
         ----------
         show : :obj:`bool`, optional
@@ -136,11 +144,6 @@ class CG(Solver):
         -------
         memuse : :obj:`float`
             Memory usage in bytes
-
-        Notes
-        -----
-        This estimate covers unpreconditioned CG. Storage and work arrays
-        allocated by a preconditioner are not included.
 
         """
         # Get number of bytes of dtype used in the solver
@@ -207,16 +210,6 @@ class CG(Solver):
             Initial guess of size :math:`[N \times 1]`
 
         """
-        self.isprec = M is not None
-        if M is None:
-            # LinearOperator imports this solver while pylops is initializing.
-            from pylops.basicoperators import Identity
-
-            M = Identity(self.Op.shape[1], dtype=self.Op.dtype)
-        elif M.shape != (self.Op.shape[1], self.Op.shape[1]):
-            msg = "M must have shape (Op.shape[1], Op.shape[1])"
-            raise ValueError(msg)
-        self.M = M
         self.y = y
         self.niter = niter
         self.damp = damp
@@ -225,6 +218,18 @@ class CG(Solver):
         self.ncp = get_array_module(y)
         self.isjax = get_module_name(self.ncp) == "jax"
         self._setpreallocate(preallocate)
+
+        # define preconditioner and check its shape
+        self.hasprec = M is not None
+        if M is None:
+            # to avoid circular imports, import Identity here
+            from pylops.basicoperators import Identity
+
+            M = Identity(self.Op.shape[1], dtype=self.Op.dtype)
+        elif M.shape != (self.Op.shape[1], self.Op.shape[1]):
+            msg = "M must have shape (Op.shape[1], Op.shape[1])"
+            raise ValueError(msg)
+        self.M = M
 
         # initialize solver
         if x0 is None:
@@ -243,7 +248,6 @@ class CG(Solver):
                     self.r = self.r - self.damp * x
                 else:
                     self.ncp.subtract(self.r, self.damp * x, out=self.r)
-        # Identity can return a view of r, which is updated in place.
         self.c = self.M.matvec(self.r).copy()
         self.kold = self.ncp.abs(self.r.dot(self.c.conj()))
 
@@ -253,7 +257,7 @@ class CG(Solver):
 
         # create variables to track the residual norm and iterations
         self.cost: list = []
-        self._update_cost()
+        self._compute_cost()
         self.iiter = 0
 
         # print setup
@@ -287,9 +291,9 @@ class CG(Solver):
             x += a * self.c
             self.r -= a * Opc
         else:
+            # use c1 as temporary variable for both x and r updates
             self.ncp.multiply(self.c, a, out=self.c1)
             self.ncp.add(x, self.c1, out=x)
-            # Opc may share storage with the search direction.
             self.ncp.multiply(Opc, a, out=self.c1)
             self.ncp.subtract(self.r, self.c1, out=self.r)
         z = self.M.matvec(self.r)
@@ -302,7 +306,7 @@ class CG(Solver):
             self.ncp.add(self.c, z, out=self.c)
         self.kold = k
         self.iiter += 1
-        self._update_cost()
+        self._compute_cost()
         if show:
             self._print_step(x)
         return x
@@ -340,7 +344,7 @@ class CG(Solver):
         if niter is None:
             msg = "`niter` must not be None"
             raise ValueError(msg)
-        while self.iiter < niter and self._rnorm2 > self.tol:
+        while self.iiter < niter and self.rnorm2 > self.tol:
             showstep = (
                 True
                 if show
@@ -462,8 +466,8 @@ class CGLS(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         True if the input data is a JAX array. Available only after
         ``setup`` is called and updated at each call to ``step``.
@@ -521,11 +525,11 @@ class CGLS(Solver):
 
         if self.niter is not None:
             strpar = (
-                f"damp = {np.sqrt(self.damp):10e}\ttol = {self.tol:10e}\t"
+                f"damp = {self.ncp.sqrt(self.damp):10e}\ttol = {self.tol:10e}\t"
                 f"niter = {self.niter}"
             )
         else:
-            strpar = f"damp = {np.sqrt(self.damp):10e}\ttol = {self.tol:10e}\t"
+            strpar = f"damp = {self.ncp.sqrt(self.damp):10e}\ttol = {self.tol:10e}\t"
         print(strpar)
         print("-" * 65 + "\n")
         if not xcomplex:
@@ -909,8 +913,8 @@ class LSQR(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         True if the input data is a JAX array. Available only after
         ``setup`` is called and updated at each call to ``step``.

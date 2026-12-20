@@ -34,8 +34,9 @@ def cg(
 ) -> tuple[NDArray, int, NDArray]:
     r"""Conjugate gradient
 
-    Solve a square system of equations given an operator ``Op`` and
-    data ``y`` using conjugate gradient iterations.
+    Solve a square system of equations given an Hermitian positive
+    definite operator ``Op`` and data ``y`` using conjugate
+    gradient iterations.
 
     Parameters
     ----------

@@ -405,6 +405,7 @@ hankel
 hanning
 hanningtaper
 hardthreshold
+hasprec
 haxes
 haxis
 haxisunitless
@@ -1227,6 +1228,7 @@ unblended
 uncentered
 unitless
 unitvector
+unpreconditioned
 unregularized
 unthesh
 Unthresholded
