@@ -26,8 +26,9 @@ if TYPE_CHECKING:
 class CG(Solver):
     r"""Conjugate gradient
 
-    Solve a square system of equations given an operator ``Op`` and
-    data ``y`` using conjugate gradient iterations.
+    Solve a square system of equations given an Hermitian positive
+    definite operator ``Op`` and data ``y`` using conjugate
+    gradient iterations.
 
     Parameters
     ----------
@@ -38,8 +39,8 @@ class CG(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         True if the input data is a JAX array. Available only after
         ``setup`` is called and updated at each call to ``step``.
@@ -54,6 +55,11 @@ class CG(Solver):
         solver when ``preallocate=True``. Available only after ``setup``
         is called and updated at each call to ``step``.
     kold : :obj:`float`
+        Inner product of the residual and preconditioned residual.
+        With the identity preconditioner this becomes the squared residual
+        norm and is equal to ``rnorm2``. Available only after ``setup``
+        is called and updated at each call to ``step``.
+    rnorm2 : :obj:`float`
         Squared norm of the residual at previous iteration. Available
         only after ``setup`` is called and updated at each call to ``step``.
     cost : :obj:`list`
@@ -69,11 +75,22 @@ class CG(Solver):
     using conjugate gradient iterations [1]_, where :math:`\epsilon` is the damping
     coefficient.
 
+    When a preconditioner :math:`\mathbf{M}` is used, the step length and direction
+    update are weighted by the preconditioner. The preconditioner must be a fixed
+    Hermitian positive-definite approximation to the inverse of the damped operator.
+    Residual costs and stopping criteria continue to use the unpreconditioned residual.
+
     .. [1] Hestenes, M R., Stiefel, E., “Methods of Conjugate Gradients for Solving
        Linear Systems”, Journal of Research of the National Bureau of Standards.
        vol. 49. 1952.
 
     """
+
+    def _compute_cost(self) -> None:
+        self.rnorm2 = (
+            self.ncp.abs(self.r.dot(self.r.conj())) if self.hasprec else self.kold
+        )
+        self.cost.append(float(self.ncp.sqrt(self.rnorm2)))
 
     def _print_setup(self, xcomplex: bool = False) -> None:
         self._print_solver(nbar=55)
@@ -101,6 +118,9 @@ class CG(Solver):
         unit: Tmemunit = "B",
     ) -> float:
         """Compute memory usage of the solver
+
+        .. note:: The memory required by the preconditioner ``M``
+        is not taken into account.
 
         Parameters
         ----------
@@ -139,6 +159,7 @@ class CG(Solver):
         tol: float = 1e-4,
         preallocate: bool = False,
         show: bool = False,
+        M: "LinearOperator | None" = None,
     ) -> NDArray:
         r"""Setup solver
 
@@ -166,6 +187,13 @@ class CG(Solver):
         show : :obj:`bool`, optional
             Display setup log
 
+        M : :obj:`pylops.LinearOperator`, optional
+            .. versionadded:: 2.10.0
+
+            Fixed Hermitian positive-definite preconditioner of size
+            :math:`[N \times N]`, approximating the inverse of
+            ``Op + damp * I``. Only its ``matvec`` is used.
+
         Returns
         -------
         x : :obj:`numpy.ndarray`
@@ -180,6 +208,18 @@ class CG(Solver):
         self.ncp = get_array_module(y)
         self.isjax = get_module_name(self.ncp) == "jax"
         self._setpreallocate(preallocate)
+
+        # define preconditioner and check its shape
+        self.hasprec = M is not None
+        if M is None:
+            # to avoid circular imports, import Identity here
+            from pylops.basicoperators import Identity
+
+            M = Identity(self.Op.shape[1], dtype=self.Op.dtype)
+        elif M.shape != (self.Op.shape[1], self.Op.shape[1]):
+            msg = "M must have shape (Op.shape[1], Op.shape[1])"
+            raise ValueError(msg)
+        self.M = M
 
         # initialize solver
         if x0 is None:
@@ -198,8 +238,8 @@ class CG(Solver):
                     self.r = self.r - self.damp * x
                 else:
                     self.ncp.subtract(self.r, self.damp * x, out=self.r)
-        self.c = self.r.copy()
-        self.kold = self.ncp.abs(self.r.dot(self.r.conj()))
+        self.c = self.M.matvec(self.r).copy()
+        self.kold = self.ncp.abs(self.r.dot(self.c.conj()))
 
         # initialize other internal variables
         if self.preallocate:
@@ -207,7 +247,7 @@ class CG(Solver):
 
         # create variables to track the residual norm and iterations
         self.cost: list = []
-        self.cost.append(float(np.sqrt(self.kold)))
+        self._compute_cost()
         self.iiter = 0
 
         # print setup
@@ -241,20 +281,22 @@ class CG(Solver):
             x += a * self.c
             self.r -= a * Opc
         else:
+            # use c1 as temporary variable for both x and r updates
             self.ncp.multiply(self.c, a, out=self.c1)
             self.ncp.add(x, self.c1, out=x)
-            self.ncp.multiply(Opc, a, out=Opc)
-            self.ncp.subtract(self.r, Opc, out=self.r)
-        k = self.ncp.abs(self.r.dot(self.r.conj()))
+            self.ncp.multiply(Opc, a, out=self.c1)
+            self.ncp.subtract(self.r, self.c1, out=self.r)
+        z = self.M.matvec(self.r)
+        k = self.ncp.abs(self.r.dot(z.conj()))
         b = k / self.kold
         if not self.preallocate:
-            self.c = self.r + b * self.c
+            self.c = z + b * self.c
         else:
             self.ncp.multiply(self.c, b, out=self.c)
-            self.ncp.add(self.c, self.r, out=self.c)
+            self.ncp.add(self.c, z, out=self.c)
         self.kold = k
         self.iiter += 1
-        self.cost.append(float(np.sqrt(self.kold)))
+        self._compute_cost()
         if show:
             self._print_step(x)
         return x
@@ -292,7 +334,7 @@ class CG(Solver):
         if niter is None:
             msg = "`niter` must not be None"
             raise ValueError(msg)
-        while self.iiter < niter and self.kold > self.tol:
+        while self.iiter < niter and self.rnorm2 > self.tol:
             showstep = (
                 True
                 if show
@@ -336,6 +378,7 @@ class CG(Solver):
         preallocate: bool = False,
         show: bool = False,
         itershow: tuple[int, int, int] = (10, 10, 10),
+        M: "LinearOperator | None" = None,
     ) -> tuple[NDArray, int, NDArray]:
         r"""Run entire solver
 
@@ -366,6 +409,13 @@ class CG(Solver):
             and every N3 steps in between where N1, N2, N3 are the
             three element of the list.
 
+        M : :obj:`pylops.LinearOperator`, optional
+            .. versionadded:: 2.10.0
+
+            Fixed Hermitian positive-definite preconditioner of size
+            :math:`[N \times N]`, approximating the inverse of
+            ``Op + damp * I``. Only its ``matvec`` is used.
+
         Returns
         -------
         x : :obj:`numpy.ndarray`
@@ -384,6 +434,7 @@ class CG(Solver):
             tol=tol,
             preallocate=preallocate,
             show=show,
+            M=M,
         )
         x = self.run(x, niter, show=show, itershow=itershow)
         self.finalize(show)
@@ -405,8 +456,8 @@ class CGLS(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         True if the input data is a JAX array. Available only after
         ``setup`` is called and updated at each call to ``step``.
@@ -464,11 +515,11 @@ class CGLS(Solver):
 
         if self.niter is not None:
             strpar = (
-                f"damp = {np.sqrt(self.damp):10e}\ttol = {self.tol:10e}\t"
+                f"damp = {self.ncp.sqrt(self.damp):10e}\ttol = {self.tol:10e}\t"
                 f"niter = {self.niter}"
             )
         else:
-            strpar = f"damp = {np.sqrt(self.damp):10e}\ttol = {self.tol:10e}\t"
+            strpar = f"damp = {self.ncp.sqrt(self.damp):10e}\ttol = {self.tol:10e}\t"
         print(strpar)
         print("-" * 65 + "\n")
         if not xcomplex:
@@ -852,8 +903,8 @@ class LSQR(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     isjax : :obj:`bool`
         True if the input data is a JAX array. Available only after
         ``setup`` is called and updated at each call to ``step``.

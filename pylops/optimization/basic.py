@@ -30,11 +30,13 @@ def cg(
     itershow: tuple[int, int, int] = (10, 10, 10),
     callback: Callable | None = None,
     preallocate: bool = False,
+    M: "LinearOperator | None" = None,
 ) -> tuple[NDArray, int, NDArray]:
     r"""Conjugate gradient
 
-    Solve a square system of equations given an operator ``Op`` and
-    data ``y`` using conjugate gradient iterations.
+    Solve a square system of equations given an Hermitian positive
+    definite operator ``Op`` and data ``y`` using conjugate
+    gradient iterations.
 
     Parameters
     ----------
@@ -73,6 +75,13 @@ def cg(
 
             Pre-allocate all variables used by the solver
 
+    M : :obj:`pylops.LinearOperator`, optional
+        .. versionadded:: 2.10.0
+
+        Fixed Hermitian positive-definite preconditioner of size
+        :math:`[N \times N]`, approximating the inverse of
+        ``Op + damp * I``. Only its ``matvec`` is used.
+
     Returns
     -------
     x : :obj:`numpy.ndarray`
@@ -108,6 +117,7 @@ def cg(
         show=show,
         itershow=itershow,
         preallocate=preallocate,
+        M=M,
     )
     return x, iiter, cost
 
