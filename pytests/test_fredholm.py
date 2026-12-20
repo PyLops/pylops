@@ -19,8 +19,8 @@ from pylops.utils import dottest
 
 par1 = {
     "nsl": 3,
-    "ny": 6,
-    "nx": 4,
+    "ny": 4,
+    "nx": 6,
     "nz": 5,
     "usematmul": True,
     "saveGt": True,
@@ -29,8 +29,8 @@ par1 = {
 }  # real, saved Gt
 par2 = {
     "nsl": 3,
-    "ny": 6,
-    "nx": 4,
+    "ny": 4,
+    "nx": 6,
     "nz": 5,
     "usematmul": True,
     "saveGt": False,
@@ -39,8 +39,8 @@ par2 = {
 }  # real, unsaved Gt
 par3 = {
     "nsl": 3,
-    "ny": 6,
-    "nx": 4,
+    "ny": 4,
+    "nx": 6,
     "nz": 5,
     "usematmul": False,
     "saveGt": True,
@@ -49,8 +49,8 @@ par3 = {
 }  # complex, saved Gt
 par4 = {
     "nsl": 3,
-    "ny": 6,
-    "nx": 4,
+    "ny": 4,
+    "nx": 6,
     "nz": 5,
     "usematmul": False,
     "saveGt": False,
@@ -59,8 +59,8 @@ par4 = {
 }  # complex, unsaved Gt
 par5 = {
     "nsl": 3,
-    "ny": 6,
-    "nx": 4,
+    "ny": 4,
+    "nx": 6,
     "nz": 1,
     "usematmul": True,
     "saveGt": True,
@@ -69,8 +69,8 @@ par5 = {
 }  # real, saved Gt, nz=1
 par6 = {
     "nsl": 3,
-    "ny": 6,
-    "nx": 4,
+    "ny": 4,
+    "nx": 6,
     "nz": 1,
     "usematmul": True,
     "saveGt": False,
@@ -153,17 +153,14 @@ par13 = {
 def test_Fredholm1(par):
     """Dot-test and inversion for Fredholm1 operator"""
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
-
-    _F = (
-        np.arange(par["nsl"] * par["nx"] * par["ny"])
-        .reshape(par["nsl"], par["nx"], par["ny"])
-        .astype(dtype)
+    shape_F = (par["nsl"], par["nx"], par["ny"])
+    shape_x = (par["nsl"], par["ny"], par["nz"])
+    F, x = (
+        (
+            np.random.normal(0, 1, shape) + par["imag"] * np.random.normal(0, 1, shape)
+        ).astype(par["dtype"])
+        for shape in (shape_F, shape_x)
     )
-    F = _F - par["imag"] * _F
-
-    x = np.ones((par["nsl"], par["ny"], par["nz"]), dtype=dtype) + par[
-        "imag"
-    ] * np.ones((par["nsl"], par["ny"], par["nz"]), dtype=dtype)
 
     Fop = Fredholm1(
         F,
@@ -188,15 +185,15 @@ def test_Fredholm1(par):
 
     xlsqr = lsqr(
         Fop,
-        Fop * x.ravel(),
-        x0=np.zeros_like(x),
+        y,
+        x0=np.zeros_like(x).ravel(),
         damp=1e-20,
         niter=30,
         atol=1e-8,
         btol=1e-8,
         show=0,
     )[0]
-    xlsqr = xlsqr.reshape(par["nsl"], par["ny"], par["nz"])
+    xlsqr = xlsqr.reshape(shape_x)
     assert_array_almost_equal(x, xlsqr, decimal=3)
 
 
@@ -221,18 +218,19 @@ def test_Fredholm1(par):
 def test_Fredholm1_einsum(par):
     """Dot-test and comparison of Fredholm1 forward and adjoint with einsum,
     including axes of length one"""
-    shape_G = (par["nsl"], par["nx"], par["ny"])
+    dtype = np.empty(0, dtype=par["dtype"]).real.dtype
+    shape_F = (par["nsl"], par["nx"], par["ny"])
     shape_x = (par["nsl"], par["ny"], par["nz"])
     shape_y = (par["nsl"], par["nx"], par["nz"])
-    G, x, y = (
+    F, x, y = (
         (
             np.random.normal(0, 1, shape) + par["imag"] * np.random.normal(0, 1, shape)
         ).astype(par["dtype"])
-        for shape in (shape_G, shape_x, shape_y)
+        for shape in (shape_F, shape_x, shape_y)
     )
 
     Fop = Fredholm1(
-        G,
+        F,
         nz=par["nz"],
         saveGt=par["saveGt"],
         usematmul=par["usematmul"],
@@ -243,12 +241,12 @@ def test_Fredholm1_einsum(par):
         par["nsl"] * par["nx"] * par["nz"],
         par["nsl"] * par["ny"] * par["nz"],
         complexflag=0 if par["imag"] == 0 else 3,
-        rtol=1e-4,
+        rtol=1e-4 if dtype == np.float32 else 1e-6,
         backend=backend,
     )
     assert_array_almost_equal(
-        Fop @ x.ravel(), np.einsum("kxy,kyz->kxz", G, x).ravel(), decimal=4
+        Fop @ x.ravel(), np.einsum("kxy,kyz->kxz", F, x).ravel(), decimal=4
     )
     assert_array_almost_equal(
-        Fop.H @ y.ravel(), np.einsum("kxy,kxz->kyz", G.conj(), y).ravel(), decimal=4
+        Fop.H @ y.ravel(), np.einsum("kxy,kxz->kyz", F.conj(), y).ravel(), decimal=4
     )
