@@ -16,6 +16,8 @@ Changelog
   `pylops.signalprocessing.NonStationaryConvolve3D` and
   `pylops.signalprocessing.NonStationaryFilters2D`
 * `pylops.Diagonal` now raises an error for a single-element `diag`
+* `pylops.waveeqprocessing.MDD` now warns when `causality_precond=True` is used with
+  `twosided=False`, where it has no effect
 * Fixed use of `damp` in `pylops.optimization.cls_basic.CGLS` setup
 * Fixed print of `tol` in `pylops.optimization.cls_sparsity.IRLS`
 * Fixed cost of `pylops.optimization.cls_sparsity.ISTA` and
@@ -46,6 +48,8 @@ Changelog
   so that the filter axis order is preserved at every filter rank
 * Fixed sinc interpolation in `pylops.signalprocessing.Interp` for negative axes,
   including the default last axis on multidimensional inputs
+* Fixed `pylops.signalprocessing.Fredholm1` for inputs with axes of length one, which raised
+  an error and/or returned wrong results
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`

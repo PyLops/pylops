@@ -321,7 +321,8 @@ def MDD(
         (``False``)- operator and data are already provided with both positive
         and negative sides. To be used only with ``twosided=True``.
     causality_precond : :obj:`bool`, optional
-        Apply causality mask (``True``) or not (``False``)
+        Apply causality mask (``True``) or not (``False``). To be used only with
+        ``twosided=True``; ignored otherwise, as the model has no negative times
     smooth_precond : :obj:`int`, optional
         Length of smoothing to apply to causality preconditioner
     adjoint : :obj:`bool`, optional
@@ -394,6 +395,9 @@ def MDD(
     """
     ncp = get_array_module(d)
 
+    if causality_precond and not twosided:
+        logger.warning("causality_precond is ignored when twosided=False")
+
     ns, nr, nt = G.shape
     if len(d.shape) == 2:
         nv = 1
@@ -419,7 +423,7 @@ def MDD(
     if twosided and add_negative:
         G = ncp.concatenate((ncp.zeros((ns, nr, nt - 1), dtype=G.dtype), G), axis=-1)
         d = ncp.concatenate(
-            (ncp.squeeze(ncp.zeros((ns, nv, nt - 1), dtype=d.dtype)), d), axis=-1
+            (ncp.zeros((*d.shape[:-1], nt - 1), dtype=d.dtype), d), axis=-1
         )
     # Bring kernel to frequency domain
     Gfft = ncp.fft.rfft(G, nt2, axis=-1)
