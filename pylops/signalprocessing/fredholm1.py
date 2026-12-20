@@ -13,9 +13,9 @@ class Fredholm1(LinearOperator):
 
     Implement a multi-dimensional Fredholm integral of first kind. Note that if
     the integral is two dimensional, this can be directly implemented using
-    :class:`pylops.basicoperators.MatrixMult`. A multi-dimensional
-    Fredholm integral can be performed as a :class:`pylops.basicoperators.BlockDiag`
-    operator of a series of :class:`pylops.basicoperators.MatrixMult`. However,
+    :class:`pylops.MatrixMult`. A multi-dimensional
+    Fredholm integral can be performed as a :class:`pylops.BlockDiag`
+    operator of a series of :class:`pylops.MatrixMult`. However,
     here we take advantage of the structure of the kernel and perform it in a
     more efficient manner.
 
