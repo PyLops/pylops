@@ -148,6 +148,25 @@ def test_sincinterp(tol):
     assert_array_almost_equal(xsub[20:-20], y, decimal=1)
 
 
+@pytest.mark.parametrize("par", [par5, par6])
+@pytest.mark.parametrize("tol", [None, 1e-2])
+def test_Interp_sinc_default_axis(par: InterpolationTestParameters, tol):
+    """Sample each row independently along the default last axis."""
+    dims = (par.x_num, par.t_num)
+    x = np.random.normal(size=dims) + par.imag * np.random.normal(size=dims)
+    nsub = int(np.round(par.t_num * SUBSAMPLING_PERCENTAGE))
+    iava = np.sort(np.random.permutation(par.t_num)[:nsub])
+    op, _ = Interp(dims, iava, kind=par.kind, tol=tol, dtype=x.dtype)
+    assert dottest(
+        op,
+        par.x_num * nsub,
+        par.x_num * par.t_num,
+        complexflag=0 if par.imag == 0 else 3,
+        backend=backend,
+    )
+    assert_array_almost_equal(op * x, x[:, iava])
+
+
 @pytest.mark.parametrize(
     "par",
     [

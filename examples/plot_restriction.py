@@ -134,3 +134,11 @@ axs[2].imshow(ymask.T, cmap="gray")
 axs[2].set_title("Masked model")
 axs[2].axis("tight")
 plt.tight_layout()
+
+###############################################################################
+# By default, interpolation acts along the last axis. Here we use sinc
+# interpolation to sample each trace at the same fractional time indices.
+it = np.arange(0.5, nt - 1, 2)
+SIop, _ = pylops.signalprocessing.Interp(x.shape, it, kind="sinc")
+ysi = SIop * x
+print("Interpolated traces:", ysi.shape)
