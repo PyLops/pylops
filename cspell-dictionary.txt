@@ -159,12 +159,14 @@ cosangle
 cosinesqrt
 cosinesquare
 cosinetaper
+costcg
 costdata
 costf
 costi
 costmp
 costo
 costomp
+costpcg
 costreg
 costtot
 cres
@@ -587,6 +589,7 @@ linestyles
 lmax
 lmin
 lobpcg
+logspace
 lowpass
 lrop
 lskopintseva
@@ -747,6 +750,7 @@ noxcheck
 npad
 npars
 npaxis
+npcg
 npoint
 npoints
 nprocnew
@@ -1335,6 +1339,7 @@ xnest
 xnorm
 xold
 xomp
+xpcg
 xprec
 xrec
 xrefnd
