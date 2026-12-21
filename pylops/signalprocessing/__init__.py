@@ -19,6 +19,7 @@ A list of operators present in pylops.signalprocessing:
     InterpCubicSpline               Cubic Spline Interpolation operator.
     Bilinear                        Bilinear interpolation operator.
     Downsample2D                    2D downsampling operator.
+    Demosaicing                     Bayer demosaicing operator.
     FFT                             One dimensional Fast-Fourier Transform.
     FFT2D                           Two dimensional Fast-Fourier Transform.
     FFTND                           N-dimensional Fast-Fourier Transform.
@@ -64,6 +65,7 @@ from .interp import *
 from .interpspline import *
 from .bilinear import *
 from .downsample2d import *
+from .demosaicing import *
 from .radon2d import *
 from .radon3d import *
 from .fourierradon2d import *

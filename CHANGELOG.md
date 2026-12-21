@@ -2,6 +2,8 @@ Changelog
 =========
 
 # 2.10.0
+* Added `pylops.signalprocessing.Demosaicing` operator to model the sampling of a
+  colour image by a Bayer colour filter array
 * Added an optional inverse preconditioner `M` to `pylops.optimization.basic.cg`
   and `pylops.optimization.cls_basic.CG`
 * Added `pylops.LinearOperator.lipschitz` method to compute the Lipschitz constant
