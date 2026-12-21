@@ -11,7 +11,6 @@ else:
 
     backend = "numpy"
 
-import numpy as npp
 import pytest
 
 from pylops.signalprocessing import Demosaicing
@@ -51,7 +50,7 @@ def test_Demosaicing(par, pattern):
     )
 
     # exactly one colour per pixel
-    assert npp.all(npp.asarray(Dop.mask).sum(axis=0) == 1)
+    assert np.all(np.asarray(Dop.mask).sum(axis=0) == 1)
 
     # adjoint of the forward is a projection onto the sampled colours
     x = np.random.normal(0, 1, (3, par["ny"], par["nx"])).astype(par["dtype"]) + par[
