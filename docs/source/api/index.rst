@@ -104,6 +104,7 @@ Signal processing
     InterpCubicSpline
     Bilinear
     Downsample2D
+    Demosaicing
     FFT
     FFT2D
     FFTND

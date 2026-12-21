@@ -429,6 +429,10 @@ Signal processing:
      - |:white_check_mark:|
      - |:white_check_mark:|
      - |:red_circle:|
+   * - :class:`pylops.signalprocessing.Demosaicing`
+     - |:white_check_mark:|
+     - |:white_check_mark:|
+     - |:white_check_mark:|
    * - :class:`pylops.signalprocessing.FFT`
      - |:white_check_mark:|
      - |:white_check_mark:|
