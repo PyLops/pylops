@@ -82,9 +82,9 @@ class Kirchhoff(LinearOperator):
         :math:`\lbrack (n_y) n_x n_z \times n_s \rbrack` and :math:`\lbrack (n_y) n_x n_z \times n_r \rbrack`
         or traveltime table of size :math:`\lbrack (n_y) n_x n_z \times n_s n_r \rbrack`
         (for ``paired=False``) or :math:`\lbrack (n_y) n_x n_z \times n_s \rbrack` (for ``paired=True``)
-        (to be provided if ``mode='byot'``). Note that the latter approach is recommended as less memory demanding
-        than the former. Moreover, ``mode='dynamic'`` and ``engine='cuda'`` are only possible when traveltimes are
-        provided in the latter form.
+        (to be provided if ``mode='byot'``). Note that the former approach (pair of tables) is recommended as less
+        memory demanding than the latter. Moreover, ``dynamic=True`` and ``engine='cuda'`` are only possible when
+        traveltimes are provided as a pair of tables.
     amp : :obj:`numpy.ndarray`, optional
         .. versionadded:: 2.0.0
 
