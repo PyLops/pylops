@@ -12,6 +12,9 @@ else:
     from scipy.sparse import rand
 
     backend = "numpy"
+from contextlib import contextmanager
+from types import SimpleNamespace
+
 import numpy as npp
 import pytest
 
@@ -31,6 +34,7 @@ from pylops.basicoperators import (
     Zero,
 )
 from pylops.optimization.basic import lsqr
+from pylops.utils import backend as backend_module
 from pylops.utils import dottest
 
 par1 = {"ny": 11, "nx": 11, "imag": 0, "dtype": "float64"}  # square real
@@ -913,3 +917,56 @@ def test_ToCupy(par):
     assert xadj.dtype == par["dtype"]
     assert_array_equal(x, xadj)
     assert_array_equal(y, np.asarray(x))
+
+
+@pytest.mark.parametrize("par", [(par1), (par2s), (par1j), (par3)])
+@pytest.mark.parametrize("device", [None, 0])
+def test_ToCupy_device(par, device):
+    """Forward and adjoint for ToCupy operator with NumPy input and chosen device"""
+    dtype = npp.empty(0, dtype=par["dtype"]).real.dtype
+
+    Top = ToCupy(par["nx"], dtype=par["dtype"], device=device)
+
+    x = npp.random.randn(par["nx"]).astype(dtype) + par["imag"] * npp.random.randn(
+        par["nx"]
+    ).astype(dtype)
+    y = Top * x
+    xadj = Top.H * y
+    if backend == "cupy":
+        assert y.device.id == 0
+    assert y.dtype == par["dtype"]
+    assert xadj.dtype == par["dtype"]
+    assert_array_equal(y, np.asarray(x))
+    assert_array_equal(xadj, x)
+
+
+@pytest.mark.parametrize("par", [(par1), (par1j)])
+@pytest.mark.parametrize("device", [None, 0, 1])
+def test_ToCupy_device_context(par, device, monkeypatch):
+    """Array is transferred within the context of the chosen device (if any)"""
+    current, used = [None], []
+
+    @contextmanager
+    def fake_device(dev):
+        current.append(dev)
+        yield
+        current.pop()
+
+    def fake_asarray(arr):
+        used.append(current[-1])
+        return npp.asarray(arr)
+
+    # CuPy stand-in, to be able to select a device that may not be available
+    fake_cp = SimpleNamespace(
+        get_array_module=lambda *args: npp,
+        asarray=fake_asarray,
+        cuda=SimpleNamespace(Device=fake_device),
+    )
+    monkeypatch.setattr(backend_module.deps, "cupy_enabled", True)
+    monkeypatch.setattr(backend_module, "cp", fake_cp, raising=False)
+
+    Top = ToCupy(par["nx"], dtype=par["dtype"], device=device)
+    x = npp.random.randn(par["nx"]) + par["imag"] * npp.random.randn(par["nx"])
+    y = Top * x
+    npp.testing.assert_array_equal(y, x)
+    assert used == [device]

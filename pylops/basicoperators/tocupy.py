@@ -23,6 +23,12 @@ class ToCupy(LinearOperator):
         Type of elements in input array.
     name : :obj:`str`, optional
         Name of operator (to be used by :func:`pylops.utils.describe.describe`)
+    device : :obj:`int`, optional
+        .. versionadded:: 2.10.0
+
+        ID of the device where NumPy arrays are moved to in forward mode. If
+        ``None``, the current CuPy device is used. CuPy arrays are left in the
+        device they are in. Ignored when CuPy is not available.
 
     Attributes
     ----------
@@ -52,12 +58,14 @@ class ToCupy(LinearOperator):
         dims: int | InputDimsLike,
         dtype: DTypeLike = "float64",
         name: str = "C",
+        device: int | None = None,
     ) -> None:
+        self.device = device
         dims = _value_or_sized_to_tuple(dims)
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dims, name=name)
 
     def _matvec(self, x: NDArray) -> NDArray:
-        return to_cupy(x)
+        return to_cupy(x, device=self.device)
 
     def _rmatvec(self, x: NDArray) -> NDArray:
         return to_numpy(x)
