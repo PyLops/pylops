@@ -29,6 +29,12 @@ pars_hutchpp = [
     for sampler in SAMPLERS[:-1]
 ]
 
+pars_hutchpp_complex = [
+    {"n": 100, "dtype": dtype, "sampler": sampler}
+    for dtype in ["complex64", "complex128"]
+    for sampler in SAMPLERS[:-1]
+]
+
 pars_rayleigh_identity = [
     {"n": 4, "neval": 10, "batch_size": 4, "dtype": dtype} for dtype in DTYPES
 ]
@@ -100,6 +106,27 @@ def test_trace_hutchpp(par):
     )
     assert to_numpy(trace_est).dtype == npp.dtype(dtype)
     assert_almost_equal(trace_true, trace_est, decimal=5)
+
+
+@pytest.mark.parametrize("par", pars_hutchpp_complex)
+def test_trace_hutchpp_complex(par):
+    """Test Hutch++ estimator with complex-valued operators."""
+    n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
+
+    A = (np.random.randn(n, n) + 1j * np.random.randn(n, n)).astype(dtype)
+    Aop = MatrixMult(A, dtype=dtype)
+
+    trace_true = npp.trace(to_numpy(A))
+
+    # The sketch spans the full space here, so only roundoff remains
+    trace_est = Aop.trace(
+        neval=10 * n,
+        method="hutch++",
+        sampler=sampler,
+        backend=backend,
+    )
+    assert to_numpy(trace_est).dtype == npp.dtype(dtype)
+    npp.testing.assert_allclose(to_numpy(trace_est), trace_true, rtol=1e-3, atol=1e-3)
 
 
 @pytest.mark.parametrize("par", pars_hutchpp)
