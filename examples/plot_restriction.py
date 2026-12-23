@@ -59,9 +59,11 @@ NNop, iavann = pylops.signalprocessing.Interp(
     kind="nearest",
     dtype="float64",
 )
+# Linear interpolation clips single-precision positions at the right boundary
+# to just below the last sample. The corrected positions are in iavali.
 LIop, iavali = pylops.signalprocessing.Interp(
     nt,
-    iava + 0.4,
+    (iava + 0.4).astype(np.float32),
     kind="linear",
     dtype="float64",
 )

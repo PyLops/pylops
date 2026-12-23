@@ -46,10 +46,9 @@ def _clip_iava_above_last_sample_index(
             stacklevel=2,
         )
 
-        # NOTE: ``numpy.nextafter(x, -np.inf)`` gives the closest float-value that is
-        #       less than ``x``, i.e., this logic clips ``iava`` to the highest possible
-        #       value that is still below the last sample
-        iava = iava.copy()  # to avoid silent input mutation
+        # Keep the copy at least as precise as nextafter's result. Storing it
+        # in float16 or float32 would round it back up to the last index.
+        iava = iava.astype(np.result_type(iava.dtype, np.float64), copy=True)
         iava[np.where(outside)] = np.nextafter(last_sample_index, -np.inf)
 
     _ensure_iava_is_unique(iava=iava)
