@@ -236,7 +236,7 @@ def trace_hutchpp(
            from sub-Gaussian distributions.
         2. Compute reduced QR decomposition of :math:`\mathbf{Op}\,\mathbf{S}`,
            retaining only :math:`\mathbf{Q}`.
-        3. Return :math:`\operatorname{tr}(\mathbf{Q}^T\,\mathbf{Op}\,\mathbf{Q}) + \frac{1}{\lfloor k/3\rfloor}\operatorname{tr}\left(\mathbf{G}^T(\mathbf{I} - \mathbf{Q}\mathbf{Q}^T)\,\mathbf{Op}\,(\mathbf{I} - \mathbf{Q}\mathbf{Q}^T)\mathbf{G}\right)`
+        3. Return :math:`\operatorname{tr}(\mathbf{Q}^H\,\mathbf{Op}\,\mathbf{Q}) + \frac{1}{\lfloor k/3\rfloor}\operatorname{tr}\left(\mathbf{G}^T(\mathbf{I} - \mathbf{Q}\mathbf{Q}^H)\,\mathbf{Op}\,(\mathbf{I} - \mathbf{Q}\mathbf{Q}^H)\mathbf{G}\right)`
 
     Use the Rademacher sampler unless you know what you are doing.
 
@@ -277,10 +277,13 @@ def trace_hutchpp(
 
     Q, _ = ncp.linalg.qr(Op @ S)
     del S
-    G = G - Q @ (Q.T @ G)
+    # Q (and therefore the deflated G) is complex-valued for complex
+    # operators: use the conjugate transpose to project onto its range
+    QH = Q.conj().T
+    G = G - Q @ (QH @ G)
 
     trace = ncp.zeros(1, dtype=Op.dtype)
-    trace += ncp.trace(Q.T @ (Op @ Q)) + ncp.trace(G.T @ (Op @ G)) / batch
+    trace += ncp.trace(QH @ (Op @ Q)) + ncp.trace(G.conj().T @ (Op @ G)) / batch
     return trace[0]
 
 

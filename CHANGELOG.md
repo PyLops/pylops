@@ -24,6 +24,9 @@ Changelog
   `twosided=False`, where it has no effect
 * Fixed use of `damp` in `pylops.optimization.cls_basic.CGLS` setup
 * Fixed print of `tol` in `pylops.optimization.cls_sparsity.IRLS`
+* Fixed `pylops.utils.trace_hutchpp` (and `pylops.LinearOperator.trace` with
+  `method="hutch++"`) for complex-valued operators, where the transpose instead of the
+  conjugate transpose of the range basis was used and the estimate was incorrect
 * Fixed cost of `pylops.optimization.cls_sparsity.ISTA` and
   `pylops.optimization.cls_sparsity.FISTA` to match the objective function in the Notes:
   data term at the current iterate, regularization term scaled by `eps/2`, computed on
