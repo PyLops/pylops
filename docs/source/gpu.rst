@@ -138,7 +138,8 @@ operator within two :class:`pylops.ToCupy` operators, we are
 able to tell PyLops to transfer to the GPU only the part of the model vector
 required by a given operator and transfer back the output to the  CPU before
 forming the combine output vector (i.e., the output vector of the
-:class:`pylops.BlockDiag`).
+:class:`pylops.BlockDiag`). By default, arrays are moved to the current CuPy device;
+a different one can be selected via the ``device`` parameter of :class:`pylops.ToCupy`.
 
 .. image:: _static/numpy_cupy_bd_diagram.png
    :width: 1000

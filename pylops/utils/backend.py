@@ -636,13 +636,19 @@ def get_real_dtype(dtype: DTypeLike) -> DTypeLike:
     return np.real(np.ones(1, dtype)).dtype
 
 
-def to_cupy(x: ArrayLike) -> ArrayLike:
+def to_cupy(x: ArrayLike, device: int | None = None) -> ArrayLike:
     """Convert x to cupy array if cupy is available
 
     Parameters
     ----------
     x : :obj:`numpy.ndarray`, :obj:`cupy.ndarray` or :obj:`jax.Array`
         Array to evaluate
+    device : :obj:`int`, optional
+        .. versionadded:: 2.10.0
+
+        ID of the device where the array is moved to. If ``None``, the current
+        CuPy device is used. CuPy arrays are returned as they are, irrespective
+        of the device they are in.
 
     Returns
     -------
@@ -652,7 +658,11 @@ def to_cupy(x: ArrayLike) -> ArrayLike:
     """
     if deps.cupy_enabled:
         if cp.get_array_module(x) != cp:
-            x = cp.asarray(x)
+            if device is None:
+                x = cp.asarray(x)
+            else:
+                with cp.cuda.Device(device):
+                    x = cp.asarray(x)
     return x
 
 

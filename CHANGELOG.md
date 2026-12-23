@@ -15,6 +15,8 @@ Changelog
 * Added `adaptive` and `adaptive_damp` to `pylops.optimization.cls_sparsity.ISTA`,
   `pylops.optimization.cls_sparsity.FISTA`, `pylops.optimization.sparsity.ista` and
   `pylops.optimization.sparsity.fista` for reweighted (log-sum) soft-thresholding
+* Added `device` to `pylops.ToCupy` and `pylops.utils.backend.to_cupy` to choose the
+  device where the array is moved to
 * Fall back to numpy (with a warning) when `engine="numba"` is requested but numba is
   not installed in `pylops.Spread`, `pylops.signalprocessing.NonStationaryConvolve2D`,
   `pylops.signalprocessing.NonStationaryConvolve3D` and
