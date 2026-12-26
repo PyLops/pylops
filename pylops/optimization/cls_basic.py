@@ -1433,7 +1433,7 @@ class LSQR(Solver):
 
         """
         niter = self.niter if niter is None else niter
-        while self.iiter < niter and self.istop == 0:
+        while self.iiter < niter and self.istop == 0 and self.arnorm != 0:
             showstep = (
                 True
                 if show

@@ -619,6 +619,20 @@ def test_lsqr(par, preallocate):
     assert_array_almost_equal(x, xinv, decimal=4)
 
 
+@pytest.mark.parametrize("par", [(par1), (par3), (par1j), (par3j)])
+@pytest.mark.parametrize("preallocate", [False, True])
+def test_lsqr_zero_data(par, preallocate):
+    """LSQR with zero data"""
+    A = np.random.normal(0, 10, (par["ny"], par["nx"])) + par[
+        "imag"
+    ] * np.random.normal(0, 10, (par["ny"], par["nx"]))
+    Aop = MatrixMult(A, dtype=par["dtype"])
+
+    y = np.zeros(par["ny"], dtype=par["dtype"])
+    xinv = lsqr(Aop, y, niter=par["nx"], preallocate=preallocate)[0]
+    assert_array_almost_equal(xinv, np.zeros(par["nx"]))
+
+
 @pytest.mark.parametrize(
     "par", [(par1), (par2), (par3), (par4), (par1j), (par2j), (par3j), (par3j)]
 )
