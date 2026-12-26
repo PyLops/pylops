@@ -14,6 +14,7 @@ else:
     backend = "numpy"
 import numpy as npp
 import pytest
+from scipy.sparse import dok_matrix, lil_matrix
 
 from pylops.basicoperators import (
     Conj,
@@ -226,6 +227,28 @@ def test_MatrixMult_sparse(par):
     )[0]
     assert y.dtype == par["dtype"]
     assert_array_almost_equal(x, xlsqr, decimal=4)
+
+
+@pytest.mark.skipif(backend != "numpy", reason="SciPy sparse formats")
+@pytest.mark.parametrize("sparse_type", [lil_matrix, dok_matrix])
+@pytest.mark.parametrize("par, complexflag", [(par2, 0), (par2j, 3)])
+def test_MatrixMult_sparse_adjoint(par, complexflag, sparse_type):
+    """Check the adjoint of real and complex LIL and DOK matrices."""
+    ny, nx = par["ny"], par["nx"]
+    A = np.zeros((ny, nx), dtype=par["dtype"])
+    A[0, 1] = np.random.normal() + par["imag"] * np.random.normal()
+    G = sparse_type(A)
+    if par["imag"]:
+        with pytest.warns(UserWarning, match="complex object"):
+            Gop = MatrixMult(G)
+    else:
+        Gop = MatrixMult(G)
+
+    y = np.random.normal(size=ny)
+    assert_array_equal(Gop.H * y, A.conj().T @ y)
+    assert Gop.dtype == A.dtype
+    assert Gop.complex == bool(par["imag"])
+    assert dottest(Gop, ny, nx, complexflag=complexflag, backend=backend)
 
 
 @pytest.mark.parametrize("par", [(par1j), (par2j)])

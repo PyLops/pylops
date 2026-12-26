@@ -179,6 +179,12 @@ print(f"y= {y}")
 print(f"lsqr solution xest= {xest}")
 
 ###############################################################################
+# For a real matrix :math:`\mathbf{A}`, the adjoint of :math:`i\mathbf{A}`
+# applies :math:`-i\mathbf{A}^T`. Here we use the list of lists sparse format.
+Aop_complex = pylops.MatrixMult((1j * A).tolil(), dtype="complex128")
+print(f"(iA)^H y= {Aop_complex.H * y}")
+
+###############################################################################
 # Finally, in several circumstances the input model :math:`\mathbf{x}` may
 # be more naturally arranged as a matrix or a multi-dimensional array and
 # it may be desirable to apply the same matrix to every columns of the model.
