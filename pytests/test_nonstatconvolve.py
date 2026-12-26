@@ -93,6 +93,13 @@ par2_1d = {
     "axis": 1,
 }  # second direction
 
+cases_1d = [
+    (np.float32, 0, 0, 1e-4),
+    (np.float64, 0, 0, 1e-6),
+    (np.complex64, 1j, 3, 1e-4),
+    (np.complex128, 1j, 3, 1e-6),
+]
+
 par_2d = {
     "nz": 21,
     "nx": 31,
@@ -175,14 +182,15 @@ def test_unknown_engine_2d(par):
 
 
 @pytest.mark.parametrize("par", [(par1_1d), (par2_1d)])
-@pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_NonStationaryConvolve1D(par, dtype):
+@pytest.mark.parametrize("dtype, imag, complexflag, rtol", cases_1d)
+def test_NonStationaryConvolve1D(par, dtype, imag, complexflag, rtol):
     """Dot-test and inversion for NonStationaryConvolve1D operator"""
+    hs = (h1ns + imag * h1stat).astype(dtype)
     # 1D
     if par["axis"] == 0:
         Cop = NonStationaryConvolve1D(
             dims=par["nx"],
-            hs=h1ns.astype(dtype),
+            hs=hs,
             ih=(int(par["nx"] // 4), int(2 * par["nx"] // 4), int(3 * par["nx"] // 4)),
             dtype=dtype,
         )
@@ -191,7 +199,8 @@ def test_NonStationaryConvolve1D(par, dtype):
             Cop,
             par["nx"],
             par["nx"],
-            rtol=1e-4 if dtype == np.float32 else 1e-6,
+            complexflag=complexflag,
+            rtol=rtol,
             backend=backend,
         )
 
@@ -221,7 +230,7 @@ def test_NonStationaryConvolve1D(par, dtype):
     nfilt = par["nx"] if par["axis"] == 0 else par["nz"]
     Cop = NonStationaryConvolve1D(
         dims=(par["nx"], par["nz"]),
-        hs=h1ns.astype(dtype),
+        hs=hs,
         ih=(int(nfilt // 4), int(2 * nfilt // 4), int(3 * nfilt // 4)),
         axis=par["axis"],
         dtype=dtype,
@@ -230,7 +239,8 @@ def test_NonStationaryConvolve1D(par, dtype):
         Cop,
         par["nx"] * par["nz"],
         par["nx"] * par["nz"],
-        rtol=1e-4 if dtype == np.float32 else 1e-6,
+        complexflag=complexflag,
+        rtol=rtol,
         backend=backend,
     )
 
@@ -362,11 +372,11 @@ def test_StationaryConvolve2D(par, engine):
         (par1_1d),
     ],
 )
-@pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_NonStationaryFilters1D(par, dtype):
-    """Dot-test and inversion for NonStationaryFilters2D operator"""
+@pytest.mark.parametrize("dtype, imag, complexflag, rtol", cases_1d)
+def test_NonStationaryFilters1D(par, dtype, imag, complexflag, rtol):
+    """Dot-test and inversion for NonStationaryFilters1D operator"""
     x = np.zeros(par["nx"], dtype=dtype)
-    x[par["nx"] // 4], x[par["nx"] // 2], x[3 * par["nx"] // 4] = 1.0, 1.0, 1.0
+    x[par["nx"] // 4], x[par["nx"] // 2], x[3 * par["nx"] // 4] = 1.0, 1.0 + imag, 1.0
     Cop = NonStationaryFilters1D(
         inp=x,
         hsize=nfilts[0],
@@ -377,12 +387,14 @@ def test_NonStationaryFilters1D(par, dtype):
         Cop,
         par["nx"],
         3 * nfilts[0],
-        rtol=1e-4 if dtype == np.float32 else 1e-6,
+        complexflag=complexflag,
+        rtol=rtol,
         backend=backend,
     )
-    y = Cop * h1ns
+    hs = h1ns.astype(dtype)
+    y = Cop * hs
     h1adj = Cop.H * y
-    h1lsqr = lsqr(Cop, y, x0=np.zeros_like(h1ns), damp=1e-20, niter=200, show=0)[0]
+    h1lsqr = lsqr(Cop, y, x0=np.zeros_like(hs), damp=1e-20, niter=200, show=0)[0]
 
     assert y.dtype == dtype
     assert h1adj.dtype == dtype
