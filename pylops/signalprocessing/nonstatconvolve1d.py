@@ -100,8 +100,8 @@ class NonStationaryConvolve1D(LinearOperator):
     provided filter on either side of its location).
 
     In forward mode, each filter is weighted by the corresponding input and spread over the output.
-    In adjoint mode, the corresponding filter is element-wise multiplied with the input, all values
-    are summed together and put in the output.
+    In adjoint mode, each output sample is the sum of the element-wise products of the
+    conjugated filter and the corresponding input samples.
 
     """
 
@@ -190,8 +190,9 @@ class NonStationaryConvolve1D(LinearOperator):
     def _rmatvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         y = ncp.zeros_like(x)
+        hs = self.hs.conj()
         for ix in range(self.dims[self.axis]):
-            h = self._interpolate_h(self.hs, ix, self.oh, self.dh, self.nh)
+            h = self._interpolate_h(hs, ix, self.oh, self.dh, self.nh)
             xextremes = (
                 max(0, ix - self.hsize // 2),
                 min(ix + self.hsize // 2 + 1, self.dims[self.axis]),
@@ -237,7 +238,8 @@ class NonStationaryFilters1D(LinearOperator):
     Estimate a non-stationary one-dimensional filter by non-stationary convolution.
     In forward mode, a varying compact filter on a coarser grid is on-the-fly linearly interpolated prior
     to being convolved with a fixed input signal. In adjoint mode, the output signal is first weighted by the
-    fixed input signal and then spread across multiple filters (i.e., adjoint of linear interpolation).
+    conjugate of the fixed input signal and then spread across multiple filters
+    (i.e., adjoint of linear interpolation).
 
     Parameters
     ----------
@@ -307,14 +309,14 @@ class NonStationaryFilters1D(LinearOperator):
     the :math:`x_i` values are placed only at the effective positions of the filter along the diagonal matrices
     :math:`\mathbf{X}_i`.
 
-    In adjoint mode, the output signal is first weighted by the fixed input signal and then spread across
-    multiple filters (i.e., adjoint of linear interpolation) as follows
+    In adjoint mode, the output signal is weighted by the conjugate of the fixed input
+    signal and then spread across multiple filters by the adjoint of linear interpolation.
 
     .. math::
         \mathbf{h} =
         \mathbf{L}^H
         \begin{bmatrix}
-           \mathbf{X}_0 \\ \mathbf{X}_1 \\ \vdots \\ \mathbf{X}_4
+           \mathbf{X}_0^H \\ \mathbf{X}_1^H \\ \vdots \\ \mathbf{X}_4^H
         \end{bmatrix}
         \mathbf{y}
 
@@ -404,6 +406,7 @@ class NonStationaryFilters1D(LinearOperator):
     def _rmatvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         hs = ncp.zeros(self.dims, dtype=self.dtype)
+        inp = self.inp.conj()
         for ix in range(self.dimsd[0]):
             xextremes = (
                 max(0, ix - self.hsize // 2),
@@ -414,7 +417,7 @@ class NonStationaryFilters1D(LinearOperator):
                 min(self.hsize, self.hsize // 2 + (self.dimsd[0] - ix)),
             )
 
-            htmp = self.inp[ix] * x[..., xextremes[0] : xextremes[1]]
+            htmp = inp[ix] * x[..., xextremes[0] : xextremes[1]]
             hs = self._interpolate_hadj(
                 htmp, hs, hextremes, ix, self.oh, self.dh, self.nh
             )

@@ -6,6 +6,7 @@ and :py:class:`pylops.signalprocessing.NonStationaryFilters2D` operators to perf
 filter estimation that when convolved with an input signal produces a desired output signal.
 
 """
+
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.signal.windows import gaussian
@@ -32,6 +33,10 @@ wavs = np.stack([ricker(t[:51], f0=f)[0] for f in fs])
 x = np.zeros(nt)
 x[64 : nt - 64 : 64] = 1.0
 
+###############################################################################
+# For complex spikes, pass a complex dtype such as ``dtype="complex128"`` to
+# the operator. Its adjoint weights the data by the conjugate of each spike,
+# cancelling the phase introduced by that spike in the forward operation.
 Cop = pylops.signalprocessing.NonStationaryFilters1D(
     x, hsize=101, ih=(101, 201, 301, 401, 501)
 )
