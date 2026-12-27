@@ -526,9 +526,9 @@ def ps(
 
     .. math::
         \begin{aligned}
-        G_2(\theta) &=  \frac{\tan \theta}{2} \left\{4 (V_S/V_P)^2 \sin^2 \theta
+        G_2(\theta) &= \frac{\sin \theta}{2 \cos \phi} \left\{4 (V_S/V_P)^2 \sin^2 \theta
             - 4(V_S/V_P) \cos \theta \cos \phi \right\},\\
-        G_3(\theta) &= - \frac{\tan \theta}{2} \left\{1 - 2 (V_S/V_P)^2 \sin^2 \theta +
+        G_3(\theta) &= - \frac{\sin \theta}{2 \cos \phi} \left\{1 - 2 (V_S/V_P)^2 \sin^2 \theta +
         2(V_S/V_P) \cos \theta \cos \phi\right\},\\
         \frac{\Delta V_S}{\overline{V_S}} &= 2 \frac{V_{S,2}-V_{S,1}}{V_{S,2}+V_{S,1}},\\
         \frac{\Delta \rho}{\overline{\rho}} &= 2 \frac{\rho_2-\rho_1}{\rho_2+\rho_1}.
@@ -553,14 +553,14 @@ def ps(
     phi = ncp.arcsin(vsvp * ncp.sin(theta))
 
     G1 = 0.0 * ncp.sin(theta) + 0 * vsvp
-    G2 = (ncp.tan(phi) / 2) * (
-        4 * (vsvp * ncp.sin(phi)) ** 2 - 4 * vsvp * ncp.cos(theta) * ncp.cos(phi)
+    G2 = (ncp.sin(theta) / (2 * ncp.cos(phi))) * (
+        4 * (vsvp * ncp.sin(theta)) ** 2 - 4 * vsvp * ncp.cos(theta) * ncp.cos(phi)
     ) + 0 * vsvp
     G3 = (
-        -(ncp.tan(phi) / 2)
+        -(ncp.sin(theta) / (2 * ncp.cos(phi)))
         * (
             1
-            - 2 * (vsvp * ncp.sin(phi)) ** 2
+            - 2 * (vsvp * ncp.sin(theta)) ** 2
             + 2 * vsvp * ncp.cos(theta) * ncp.cos(phi)
         )
         + 0 * vsvp
