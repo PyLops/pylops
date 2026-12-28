@@ -72,6 +72,8 @@ Changelog
   zero (e.g., zero data)
 * Fixed coefficients of `pylops.avo.avo.ps`, which were approximately `vsvp` times the
   correct ones.
+* Fixed `pylops.signalprocessing.NonStationaryFilters1D` to raise a `ValueError` when
+  `inp` is not a 1d array
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`
