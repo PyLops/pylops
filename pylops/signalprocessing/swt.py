@@ -122,16 +122,16 @@ class SWT(OrthogonalOperator):
         self.dimspad[self.axis] = ndimpad
         dimsd = [level + 1] + self.dimspad
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
+        self.wavelet = wavelet
+        self.waveletadj = _adjointwavelet(wavelet)
+        self.level = level
+
         # stationary transforms with orthogonal wavelets are tight frames
         self.ortkind = (
             ("full" if self.shape[0] == self.shape[1] else "isometry")
             if _orthogonalwavelet(wavelet)
             else None
         )
-
-        self.wavelet = wavelet
-        self.waveletadj = _adjointwavelet(wavelet)
-        self.level = level
 
     def _matvec(self, x: NDArray) -> NDArray:
         x = self.pad.matvec(x)

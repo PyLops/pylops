@@ -112,12 +112,6 @@ class DWTND(OrthogonalOperator):
         for i, ax in enumerate(axes):
             dimsd[ax] = ndimpow2[i]
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
-        # orthogonal wavelets are orthogonal (isometry when padding is applied)
-        self.ortkind = (
-            ("full" if self.shape[0] == self.shape[1] else "isometry")
-            if _orthogonalwavelet(wavelet)
-            else None
-        )
 
         # apply transform once again to find out slices
         _, self.sl = pywt.coeffs_to_array(
@@ -133,6 +127,13 @@ class DWTND(OrthogonalOperator):
         self.wavelet = wavelet
         self.waveletadj = _adjointwavelet(wavelet)
         self.level = level
+
+        # orthogonal wavelets are orthogonal (isometry when padding is applied)
+        self.ortkind = (
+            ("full" if self.shape[0] == self.shape[1] else "isometry")
+            if _orthogonalwavelet(wavelet)
+            else None
+        )
 
     def _matvec(self, x: NDArray) -> NDArray:
         x = self.pad.matvec(x)

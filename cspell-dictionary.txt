@@ -855,6 +855,7 @@ origdims
 origname
 orthogonalities
 orthogonaloperator
+orthogonalwavelet
 ortkind
 Osher
 otherdims
