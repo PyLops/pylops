@@ -1,4 +1,6 @@
 import os
+import sys
+from importlib.util import find_spec
 
 if int(os.environ.get("TEST_CUPY_PYLOPS", 0)):
     import cupy as np
@@ -37,7 +39,7 @@ from pylops.signalprocessing import (
     SWT2D,
     SWTND,
 )
-from pylops.utils import dottest
+from pylops.utils import dottest, mkl_fft_enabled
 
 par1 = {"n": 21, "m": 11, "p": 5, "imag": 0, "dtype": "float32"}  # real (fp32)
 par1d = {"n": 21, "m": 11, "p": 5, "imag": 0, "dtype": "float64"}  # real (fp64)
@@ -53,7 +55,16 @@ par1j = {
 # ``nsmall`` and ``nlarge`` are smaller and larger than ``n``
 parops = {"n": 16, "n1": 20, "ny": 8, "nsmall": 8, "nlarge": 32}
 
-np.random.seed(10)
+# skip FFT engines that are not available (on Linux, pyFFTW may resolve FFTW
+# planner symbols to oneMKL)
+skip_fftw = pytest.mark.skipif(
+    backend == "cupy" or (sys.platform == "linux" and find_spec("mkl") is not None),
+    reason="fftw does not work with CuPy and can conflict with oneMKL on Linux",
+)
+skip_mkl_fft = pytest.mark.skipif(
+    backend == "cupy" or not mkl_fft_enabled,
+    reason="mkl_fft does not work with CuPy or is not installed",
+)
 
 # operators derived from orthogonal operators A and B that are orthogonal
 orthogonal_derived = {
@@ -122,6 +133,46 @@ pylops_orthogonal = {
         "full",
     ),
     "FFT_scipy": (lambda p: FFT(dims=p["n"], engine="scipy"), "full"),
+    "FFT_fftw_full": pytest.param(
+        (lambda p: FFT(dims=p["n"], engine="fftw"), "full"),
+        marks=skip_fftw,
+    ),
+    "FFT_fftw_pad": pytest.param(
+        (lambda p: FFT(dims=p["n"], nfft=p["nlarge"], engine="fftw"), "isometry"),
+        marks=skip_fftw,
+    ),
+    "FFT_fftw_truncate": pytest.param(
+        (lambda p: FFT(dims=p["n"], nfft=p["nsmall"], engine="fftw"), "coisometry"),
+        marks=skip_fftw,
+    ),
+    "FFT_fftw_real": pytest.param(
+        (lambda p: FFT(dims=p["n"], real=True, engine="fftw"), "isometry"),
+        marks=skip_fftw,
+    ),
+    "FFT_mkl_full": pytest.param(
+        (lambda p: FFT(dims=p["n"], engine="mkl_fft"), "full"),
+        marks=skip_mkl_fft,
+    ),
+    "FFT_mkl_pad": pytest.param(
+        (lambda p: FFT(dims=p["n"], nfft=p["nlarge"], engine="mkl_fft"), "isometry"),
+        marks=skip_mkl_fft,
+    ),
+    "FFT_mkl_truncate": pytest.param(
+        (lambda p: FFT(dims=p["n"], nfft=p["nsmall"], engine="mkl_fft"), "coisometry"),
+        marks=skip_mkl_fft,
+    ),
+    "FFT_mkl_real": pytest.param(
+        (lambda p: FFT(dims=p["n"], real=True, engine="mkl_fft"), "isometry"),
+        marks=skip_mkl_fft,
+    ),
+    "FFT2D_mkl_full": pytest.param(
+        (lambda p: FFT2D(dims=(p["ny"], p["n"]), engine="mkl_fft"), "full"),
+        marks=skip_mkl_fft,
+    ),
+    "FFTND_mkl_full": pytest.param(
+        (lambda p: FFTND(dims=(p["ny"], p["ny"], p["n"]), engine="mkl_fft"), "full"),
+        marks=skip_mkl_fft,
+    ),
     "FFT_nonorm": (lambda p: FFT(dims=p["n"], norm="none"), None),
     "FFT_1/n": (lambda p: FFT(dims=p["n"], norm="1/n"), None),
     "FFT2D_full": (lambda p: FFT2D(dims=(p["ny"], p["n"])), "full"),
