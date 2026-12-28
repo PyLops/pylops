@@ -78,7 +78,8 @@ rholap = rholap.reshape(Gop.dims)
 # .. math::
 #     w(z) = \left( \frac{z}{z_0} \right)^{-\beta/2}
 #
-# where :math:`\beta=2` matches the decay of the gravity kernel (:math:`1/r^2`). Given
+# where :math:`\beta=2`, such that :math:`w^2(z)` (which appears in the squared
+# norm below) matches the :math:`1/r^2` decay of the gravity kernel. Given
 # :math:`\mathbf{W}=diag(w(z))`, we minimize
 #
 # .. math::
