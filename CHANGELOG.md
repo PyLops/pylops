@@ -4,6 +4,7 @@ Changelog
 # 2.10.0
 * Added `pylops.signalprocessing.Demosaicing` operator to model the sampling of a
   colour image by a Bayer colour filter array
+* Added `pylops.waveeqprocessing.Gravity` operator for voxel-based gravity modelling
 * Added an optional inverse preconditioner `M` to `pylops.optimization.basic.cg`
   and `pylops.optimization.cls_basic.CG`
 * Added `pylops.LinearOperator.lipschitz` method to compute the Lipschitz constant
@@ -56,6 +57,10 @@ Changelog
   an error and/or returned wrong results
 * Fixed adjoint of `pylops.basicoperators.MatrixMult` with complex sparse matrices whose
   format does not expose a numeric `data` attribute (e.g. LIL and DOK)
+* Fixed `pylops.optimization.cls_basic.LSQR` returning NaN when the initial residual is
+  zero (e.g., zero data)
+* Fixed coefficients of `pylops.avo.avo.ps`, which were approximately `vsvp` times the
+  correct ones.
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`

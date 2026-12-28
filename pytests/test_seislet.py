@@ -9,6 +9,10 @@ from pylops.signalprocessing import Seislet
 from pylops.signalprocessing.seislet import _predict_haar, _predict_lin, _predict_trace
 from pylops.utils import dottest
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+
 par1 = {
     "nx": 16,
     "nt": 30,
@@ -32,9 +36,6 @@ par3 = {
 }  # nx not power of 2, max level
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1)])
 @pytest.mark.parametrize("slope", [-0.2, 0.0, 0.3])
 def test_predict_trace(par, slope):
@@ -51,9 +52,6 @@ def test_predict_trace(par, slope):
     dottest(Fop, par["nt"], par["nt"])
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1)])
 @pytest.mark.parametrize(
     "predictor", [_predict_haar, _predict_lin], ids=["haar", "linear"]
@@ -105,9 +103,6 @@ def test_predict(par, predictor, repeat, backward):
     dottest(Fop, par["nt"] * par["nx"], par["nt"] * par["nx"])
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 @pytest.mark.parametrize("kind", ["haar", "linear"])

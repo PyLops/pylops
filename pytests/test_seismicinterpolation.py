@@ -8,6 +8,10 @@ from pylops.utils.seismicevents import linear2d, linear3d, makeaxis
 from pylops.utils.wavelets import ricker
 from pylops.waveeqprocessing.seismicinterpolation import SeismicInterpolation
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+
 # params
 par = {
     "oy": 0,
@@ -133,9 +137,6 @@ par3_3d.update(par)
 par4_3d.update(par)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1_2d), (par2_2d), (par3_2d), (par4_2d)])
 @pytest.mark.parametrize("engine", ["numpy", "numba"])
 def test_SeismicInterpolation2d(par, engine):
@@ -156,9 +157,6 @@ def test_SeismicInterpolation2d(par, engine):
     assert np.linalg.norm(x2d - xinv) / np.linalg.norm(xinv) < 2e-1
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1_3d), (par2_3d)])
 @pytest.mark.parametrize("engine", ["numpy", "numba"])
 def test_SeismicInterpolation3d(par, engine):

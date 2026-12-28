@@ -19,8 +19,6 @@ from pylops.utils import dottest
 from pylops.utils.wavelets import ricker
 from pylops.waveeqprocessing.kirchhoff import Kirchhoff
 
-np.random.seed(10)
-
 PAR = {
     "ny": 3,
     "nx": 12,
