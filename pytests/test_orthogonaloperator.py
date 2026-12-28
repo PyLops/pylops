@@ -14,8 +14,10 @@ import pytest
 
 from pylops import LinearOperator
 from pylops.basicoperators import (
+    BlockDiag,
     Flip,
     Identity,
+    Kronecker,
     MatrixMult,
     Pad,
     Restriction,
@@ -284,8 +286,11 @@ def test_OrthogonalOperator_none(par):
     Op.ortkind = None
     Op1 = LinearOperator(Op=Op)
 
-    assert Op.lipschitz() == pytest.approx(Op1.lipschitz())
-    assert Op.cond() == pytest.approx(Op1.cond())
+    assert Op.lipschitz(backend=backend) == pytest.approx(
+        Op1.lipschitz(backend=backend)
+    )
+    assert Op.cond(backend=backend) == pytest.approx(Op1.cond(backend=backend))
+
     x = np.random.normal(0.0, 1.0, par["n"]) + par["imag"] * np.random.normal(
         0.0, 1.0, par["n"]
     )
@@ -404,3 +409,72 @@ def test_OrthogonalOperator_pylops(par, operator):
         complexflag=int(xcomplex) + 2 * int(ycomplex),
         backend=backend,
     )
+
+
+@pytest.mark.parametrize("par", [(par1d), (par1j)])
+@pytest.mark.parametrize("composition", ["Kronecker", "BlockDiag"])
+@pytest.mark.parametrize(
+    "ortkind1, ortkind2, expected",
+    [
+        ("full", "full", "full"),
+        ("full", "isometry", "isometry"),
+        ("isometry", "isometry", "isometry"),
+        ("coisometry", "full", "coisometry"),
+        ("coisometry", "coisometry", "coisometry"),
+        ("isometry", "coisometry", None),
+        (None, "full", None),
+    ],
+)
+def test_OrthogonalOperator_composed(par, composition, ortkind1, ortkind2, expected):
+    """Orthogonality of Kronecker and BlockDiag of orthogonal operators"""
+    shapes = {
+        "full": (par["p"], par["p"]),
+        "isometry": (par["m"], par["p"]),
+        "coisometry": (par["p"], par["m"]),
+        None: (par["p"], par["p"]),
+    }
+    Op1, Op2 = (
+        MatrixMult(
+            np.random.normal(0, 1, shapes[kind])
+            + par["imag"] * np.random.normal(0, 1, shapes[kind]),
+            dtype=par["dtype"],
+        )
+        if kind is None
+        else _orthogonal(par, *shapes[kind], ortkind=kind)
+        for kind in (ortkind1, ortkind2)
+    )
+    if composition == "Kronecker":
+        Op = Kronecker(Op1, Op2, dtype=par["dtype"])
+    else:
+        Op = BlockDiag([Op1, Op2])
+    nr, nc = Op.shape
+
+    assert Op.ortkind == expected
+    _check_orthogonality(Op, expected, par["imag"] != 0, par["imag"] != 0, rtol=1e-8)
+    assert dottest(
+        Op,
+        nr,
+        nc,
+        complexflag=0 if par["imag"] == 0 else 3,
+        backend=backend,
+    )
+    if expected is not None:
+        assert Op.lipschitz() == 1.0
+        # inversion (exact solution for full and isometry operators)
+        x = np.random.normal(0, 1, nc) + par["imag"] * np.random.normal(0, 1, nc)
+        xinv = Op / (Op @ x)
+        assert_array_almost_equal(Op @ xinv, Op @ x, decimal=8)
+
+
+@pytest.mark.parametrize("composition", ["Kronecker", "BlockDiag"])
+def test_OrthogonalOperator_composed_realinput(composition):
+    """Orthogonality of Kronecker and BlockDiag of operators acting on
+    real inputs"""
+    Op1 = FFT(dims=parops["n"], real=True)
+    Op2 = FFT(dims=parops["n"])
+    if composition == "Kronecker":
+        assert Kronecker(Op1, Op2, dtype="complex128").ortkind is None
+    else:
+        Op = BlockDiag([Op1, FFT(dims=parops["n"], dtype="float64")])
+        assert Op.ortkind == "isometry"
+        _check_orthogonality(Op, "isometry", False, True, rtol=1e-8)
