@@ -535,63 +535,6 @@ def test_cgls_damp(par, preallocate):
     assert_array_almost_equal(r2norm / r2norm_true, 1.0, decimal=4)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
-@pytest.mark.parametrize(
-    "par", [(par1), (par2), (par3), (par4), (par1j), (par2j), (par3j), (par3j)]
-)
-@pytest.mark.parametrize("preallocate", [False, True])
-def test_lsqr_pylops_scipy(par, preallocate):
-    """Compare Pylops and scipy LSQR"""
-    np.random.seed(10)
-
-    A = np.random.normal(0, 10, (par["ny"], par["nx"])) + par[
-        "imag"
-    ] * np.random.normal(0, 10, (par["ny"], par["nx"]))
-    Aop = MatrixMult(A, dtype=par["dtype"])
-
-    x = np.ones(par["nx"]) + par["imag"] * np.ones(par["nx"])
-    x0 = np.random.normal(0, 10, par["nx"]).astype(par["dtype"]) if par["x0"] else None
-    y = Aop * x
-
-    if par["x0"]:
-        y_sp = y - Aop * x0
-    else:
-        y_sp = y.copy()
-    xinv_sp = sp_lsqr(Aop, y_sp, iter_lim=par["nx"])[0]
-    if par["x0"]:
-        xinv_sp += x0
-
-    xinv = lsqr(Aop, y, x0, niter=par["nx"], preallocate=preallocate)[0]
-
-    assert_array_almost_equal(xinv, x, decimal=4)
-    assert_array_almost_equal(xinv_sp, x, decimal=4)
-
-
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
-@pytest.mark.parametrize("par", [(par3), (par4)])
-def test_lsqr_calc_var(par):
-    """Compare PyLops and scipy LSQR variance computation for the diagonal of
-    (A^H A)^-1 (issue #639)."""
-    np.random.seed(10)
-
-    A = np.random.normal(0, 1, (par["ny"], par["nx"]))
-    Aop = MatrixMult(A, dtype=par["dtype"])
-    y = Aop * (np.ones(par["nx"]))
-
-    # niter is only a ceiling (atol/btol stop earlier); use scipy's default of
-    # 2 * nx so both implementations run for the same number of iterations.
-    niter = 2 * par["nx"]
-    var = lsqr(Aop, y, x0=None, niter=niter, atol=1e-8, btol=1e-8)[9]
-    var_sp = sp_lsqr(Aop, y, iter_lim=niter, atol=1e-8, btol=1e-8, calc_var=True)[9]
-
-    assert not np.allclose(var, var[0])
-    assert_array_almost_equal(var, var_sp, decimal=6)
-
-
 @pytest.mark.parametrize(
     "par", [(par1), (par2), (par3), (par4), (par1j), (par2j), (par3j), (par3j)]
 )
@@ -631,6 +574,29 @@ def test_lsqr_zero_data(par, preallocate):
     y = np.zeros(par["ny"], dtype=par["dtype"])
     xinv = lsqr(Aop, y, niter=par["nx"], preallocate=preallocate)[0]
     assert_array_almost_equal(xinv, np.zeros(par["nx"]))
+
+
+@pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+@pytest.mark.parametrize("par", [(par3), (par4)])
+def test_lsqr_calc_var(par):
+    """Compare PyLops and scipy LSQR variance computation for the diagonal of
+    (A^H A)^-1 (issue #639)."""
+    np.random.seed(10)
+
+    A = np.random.normal(0, 1, (par["ny"], par["nx"]))
+    Aop = MatrixMult(A, dtype=par["dtype"])
+    y = Aop * (np.ones(par["nx"]))
+
+    # niter is only a ceiling (atol/btol stop earlier); use scipy's default of
+    # 2 * nx so both implementations run for the same number of iterations.
+    niter = 2 * par["nx"]
+    var = lsqr(Aop, y, x0=None, niter=niter, atol=1e-8, btol=1e-8)[9]
+    var_sp = sp_lsqr(Aop, y, iter_lim=niter, atol=1e-8, btol=1e-8, calc_var=True)[9]
+
+    assert not np.allclose(var, var[0])
+    assert_array_almost_equal(var, var_sp, decimal=6)
 
 
 @pytest.mark.parametrize(
@@ -691,3 +657,37 @@ def test_lsqr_forceflat(par, preallocate):
     xinv = lsqr(Aop, y, x0=x0, niter=2 * x.size, atol=0, preallocate=preallocate)[0]
     assert xinv.shape == x.ravel().shape
     assert_array_almost_equal(x.ravel(), xinv, decimal=4)
+
+
+@pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+@pytest.mark.parametrize(
+    "par", [(par1), (par2), (par3), (par4), (par1j), (par2j), (par3j), (par3j)]
+)
+@pytest.mark.parametrize("preallocate", [False, True])
+def test_lsqr_pylops_scipy(par, preallocate):
+    """Compare Pylops and scipy LSQR"""
+    np.random.seed(10)
+
+    A = np.random.normal(0, 10, (par["ny"], par["nx"])) + par[
+        "imag"
+    ] * np.random.normal(0, 10, (par["ny"], par["nx"]))
+    Aop = MatrixMult(A, dtype=par["dtype"])
+
+    x = np.ones(par["nx"]) + par["imag"] * np.ones(par["nx"])
+    x0 = np.random.normal(0, 10, par["nx"]).astype(par["dtype"]) if par["x0"] else None
+    y = Aop * x
+
+    if par["x0"]:
+        y_sp = y - Aop * x0
+    else:
+        y_sp = y.copy()
+    xinv_sp = sp_lsqr(Aop, y_sp, iter_lim=par["nx"])[0]
+    if par["x0"]:
+        xinv_sp += x0
+
+    xinv = lsqr(Aop, y, x0, niter=par["nx"], preallocate=preallocate)[0]
+
+    assert_array_almost_equal(xinv, x, decimal=4)
+    assert_array_almost_equal(xinv_sp, x, decimal=4)

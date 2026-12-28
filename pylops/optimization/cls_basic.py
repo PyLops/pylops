@@ -1245,10 +1245,9 @@ class LSQR(Solver):
         # print setup
         if show:
             self._print_setup(x, np.iscomplexobj(x))
-        if self.arnorm == 0:
-            print(" ")
-            print("LSQR finished")
-            print(self.msg[self.istop])
+            if self.arnorm == 0:
+                print(" ")
+                print(f"LSQR finished, {self.msg[self.istop]}")
         return x
 
     def step(self, x: NDArray, show: bool = False) -> NDArray:
