@@ -22,7 +22,7 @@
 Before writing a test, read an existing `pytests/test_*.py` for a similar operator (e.g. `test_diagonal.py`) and copy its structure.
 - Define parameter sets at the top of the file as `par1`, `par1j`, ... dicts (real/complex, fp32/fp64, sizes) and use `@pytest.mark.parametrize("par", [(par1), (par1j)])`. Never hardcode sizes, dtypes or flags inside the test body.
 - Use the backend-aware header (`TEST_CUPY_PYLOPS` -> cupy/numpy, `backend`, `assert_array_almost_equal`).
-- Set `np.random.seed(...)` at module level. Build inputs/matrices with `np.random.normal` (plus `par["imag"] * ...` for complex) rather than prescribed arrays like `np.arange` or `np.ones`. Use fixed values only when the expected result is analytic and random inputs cannot express it.
+- Do not call `np.random.seed(...)` in tests: an autouse fixture in `pytests/conftest.py` seeds NumPy (and CuPy when `TEST_CUPY_PYLOPS` is set) with 10 before every test. Build inputs/matrices with `np.random.normal` (plus `par["imag"] * ...` for complex) rather than prescribed arrays like `np.arange` or `np.ones`. Use fixed values only when the expected result is analytic and random inputs cannot express it.
 - Every operator test includes a `dottest` (explicit sizes, never `np.prod`) and, where invertible, an inversion check.
 - Failure-checking tests (`pytest.raises`) go above normal tests in the file.
 - Match existing naming (`test_<Operator>_<case>`) and one-line docstrings.

@@ -182,7 +182,7 @@ def regularized_inversion(
     itn : :obj:`int`
         Iteration number upon termination
     r1norm : :obj:`float`
-        :math:`||\mathbf{r}||_2^2`, where
+        :math:`||\mathbf{r}||_2`, where
         :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
     r2norm : :obj:`float`
         :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +
@@ -264,7 +264,7 @@ def preconditioned_inversion(
     itn : :obj:`int`
         Iteration number upon termination
     r1norm : :obj:`float`
-        :math:`||\mathbf{r}||_2^2`, where :math:`\mathbf{r} = \mathbf{y} -
+        :math:`||\mathbf{r}||_2`, where :math:`\mathbf{r} = \mathbf{y} -
         \mathbf{Op}\,\mathbf{x}`
     r2norm : :obj:`float`
         :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +  \epsilon^2

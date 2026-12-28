@@ -2,7 +2,7 @@
 Identity
 ========
 This example shows how to use the :py:class:`pylops.Identity` operator to transfer model
-into data and viceversa.
+into data and vice versa.
 """
 import matplotlib.gridspec as pltgs
 import matplotlib.pyplot as plt

@@ -6,7 +6,7 @@ important task for geophysical subsurface characterization.
 
 In this tutorial, the :py:class:`pylops.avo.poststack.PoststackLinearModelling`
 operator is used for modelling of both 1d and 2d synthetic post-stack seismic
-data from a profile or 2d model of the subsurface acoustic impedence.
+data from a profile or 2d model of the subsurface acoustic impedance.
 
 .. math::
     d(t, \theta=0) = \frac{1}{2} w(t) * \frac{\mathrm{d}\ln \text{AI}(t)}{\mathrm{d}t}

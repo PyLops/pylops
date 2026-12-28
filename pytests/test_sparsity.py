@@ -111,7 +111,6 @@ def test_IRLS_unknown_kind():
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_IRLS_data(par, preallocate):
     """Invert problem with outliers using data IRLS"""
-    npp.random.seed(10)
     A = npp.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
     ] * npp.random.normal(0, 10, (par["ny"], par["nx"]))
@@ -151,7 +150,6 @@ def test_IRLS_data(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_IRLS_datamodel(par, preallocate):
     """Invert problem with outliers using data-model IRLS"""
-    npp.random.seed(10)
     A = npp.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
     ] * npp.random.normal(0, 10, (par["ny"], par["nx"]))
@@ -195,7 +193,6 @@ def test_IRLS_datamodel(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_IRLS_model(par, preallocate):
     """Invert problem with model IRLS"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -218,7 +215,6 @@ def test_IRLS_model(par, preallocate):
 def test_IRLS_model_stopping(par):
     """IRLS model testing stopping criterion rtol (here the class based
     solver is used as cost is not returned by the function based one)"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -232,7 +228,7 @@ def test_IRLS_model_stopping(par):
 
     maxit = 100
     rtol = 6e-1
-    kwars_solver = dict(iter_lim=5) if backend == "numpy" else dict(niter=5)
+    kwargs_solver = dict(iter_lim=5) if backend == "numpy" else dict(niter=5)
 
     rcallback = CostToInitialCallback(rtol)
     irlssolve = IRLS(
@@ -243,7 +239,7 @@ def test_IRLS_model_stopping(par):
     )
     irlssolve.setup(y=y, epsI=0.1, tolIRLS=0, kind="model")
     _ = irlssolve.run(
-        np.zeros(Aop.shape[1], dtype=Aop.dtype), nouter=maxit, **kwars_solver
+        np.zeros(Aop.shape[1], dtype=Aop.dtype), nouter=maxit, **kwargs_solver
     )
     assert irlssolve.cost[-2] / irlssolve.cost[0] >= rtol
     assert irlssolve.cost[-1] / irlssolve.cost[0] < rtol
@@ -256,7 +252,6 @@ def test_IRLS_model_stopping(par):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_MP(par, preallocate):
     """Invert problem with MP"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -286,7 +281,6 @@ def test_MP(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_OMP(par, preallocate):
     """Invert problem with OMP"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -308,7 +302,6 @@ def test_OMP(par, preallocate):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_OMP_stopping(par, preallocate):
     """OMP testing stopping criterion rtol"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -336,13 +329,11 @@ def test_OMP_stopping(par, preallocate):
     assert cost[-1] / ynorm < rtol
 
 
-def test_ISTA_FISTA_unknown_threshkind():
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_unknown_threshkind(solver):
     """Check error is raised if unknown threshkind is passed"""
     with pytest.raises(ValueError, match="`threshkind` must be"):
-        _ = ista(Identity(5), np.ones(5), 10, threshkind="foo")
-
-    with pytest.raises(ValueError, match="`threshkind` must be"):
-        _ = fista(Identity(5), np.ones(5), 10, threshkind="foo")
+        _ = solver(Identity(5), np.ones(5), 10, threshkind="foo")
 
 
 @pytest.mark.parametrize("dtype", ["float64", "complex128"])
@@ -379,13 +370,18 @@ def test_ISTA_FISTA_flat_model_nd_data(dtype, preallocate, nrhs, solver):
     assert niter == expected_niter == 3
 
 
-def test_ISTA_FISTA_missing_perc():
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_missing_perc(solver):
     """Check error is raised if perc=None and threshkind is percentile based"""
     with pytest.raises(ValueError, match="Provide a percentile"):
-        _ = ista(Identity(5), np.ones(5), 10, perc=None, threshkind="soft-percentile")
+        _ = solver(Identity(5), np.ones(5), 10, perc=None, threshkind="soft-percentile")
 
-    with pytest.raises(ValueError, match="Provide a percentile"):
-        _ = fista(Identity(5), np.ones(5), 10, perc=None, threshkind="soft-percentile")
+
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_adaptive_requires_soft_threshold(solver):
+    """Adaptive coefficients need soft thresholding."""
+    with pytest.raises(ValueError, match="soft"):
+        solver(Identity(5), np.ones(5), alpha=1.0, adaptive=True, threshkind="hard")
 
 
 @pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
@@ -393,7 +389,6 @@ def test_ISTA_FISTA_missing_perc():
 def test_ISTA_FISTA_alpha_too_high(par, solver):
     """Check error is raised or solver is stopped when alpha is chosen
     too high"""
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -438,7 +433,6 @@ def test_ISTA_FISTA(par, threshkind, preallocate, solver):
     """Invert problem with ISTA/FISTA"""
     if backend != "numpy" and (threshkind == "hard" or "percentile" in threshkind):
         pytest.skip(f"threshkind={threshkind} only tested with numpy")
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -451,7 +445,7 @@ def test_ISTA_FISTA(par, threshkind, preallocate, solver):
     y = Aop * x
 
     # Some parameters need to be tuned differently for different problem sizes
-    eps = 1.0 if par["ny"] >= par["nx"] else 2.0
+    eps = 1.0 if par["ny"] >= par["nx"] else 1.5
     perc = 50 if par["ny"] >= par["nx"] else 30
     maxit = 500
 
@@ -470,6 +464,136 @@ def test_ISTA_FISTA(par, threshkind, preallocate, solver):
 
 
 @pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("adaptive_damp", [0.01, 0.1])
+@pytest.mark.parametrize("preallocate", [False, True])
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_adaptive(par, adaptive_damp, preallocate, solver):
+    """Invert problem with adaptive ISTA/FISTA and check log-sum cost"""
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    # Some parameters need to be tuned differently for different problem sizes
+    eps = 1.0 if par["ny"] >= par["nx"] else 0.5
+    maxit = 500
+
+    xinv, _, cost = solver(
+        Aop,
+        y,
+        niter=maxit,
+        eps=eps,
+        tol=0,
+        preallocate=preallocate,
+        adaptive=True,
+        adaptive_damp=adaptive_damp,
+    )
+    assert_array_almost_equal(x, xinv, decimal=1)
+
+    # Final reported cost is J = 1/2 ||y - Op x||^2 + eps/2 sum(log(1 + |x| / damp))
+    costdata = 0.5 * np.linalg.norm(y - Aop * xinv) ** 2
+    costreg = 0.5 * eps * np.sum(np.log1p(np.abs(xinv) / adaptive_damp))
+    assert cost[-1] == pytest.approx(float(costdata + costreg))
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("adaptive_damp", [0.01, 0.1])
+def test_ISTA_adaptive_cost_decreasing(par, adaptive_damp):
+    """Adaptive ISTA (majorize-minimize of log-sum penalty) has decreasing cost"""
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    eps = 1.0 if par["ny"] >= par["nx"] else 2.0
+    maxit = 100
+
+    _, _, cost = ista(
+        Aop, y, niter=maxit, eps=eps, tol=0, adaptive=True, adaptive_damp=adaptive_damp
+    )
+    assert npp.all(npp.diff(cost) <= 1e-10 * cost[0])
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("threshkind", ["hard", "soft", "half"])
+@pytest.mark.parametrize("preallocate", [False, True])
+@pytest.mark.parametrize("solver", [ista, fista])
+def test_ISTA_FISTA_cost(par, threshkind, preallocate, solver):
+    """Check reported cost of ISTA/FISTA for each thresholding rule"""
+    if backend != "numpy" and threshkind == "hard":
+        pytest.skip(f"threshkind={threshkind} only tested with numpy")
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    eps = 0.5
+    maxit = 50
+
+    xinv, _, cost = solver(
+        Aop,
+        y,
+        niter=maxit,
+        eps=eps,
+        tol=0,
+        threshkind=threshkind,
+        preallocate=preallocate,
+    )
+
+    # Final reported cost is J = 1/2 ||y - Op x||^2 + eps/2 ||x||_p
+    costdata = 0.5 * np.linalg.norm(y - Aop * xinv) ** 2
+    norms = {
+        "hard": np.count_nonzero(xinv),
+        "soft": np.sum(np.abs(xinv)),
+        "half": 0.5 * np.sum(np.sqrt(np.abs(xinv))),
+    }
+    costreg = 0.5 * eps * norms[threshkind]
+    assert cost[-1] == pytest.approx(float(costdata + costreg))
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
+@pytest.mark.parametrize("threshkind", ["hard", "soft", "half"])
+def test_ISTA_cost_decreasing(par, threshkind):
+    """ISTA (proximal gradient on J) has decreasing cost for each thresholding rule"""
+    if backend != "numpy" and threshkind == "hard":
+        pytest.skip(f"threshkind={threshkind} only tested with numpy")
+    A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
+        par["ny"], par["nx"]
+    )
+    Aop = MatrixMult(np.asarray(A), dtype=par["dtype"])
+
+    x = np.zeros(par["nx"]) + par["imag"] * np.zeros(par["nx"])
+    x[par["nx"] // 2] = 1.0 + par["imag"] * 1.0
+    x[3] = 1.0 + par["imag"] * 1.0
+    x[par["nx"] - 4] = -1.0 - par["imag"] * 1.0
+    y = Aop * x
+
+    eps = 0.5
+    maxit = 100
+
+    _, _, cost = ista(Aop, y, niter=maxit, eps=eps, tol=0, threshkind=threshkind)
+    assert npp.all(npp.diff(cost) <= 1e-10 * cost[0])
+
+
+@pytest.mark.parametrize("par", [(par1), (par3), (par5), (par1j), (par3j), (par5j)])
 @pytest.mark.parametrize(
     "threshkind",
     ["hard", "soft", "half", "hard-percentile", "soft-percentile", "half-percentile"],
@@ -480,7 +604,6 @@ def test_ISTA_FISTA_multiplerhs(par, threshkind, preallocate, solver):
     """Invert problem with ISTA/FISTA with multiple RHS"""
     if backend != "numpy" and (threshkind == "hard" or "percentile" in threshkind):
         pytest.skip(f"threshkind={threshkind} only tested with numpy")
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -494,7 +617,7 @@ def test_ISTA_FISTA_multiplerhs(par, threshkind, preallocate, solver):
     y = Aop * x
 
     # Some parameters need to be tuned differently for different problem sizes
-    eps = 1.0 if par["ny"] >= par["nx"] else 2.0
+    eps = 1.0 if par["ny"] >= par["nx"] else 1.5
     perc = 50 if par["ny"] >= par["nx"] else 30
     maxit = 500
 
@@ -520,7 +643,6 @@ def test_ISTA_FISTA_stopping(par, threshkind, preallocate, solver):
     """ISTA/FISTA testing stopping criterion rtol"""
     if backend != "numpy" and threshkind == "hard":
         pytest.skip(f"threshkind={threshkind} only tested with numpy")
-    npp.random.seed(42)
     A = npp.random.randn(par["ny"], par["nx"]) + par["imag"] * npp.random.randn(
         par["ny"], par["nx"]
     )
@@ -559,7 +681,6 @@ def test_ISTA_FISTA_stopping(par, threshkind, preallocate, solver):
 )
 def test_SPGL1(par):
     """Invert problem with SPGL1"""
-    npp.random.seed(42)
     A = npp.random.normal(0, 10, (par["ny"], par["nx"])) + par[
         "imag"
     ] * npp.random.normal(0, 10, (par["ny"], par["nx"]))
@@ -600,7 +721,6 @@ def test_SplitBregman_lambdaRL1s_wrong(par):
 @pytest.mark.parametrize("preallocate", [False, True])
 def test_SplitBregman(par, preallocate):
     """Invert denoise problem with SplitBregman"""
-    np.random.seed(42)
     # need enough samples for TV regularization to be effective
     nx = 3 * par["nx"]
     Iop = Identity(nx)
@@ -617,7 +737,7 @@ def test_SplitBregman(par, preallocate):
     niter_in = 3
 
     x0 = np.ones(nx)
-    kwars_solver = (
+    kwargs_solver = (
         dict(iter_lim=5, damp=1e-3) if backend == "numpy" else dict(niter=5, damp=1e-3)
     )
 
@@ -634,7 +754,7 @@ def test_SplitBregman(par, preallocate):
         x0=x0 if par["x0"] else None,
         restart=False,
         preallocate=preallocate,
-        **kwars_solver,
+        **kwargs_solver,
     )
     assert (np.linalg.norm(x - xinv) / np.linalg.norm(x)) < 1e-1
 
@@ -642,7 +762,6 @@ def test_SplitBregman(par, preallocate):
 @pytest.mark.parametrize("par", [(par1), (par1j)])
 def test_SplitBregman_tol0(par):
     """Run SplitBregman with tol=0 and check that all outer iterations are run"""
-    np.random.seed(42)
     nx = 3 * par["nx"]
     Iop = Identity(nx)
     Dop = FirstDerivative(nx, edge=True)
@@ -653,7 +772,7 @@ def test_SplitBregman_tol0(par):
     y = x + np.random.normal(0, 1, nx)
     niter_end = 10
 
-    kwars_solver = (
+    kwargs_solver = (
         dict(iter_lim=5, damp=1e-3) if backend == "numpy" else dict(niter=5, damp=1e-3)
     )
     xinv, iiter, cost = splitbregman(
@@ -665,7 +784,7 @@ def test_SplitBregman_tol0(par):
         mu=0.05,
         epsRL1s=[0.3],
         tol=0.0,
-        **kwars_solver,
+        **kwargs_solver,
     )
     assert iiter == niter_end
     assert len(cost) == niter_end
@@ -675,7 +794,6 @@ def test_SplitBregman_tol0(par):
 @pytest.mark.parametrize("par", [(par1), (par1j)])
 def test_SplitBregman_cost(par):
     """Check that SplitBregman cost matches the documented cost function"""
-    np.random.seed(42)
     nx = 3 * par["nx"]
     Iop = Identity(nx)
     D1op = FirstDerivative(nx, edge=True)
@@ -688,7 +806,7 @@ def test_SplitBregman_cost(par):
     yreg = np.random.normal(0, 1, nx)
     mu, epsRL1, epsRL2 = 0.5, 0.3, 0.7
 
-    kwars_solver = (
+    kwargs_solver = (
         dict(iter_lim=5, damp=1e-3) if backend == "numpy" else dict(niter=5, damp=1e-3)
     )
     xinv, _, cost = splitbregman(
@@ -702,7 +820,7 @@ def test_SplitBregman_cost(par):
         mu=mu,
         epsRL1s=[epsRL1],
         epsRL2s=[epsRL2],
-        **kwars_solver,
+        **kwargs_solver,
     )
     J = (
         mu / 2 * np.linalg.norm(y - Iop @ xinv) ** 2
@@ -715,7 +833,6 @@ def test_SplitBregman_cost(par):
 @pytest.mark.parametrize("par", [(par1), (par1j)])
 def test_SplitBregman_lambdaRL1s(par):
     """Check that lambdaRL1s=None is equivalent to lambdaRL1s=epsRL1s"""
-    np.random.seed(42)
     nx = 3 * par["nx"]
     Iop = Identity(nx)
     Dop = FirstDerivative(nx, edge=True)
@@ -726,22 +843,21 @@ def test_SplitBregman_lambdaRL1s(par):
     y = x + np.random.normal(0, 1, nx)
     epsRL1 = 1.0
 
-    kwars_solver = (
+    kwargs_solver = (
         dict(iter_lim=20, damp=0) if backend == "numpy" else dict(niter=20, damp=0)
     )
     kwargs_sb = dict(
         niter_outer=2000, niter_inner=5, mu=1.0, epsRL1s=[epsRL1], tol=1e-10
     )
-    xdef = splitbregman(Iop, y, [Dop], **kwargs_sb, **kwars_solver)[0]
+    xdef = splitbregman(Iop, y, [Dop], **kwargs_sb, **kwargs_solver)[0]
     xeps = splitbregman(
-        Iop, y, [Dop], lambdaRL1s=[epsRL1], **kwargs_sb, **kwars_solver
+        Iop, y, [Dop], lambdaRL1s=[epsRL1], **kwargs_sb, **kwargs_solver
     )[0]
     assert_array_almost_equal(xdef, xeps, decimal=12)
 
 
 def test_SplitBregman_kwargs_solver_cgls():
     """Check that CGLS parameters can be passed through kwargs_solver"""
-    np.random.seed(42)
     nx = 10
     Iop = Identity(nx)
     Dop = FirstDerivative(nx, edge=True)
@@ -772,7 +888,6 @@ def test_SplitBregman_kwargs_solver_cgls():
 @pytest.mark.parametrize("rtol,rtol1", [(0.99, 0.0), (0.0, 0.99)])
 def test_SplitBregman_inner_relative_tolerance(rtol, rtol1):
     """Check that rtol/rtol1 do not leak into the inner CGLS solver."""
-    np.random.seed(42)
     nx = 10
     Iop = Identity(nx)
     Dop = FirstDerivative(nx, edge=True)

@@ -105,7 +105,7 @@ plt.tight_layout()
 #
 # Once again, after timing these 3 different executions we can
 # see how using ``_rmatvec`` (or ``rmatvec``) will result in the faster
-# computation while ``.H*`` is very unefficient and slow. Note that if the
+# computation while ``.H*`` is very inefficient and slow. Note that if the
 # adjoint has to be applied multiple times it is at least advised to create
 # the adjoint operator by applying ``.H`` only once upfront.
 # Not surprisingly, the linear solvers in scipy and PyLops
@@ -162,32 +162,42 @@ plt.tight_layout()
 #   performs inversion of an operator
 # * ``Op.eigs()``: estimates the eigenvalues of the operator
 # * ``Op.cond()``: estimates the condition number of the operator
+# * ``Op.trace()``: computes or estimates the trace of a square operator
+# * ``Op.lipschitz()``: estimates the Lipschitz constant of the operator
 # * ``Op.conj()``: create complex conjugate operator
 
 Dop = pylops.Diagonal(d)
 
 # +
-print(Dop + Dop)
+print("Sum: ", Dop + Dop)
 
 # -
-print(-Dop)
-print(Dop - 0.5 * Dop)
+print("Negation: ", -Dop)
+print("Difference: ", Dop - 0.5 * Dop)
 
 # **
-print(Dop**3)
+print("Power of 3: ", Dop**3)
 
 # * and /
 y = Dop @ x
-print(Dop / y)
+print("Inverse: ", Dop / y)
 
 # eigs
-print(Dop.eigs(neigs=3))
+print("3 largest eigenvalues: ", Dop.eigs(neigs=3))
 
 # cond
-print(Dop.cond())
+print("Conditioning number: ", Dop.cond())
+
+# lipschitz
+print("Lipschitz const.: ", Dop.lipschitz())
+
+# Estimate the trace using normalized Gaussian probes and compare with the diagonal sum.
+trace = Dop.trace(method="hutchinson", sampler="rayleigh", neval=16)
+print("Rayleigh trace estimate: ", trace)
+print("Exact trace: ", d.sum())
 
 # conj
-print(Dop.conj())
+print("Complex conjugate: ", Dop.conj())
 
 ###############################################################################
 # To understand the effect of ``conj`` we need to look into a problem with an

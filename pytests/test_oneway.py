@@ -20,8 +20,6 @@ from pylops.utils.seismicevents import hyperbolic2d, hyperbolic3d, makeaxis
 from pylops.utils.wavelets import ricker
 from pylops.waveeqprocessing.oneway import Deghosting, PhaseShift
 
-np.random.seed(10)
-
 # phaseshift params
 par1 = {
     "ny": 8,
@@ -257,7 +255,6 @@ def test_Deghosting_2dsignal_sptransf(par):
 @pytest.mark.parametrize("par", [(par1), (par2), (par1v), (par2v)])
 def test_Deghosting_2dsignal_restr(par):
     """Deghosting of 2d data with restriction and FK sparsifying transform"""
-    npp.random.seed(10)
 
     p2d, p2d_minus = create_data2D(1 if par["kind"] == "p" else -1)
 
@@ -357,7 +354,6 @@ def test_Deghosting_3dsignal_sptransf(par):
 @pytest.mark.parametrize("par", [(par1), (par1v)])
 def test_Deghosting_3dsignal_restr(par):
     """Deghosting of 3d data with restriction and FK sparsifying transform"""
-    npp.random.seed(10)
 
     p3d, p3d_minus = create_data3D(1 if par["kind"] == "p" else -1)
 

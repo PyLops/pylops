@@ -104,7 +104,7 @@ plt.tight_layout()
 #        \epsilon_\nabla ^2 \|\nabla \mathbf{x}\|_2
 #
 # * sparsity-promoting inversion with :py:class:`pylops.FFT2` operator used
-#   as sparsyfing transform
+#   as sparsifying transform
 #
 #   .. math::
 #        J = \|\mathbf{y} - \mathbf{R} \mathbf{F}^H \mathbf{x}\|_2 +
@@ -207,7 +207,7 @@ plt.tight_layout()
 ###############################################################################
 # We see how adding prior information to the inversion can help improving the
 # estimate of the regularized seismic data. Nevertheless, in both cases the
-# reconstructed data is not perfect. A better sparsyfing transform could in
+# reconstructed data is not perfect. A better sparsifying transform could in
 # fact be chosen here to be the linear
 # :py:class:`pylops.signalprocessing.Radon2D` transform in spite of the
 # :py:class:`pylops.FFT2` transform.
@@ -286,7 +286,7 @@ plt.tight_layout()
 ###############################################################################
 # Finally, let's take now a more realistic dataset. We will use once again the
 # linear :py:class:`pylops.signalprocessing.Radon2D` transform but we will
-# take advantnge of the :py:class:`pylops.signalprocessing.Sliding2D` operator
+# take advantage of the :py:class:`pylops.signalprocessing.Sliding2D` operator
 # to perform such a transform locally instead of globally to the entire
 # dataset.
 inputfile = "../testdata/marchenko/input.npz"

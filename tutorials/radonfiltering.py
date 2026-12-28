@@ -60,7 +60,7 @@ y = (
 # 3 linear events overlapping to a parabolic event in the Radon domain.
 # Similarly, we feed the operator to a sparse solver like
 # :py:class:`pylops.optimization.sparsity.FISTA` to obtain a sparse
-# represention of the data in the Radon domain. At this point we try to filter
+# representation of the data in the Radon domain. At this point we try to filter
 # out the unwanted event. We can see how this is much easier for the sparse
 # transform as each event has a much more compact representation in the Radon
 # domain than for the adjoint transform.
@@ -160,6 +160,6 @@ plt.tight_layout()
 # correctly preserve the amplitudes of each event. This is because the sparse
 # Radon transform can only identify a sparsest response that explain the data
 # within a certain threshold. For this reason a more suitable approach for
-# preserving amplitudes could be to apply a parabolic Raodn transform with the
+# preserving amplitudes could be to apply a parabolic Radon transform with the
 # aim of reconstructing only the unwanted event and apply an adaptive
 # subtraction between the input data and the reconstructed unwanted event.

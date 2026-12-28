@@ -37,8 +37,6 @@ par4 = {"nz": 11, "ny": 51, "nx": 31, "axis": 1}  # odd, second direction
 par5 = {"nz": 10, "ny": 30, "nx": 20, "axis": 2}  # even, third direction
 par6 = {"nz": 11, "ny": 51, "nx": 31, "axis": 2}  # odd, third direction
 
-np.random.seed(0)
-
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])

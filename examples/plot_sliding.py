@@ -218,7 +218,7 @@ for i in range(0, 305, 61):
 ###############################################################################
 # We notice two things, i)provided small enough patches and a transform
 # that can explain data *locally*, we have been able reconstruct our
-# original data almost to perfection. ii) inverse is betten than adjoint as
+# original data almost to perfection. ii) inverse is better than adjoint as
 # expected as the adjoin does not only introduce small artifacts but also does
 # not respect the original amplitudes of the data.
 #

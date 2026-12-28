@@ -90,6 +90,31 @@ def test_ista_fista_sop():
     assert FISTA(_op(N, M)).memory_usage(SOp=SOp) == (M + N + 4 * M + N + 9) * NB
 
 
+@pytest.mark.parametrize("solver, nvec", [(ISTA, 3), (FISTA, 4)])
+def test_ista_fista_adaptive(solver, nvec):
+    """Adaptive weights buffer (model or coefficient space) is added"""
+    SOp = _op(M, 9)
+    Op = _op(N, M)
+    assert solver(Op).memory_usage(adaptive=True) == (M + N + nvec * M + N + M) * NB
+    assert (
+        solver(Op).memory_usage(SOp=SOp, adaptive=True)
+        == (M + N + nvec * M + N + 9 + 9) * NB
+    )
+
+
+@pytest.mark.parametrize("solver, nvec", [(ISTA, 3), (FISTA, 4)])
+def test_ista_fista_adaptive_complex(solver, nvec):
+    """Adaptive weights are real-valued also for complex operators"""
+    Op = MatrixMult(
+        np.random.normal(0, 1, (N, M)) + 1j * np.random.normal(0, 1, (N, M)),
+        dtype="complex128",
+    )
+    assert (
+        solver(Op).memory_usage(adaptive=True)
+        == (M + N + nvec * M + N) * 2 * NB + M * NB
+    )
+
+
 def test_omp():
     """Check the memory usage estimate of OMP"""
     assert (

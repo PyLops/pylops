@@ -16,7 +16,8 @@ A list of operators present in pylops.waveeqprocessing:
     BlendingContinuous              Continuous Blending operator.
     BlendingGroup                   Group Blending operator.
     BlendingHalf                    Half Blending operator.
-    Kirchhoff                       Kirchoff demigration operator.
+    Kirchhoff                       Kirchhoff demigration operator.
+    Gravity                         Gravity modelling operator.
     AcousticWave2D                  Two-way wave equation demigration operator.
 
 and a list of applications:
@@ -31,6 +32,7 @@ and a list of applications:
 """
 
 from .blending import *
+from .gravity import *
 from .kirchhoff import *
 from .lsm import *
 from .marchenko import *
@@ -55,6 +57,7 @@ __all__ = [
     "BlendingGroup",
     "BlendingHalf",
     "Kirchhoff",
+    "Gravity",
     "AcousticWave2D",
     "LSM",
 ]

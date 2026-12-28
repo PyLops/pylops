@@ -12,7 +12,7 @@ from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 class Identity(OrthogonalOperator):
     r"""Identity operator.
 
-    Simply move model to data in forward model and viceversa in adjoint mode if
+    Simply move model to data in forward model and vice versa in adjoint mode if
     :math:`M = N`. If :math:`M > N` removes last :math:`M - N` elements from
     model in forward and pads with :math:`0` in adjoint. If :math:`N > M`
     removes last :math:`N - M` elements from data in adjoint and pads with
@@ -71,7 +71,7 @@ class Identity(OrthogonalOperator):
     ------
     ValueError
         - If ``M`` is a tuple with different number of elements of ``N``
-        - If ``N`` ``M`` are non-identical tuples and some values are largers
+        - If ``N`` ``M`` are non-identical tuples and some values are larger
           in ``N`` and some in ``M``
     NotImplementedError
         If ``N`` or ``M`` have type different from int or tuple/list
@@ -80,7 +80,7 @@ class Identity(OrthogonalOperator):
     -----
     For :math:`M = N`, an *Identity* operator simply moves the model
     :math:`\mathbf{x}` to the data :math:`\mathbf{y}` in forward mode and
-    viceversa in adjoint mode:
+    vice versa in adjoint mode:
 
     .. math::
 

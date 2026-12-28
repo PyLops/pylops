@@ -96,8 +96,6 @@ par4e = {
     "edge": True,
 }  # odd with non-unitary sampling
 
-np.random.seed(10)
-
 
 def test_FirstDerivative_invalid():
     """FirstDerivative raises NotImplementedError for invalid kind/order"""
@@ -116,7 +114,6 @@ def test_FirstDerivative_invalid():
 @pytest.mark.parametrize("order", [3, 5])
 def test_FirstDerivative_centered(par, dtype, order):
     """Dot-test and forward/adjoint for FirstDerivative operator (centered stencil)"""
-    np.random.seed(10)
     # 1d
     D1op = FirstDerivative(
         par["nx"],
@@ -308,7 +305,6 @@ def test_FirstDerivative_forwaback(par, dtype, kind):
     (forward and backward stencils). Note that the analytical
     expression cannot be validated in this case
     """
-    np.random.seed(10)
     # 1d
     D1op = FirstDerivative(
         par["nx"], sampling=par["dx"], edge=par["edge"], kind=kind, dtype=dtype
@@ -455,7 +451,6 @@ def test_SecondDerivative_centered(par, dtype):
     The test is based on the fact that the central stencil is exact for polynomials of
     degree 3.
     """
-    np.random.seed(10)
     x = par["dx"] * np.arange(par["nx"], dtype=dtype)
     y = par["dy"] * np.arange(par["ny"], dtype=dtype)
     z = par["dz"] * np.arange(par["nz"], dtype=dtype)
@@ -635,7 +630,6 @@ def test_SecondDerivative_forwaback(par, dtype, kind):
     """Dot-test for SecondDerivative operator (forward and backward stencils).
     Note that the analytical expression cannot be validated in this case
     """
-    np.random.seed(10)
     x = par["dx"] * np.arange(par["nx"], dtype=dtype)
     y = par["dy"] * np.arange(par["ny"], dtype=dtype)
     z = par["dz"] * np.arange(par["nz"], dtype=dtype)
@@ -775,7 +769,6 @@ def test_SecondDerivative_forwaback(par, dtype, kind):
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_Laplacian(par, dtype):
     """Dot-test for Laplacian operator"""
-    np.random.seed(10)
     xx = np.ones((par["ny"], par["nx"]), dtype=dtype)
     xxx = np.ones((par["nz"], par["ny"], par["nx"]), dtype=dtype)
 
@@ -913,7 +906,6 @@ def test_Laplacian(par, dtype):
 def test_Laplacian_scaling(par, dtype):
     """Laplacian operator with scaling matches scaled output of
     Laplacian operator without scaling"""
-    np.random.seed(10)
     xx = np.ones((par["ny"], par["nx"]), dtype=dtype)
     xxx = np.ones((par["nz"], par["ny"], par["nx"]), dtype=dtype)
 
@@ -979,7 +971,6 @@ def test_Laplacian_scaling(par, dtype):
 @pytest.mark.parametrize("kind", ["forward", "centered", "backward"])
 def test_Gradient(par, dtype, kind):
     """Dot-test for Gradient operator"""
-    np.random.seed(10)
     xx = np.ones((par["ny"], par["nx"]), dtype=dtype)
     xxx = np.ones((par["nz"], par["ny"], par["nx"]), dtype=dtype)
 
@@ -1031,7 +1022,6 @@ def test_Gradient(par, dtype, kind):
 @pytest.mark.parametrize("kind", ["forward", "centered", "backward"])
 def test_FirstDirectionalDerivative(par, dtype, kind):
     """Dot-test for FirstDirectionalDerivative operator"""
-    np.random.seed(10)
     xx = np.ones((par["ny"], par["nx"]), dtype=dtype)
     xxx = np.ones((par["nz"], par["ny"], par["nx"]), dtype=dtype)
 
@@ -1084,7 +1074,6 @@ def test_FirstDirectionalDerivative(par, dtype, kind):
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_SecondDirectionalDerivative(par, dtype):
     """Dot-test for test_SecondDirectionalDerivative operator"""
-    np.random.seed(10)
     xx = np.ones((par["ny"], par["nx"]), dtype=dtype)
     xxx = np.ones((par["nz"], par["ny"], par["nx"]), dtype=dtype)
 
@@ -1137,7 +1126,6 @@ def test_SecondDirectionalDerivative_verticalderivative(par, dtype):
     """Compare vertical derivative for SecondDirectionalDerivative operator
     and SecondDerivative
     """
-    np.random.seed(10)
     Fop = FirstDerivative((par["ny"], par["nx"]), axis=0, edge=par["edge"], dtype=dtype)
     F2op = Fop.H * Fop
 

@@ -30,7 +30,7 @@ provide data vectors to the solvers, e.g., when using
 For JAX, apart from following the same procedure described for CuPy, the PyLops operator must
 be also wrapped into a :class:`pylops.JaxOperator`.
 
-See below for a comphrensive list of supported operators and additional functionalities for both the
+See below for a comprehensive list of supported operators and additional functionalities for both the
 ``cupy`` and ``jax`` backends.
 
 
@@ -240,6 +240,10 @@ GPU with CuPy, and GPU with JAX):
      - |:white_check_mark:|
      - |:white_check_mark:|
      - |:red_circle:|
+   * - :meth:`pylops.LinearOperator.lipschitz`
+     - |:white_check_mark:|
+     - |:white_check_mark:|
+     - |:white_check_mark:|
    * - :meth:`pylops.LinearOperator.todense`
      - |:white_check_mark:|
      - |:white_check_mark:|
@@ -425,6 +429,10 @@ Signal processing:
      - |:white_check_mark:|
      - |:white_check_mark:|
      - |:red_circle:|
+   * - :class:`pylops.signalprocessing.Demosaicing`
+     - |:white_check_mark:|
+     - |:white_check_mark:|
+     - |:white_check_mark:|
    * - :class:`pylops.signalprocessing.FFT`
      - |:white_check_mark:|
      - |:white_check_mark:|
@@ -575,6 +583,10 @@ Wave-Equation processing
      - |:white_check_mark:|
    * - :class:`pylops.waveeqprocessing.Kirchhoff`
      - |:white_check_mark:|
+     - |:white_check_mark:|
+     - |:red_circle:|
+   * - :class:`pylops.waveeqprocessing.Gravity`
+     - |:white_check_mark:|
      - |:red_circle:|
      - |:red_circle:|
    * - :class:`pylops.waveeqprocessing.AcousticWave2D`
@@ -646,7 +658,12 @@ Medical:
    :meth:`scipy.signal.convolve` and :meth:`jax.scipy.signal.convolve` with
    nd-arrays.
 
-   4. The JAX backend of the :class:`pylops.avo.prestack.PrestackLinearModelling`
+   4. The CuPy backend of the :class:`pylops.waveeqprocessing.Kirchhoff` operator
+   does not support ``paired=True`` nor a single traveltime table (``trav``
+   of size :math:`\lbrack (n_y) n_x n_z \times n_s n_r \rbrack`): a
+   :obj:`NotImplementedError` is raised.
+
+   5. The JAX backend of the :class:`pylops.avo.prestack.PrestackLinearModelling`
    operator currently works only with ``explicit=True`` due to the same issue as
    in point 1 for the :class:`pylops.signalprocessing.Convolve1D` operator employed
    when ``explicit=False``.

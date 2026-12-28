@@ -79,7 +79,7 @@ class ConvolveND(LinearOperator):
     The ConvolveND operator applies n-dimensional convolution
     between the input signal :math:`d(x_1, x_2, ..., x_N)` and a compact
     filter kernel :math:`h(x_1, x_2, ..., x_N)` in forward model. This is a
-    straighforward extension to multiple dimensions of
+    straightforward extension to multiple dimensions of
     :obj:`pylops.signalprocessing.Convolve2D` operator.
 
     """

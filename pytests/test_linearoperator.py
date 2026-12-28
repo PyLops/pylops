@@ -380,7 +380,6 @@ def test_eigs_square_hermitian(par, explicit):
     """Eigenvalues and conditioning number estimate of complex-valued
     hermitian matrix with known (real-valued) eigenvalues
     """
-    np.random.seed(0)
 
     nx = 5 * par["nx"]
 
@@ -497,9 +496,6 @@ def test_eigs_non_square(par):
 def test_lipschitz(par):
     """Lipschitz constant (and its square) of a generic linear operator -
     compare against singular value decomposition"""
-    np.random.seed()
-
-    # MatrixMult operator
     M = np.random.normal(0.0, 1.0, par["ny"] * par["nx"]).reshape(
         par["ny"], par["nx"]
     ) + par["imag"] * np.random.normal(0.0, 1.0, (par["ny"], par["nx"]))
@@ -592,7 +588,6 @@ def test_realimag(par):
 @pytest.mark.parametrize("complexflag", [0, 1, 2, 3])
 def test_rlinear(par, complexflag):
     """R-linear"""
-    np.random.seed(123)
     if np.dtype(par["dtype"]).kind == "c":
         M = (
             np.random.randn(par["ny"], par["nx"])
@@ -695,9 +690,9 @@ def test_non_flattened_arrays(par):
     assert_array_equal(Y_S, (S @ D @ X_1d).reshape((*S.dimsd, -1)))
 
     with pylops.disabled_ndarray_multiplication():
-        with pytest.raises(ValueError, match="only be applied to 1D"):
+        with pytest.raises(ValueError, match="only be applied to 1d"):
             D @ x_nd
-        with pytest.raises(ValueError, match="only be applied to 1D"):
+        with pytest.raises(ValueError, match="only be applied to 1d"):
             D @ X_nd
 
 
@@ -736,7 +731,6 @@ def test_counts(par):
 @pytest.mark.parametrize("parallel_kind", ["multiproc", "multithread"])
 def test_matmat_multiproc_multithread(par, parallel_kind):
     """Single and multiprocess/multithreading consistency for matmat/rmatmat"""
-    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     # create pool
@@ -787,7 +781,6 @@ def test_matmat_multiproc_multithread(par, parallel_kind):
 def test_matmat_sparse_multiproc_multithread(par, parallel_kind):
     """Single and multiprocess/multithreading consistency for matmat/rmatmat
     with sparse X"""
-    np.random.seed(0)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     # create pool

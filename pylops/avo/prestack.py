@@ -259,7 +259,7 @@ def PrestackWaveletModelling(
     Parameters
     ----------
     m : :obj:`numpy.ndarray`
-        elastic parameter profles of size :math:`[n_{t_0} \times N]`
+        elastic parameter profiles of size :math:`[n_{t_0} \times N]`
         where :math:`N=3,\,2`. Note that the ``dtype`` of this
         variable will define that of the operator
     theta : :obj:`int`
@@ -431,7 +431,7 @@ def PrestackInversion(
     epsI : :obj:`float` or :obj:`list`, optional
         Damping factor(s) for Tikhonov regularization term. If a list of
         :math:`n_{m}` elements is provided, the regularization term will have
-        different strenght for each elastic property
+        different strength for each elastic property
     epsR : :obj:`float`, optional
         Damping factor for additional Laplacian regularization term
         acting on the time and spatial axes of each elastic property
@@ -460,6 +460,19 @@ def PrestackInversion(
         Residual data (i.e., data - background data) of
         size :math:`[n_{t_0} \times n_{\theta} \,(\times n_x \times n_y)]`
 
+    Raises
+    ------
+    NotImplementedError
+        If both ``m0`` and ``linearization`` are ``None``
+    ValueError
+        If the number of elastic properties in ``m0`` differs from that of
+        the chosen ``linearization``
+    ValueError
+        If ``data`` and ``m0`` do not have the same time and space axes
+    ValueError
+        If ``epsI`` is a list whose size differs from the number of elastic
+        properties
+
     Notes
     -----
     The different choices of cost functions and solvers used in the
@@ -475,13 +488,15 @@ def PrestackInversion(
     if m0 is None and linearization is None:
         msg = "Either m0 or linearization must be provided"
         raise NotImplementedError(msg)
-    elif m0 is None:
-        if isinstance(linearization, str):
-            nm = _linearizations[linearization]
-        else:
-            nm = _linearizations[linearization[0]]
-    else:
-        nm = m0.shape[1]
+    nm = _linearizations[
+        linearization if isinstance(linearization, str) else linearization[0]
+    ]
+    if m0 is not None and m0.shape[1] != nm:
+        msg = (
+            f"m0 must have {nm} elastic properties along its second "
+            f"axis for the chosen linearization, got {m0.shape[1]}"
+        )
+        raise ValueError(msg)
 
     data_shape = data.shape
     data_ndim = data.ndim
@@ -581,7 +596,7 @@ def PrestackInversion(
         # inversion without spatial regularization
         if explicit:
             if epsI is None and not simultaneous:
-                # solve unregularized equations indipendently trace-by-trace
+                # solve unregularized equations independently trace-by-trace
                 minv = get_lstsq(data)(
                     PPop.A,
                     datar.reshape(n_lins * nt0 * ntheta, nspatprod).squeeze(),
@@ -633,10 +648,10 @@ def PrestackInversion(
     else:
         # Regularizers use time-major models, whilst explicit modelling uses
         # property-major. All problems are setup using the latter convention,
-        # and transposition operators are used to accomodate for the former
+        # and transposition operators are used to accommodate for the former
         if explicit:
             Top = Transpose((nm, nt0, nspatprod), axes=(1, 0, 2), dtype=PPop.dtype)
-        # Create Thicknov regularization
+        # Create Tikhonov regularization
         if epsI is not None:
             if isinstance(epsI, (list, tuple)):
                 if len(epsI) != nm:

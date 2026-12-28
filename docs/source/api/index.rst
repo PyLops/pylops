@@ -105,6 +105,7 @@ Signal processing
     InterpCubicSpline
     Bilinear
     Downsample2D
+    Demosaicing
     FFT
     FFT2D
     FFTND
@@ -152,6 +153,7 @@ Wave-Equation processing
     MDC
     PhaseShift
     Kirchhoff
+    Gravity
     AcousticWave2D
 
 

@@ -6,6 +6,10 @@ import pytest
 from pylops.signalprocessing import PWSmoother2D, PWSprayer2D
 from pylops.utils import dottest
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+
 par1 = {
     "nx": 16,
     "nt": 30,
@@ -15,12 +19,7 @@ par2 = {
     "nt": 31,
 }  # odd
 
-np.random.seed(10)
 
-
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_PWSprayer2D(par, dtype):
@@ -46,9 +45,6 @@ def test_PWSprayer2D(par, dtype):
     assert xadj.dtype == dtype
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_PWSmoother2D(par, dtype):

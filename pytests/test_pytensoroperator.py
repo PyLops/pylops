@@ -17,17 +17,16 @@ if pytensor_message is None:
     if platform.system() == "Darwin":
         pytensor.config.gcc__cxxflags = "-Wno-c++11-narrowing"
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
 
 par1 = {"ny": 11, "nx": 11}  # square
 par2 = {"ny": 21, "nx": 11}  # overdetermined
 
-np.random.seed(0)
 rng = np.random.default_rng(0)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2)])
 def test_PyTensorOperator(par):
     """Verify output and gradient of PyTensor function obtained from a LinearOperator."""
@@ -45,9 +44,6 @@ def test_PyTensorOperator(par):
     assert_array_equal(out, Dop @ inp)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2)])
 def test_PyTensorOperator_nd(par):
     """Verify output and gradient of PyTensor function obtained from a LinearOperator

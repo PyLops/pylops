@@ -5,7 +5,7 @@ Total Variation (TV) Regularization
 This set of examples shows how to add Total Variation (TV) regularization to an
 inverse problem in order to enforce blockiness in the reconstructed model.
 
-To do so we will use the generalizated Split Bregman iterations by means of
+To do so we will use the generalized Split Bregman iterations by means of
 :func:`pylops.optimization.sparsity.SplitBregman` solver.
 
 The first example is concerned with denoising of a piece-wise step function
@@ -57,7 +57,7 @@ plt.tight_layout()
 
 ###############################################################################
 # To start we will try to use a simple L2 regularization that enforces
-# smoothness in the solution. We can see how denoising is succesfully achieved
+# smoothness in the solution. We can see how denoising is successfully achieved
 # but the solution is much smoother than we wish for.
 D2op = pylops.SecondDerivative(nx, edge=True)
 lamda = 1e2

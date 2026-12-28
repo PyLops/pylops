@@ -28,7 +28,6 @@ dt = 0.004
 @pytest.mark.parametrize("par", [(par1), (par2)])
 def test_Blending_continuous(par):
     """Dot-test for continuous Blending operator"""
-    npp.random.seed(0)
     # ignition times
     overlap = 0.5
     ignition_times = 2.0 * npp.random.rand(par["ns"]) - 1.0
@@ -63,7 +62,6 @@ def test_Blending_continuous(par):
 @pytest.mark.parametrize("par", [(par1), (par2), (par3)])
 def test_Blending_group(par):
     """Dot-test for group Blending operator"""
-    npp.random.seed(0)
     group_size = 2
     n_groups = par["ns"] // group_size
     ignition_times = 0.8 * npp.random.rand(par["ns"])
@@ -98,7 +96,6 @@ def test_Blending_group(par):
 @pytest.mark.parametrize("par", [(par1), (par2), (par3)])
 def test_Blending_half(par):
     """Dot-test for half Blending operator"""
-    npp.random.seed(0)
     group_size = 2
     n_groups = par["ns"] // group_size
     ignition_times = 0.8 * npp.random.rand(par["ns"])

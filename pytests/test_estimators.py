@@ -12,7 +12,7 @@ import numpy as npp
 import pytest
 from numpy.testing import assert_almost_equal
 
-from pylops.basicoperators import MatrixMult
+from pylops.basicoperators import Identity, MatrixMult
 from pylops.utils.backend import to_numpy
 
 SAMPLERS = ["gaussian", "rayleigh", "rademacher", "unitvector"]
@@ -29,11 +29,28 @@ pars_hutchpp = [
     for sampler in SAMPLERS[:-1]
 ]
 
+pars_rayleigh_identity = [
+    {"n": 4, "neval": 10, "batch_size": 4, "dtype": dtype} for dtype in DTYPES
+]
+
+
+@pytest.mark.parametrize("par", pars_rayleigh_identity)
+def test_rayleigh_trace_identity(par):
+    """Each normalized probe gives the exact trace of the identity."""
+    op = Identity(par["n"], dtype=par["dtype"])
+    trace = op.trace(
+        neval=par["neval"],
+        batch_size=par["batch_size"],
+        method="hutchinson",
+        sampler="rayleigh",
+        backend=backend,
+    )
+    npp.testing.assert_allclose(to_numpy(trace), par["n"], rtol=1e-6)
+
 
 @pytest.mark.parametrize("par", pars_hutchinson)
 def test_trace_hutchison(par):
     """Test Hutchinson estimator."""
-    np.random.seed(10)
     n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
 
     A = np.random.randn(n, n).astype(dtype)
@@ -62,7 +79,6 @@ def test_trace_hutchison(par):
 @pytest.mark.parametrize("par", pars_hutchpp)
 def test_trace_hutchpp(par):
     """Test Hutch++ estimator."""
-    np.random.seed(10)
     n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
 
     A = np.random.randn(n, n).astype(dtype)
@@ -89,7 +105,6 @@ def test_trace_hutchpp(par):
 @pytest.mark.parametrize("par", pars_hutchpp)
 def test_trace_nahutchpp(par):
     """Test NA-Hutch++ estimator."""
-    np.random.seed(10)
     n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
 
     A = np.random.randn(n, n).astype(dtype)
@@ -110,4 +125,8 @@ def test_trace_nahutchpp(par):
         backend=backend,
     )
     assert to_numpy(trace_est).dtype == npp.dtype(dtype)
-    assert_almost_equal(trace_true, trace_est, decimal=-1)
+    # Both sketches span the full space here, so only roundoff remains. The
+    # default-rcond pinv of the overcomplete sketch is BLAS-sensitive
+    # (MKL and OpenBLAS differ by up to ~2e-2 here), so keep the tolerance
+    # loose enough for all backends.
+    npp.testing.assert_allclose(to_numpy(trace_est), trace_true, rtol=1e-2, atol=2e-2)

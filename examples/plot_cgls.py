@@ -2,8 +2,8 @@ r"""
 CGLS and LSQR Solvers
 =====================
 
-This example shows how to use the :py:func:`pylops.optimization.leastsquares.cgls`
-and :py:func:`pylops.optimization.leastsquares.lsqr` PyLops solvers
+This example shows how to use the :py:func:`pylops.optimization.basic.cgls`
+and :py:func:`pylops.optimization.basic.lsqr` PyLops solvers
 to minimize the following cost function:
 
 .. math::
@@ -70,7 +70,7 @@ print(f"lsqr solution xest= {xest}")
 
 ###############################################################################
 # Finally we show that the L2 norm of the residual of the two solvers decays
-# in the same way, as LSQR is algebrically equivalent to CG on the normal
+# in the same way, as LSQR is algebraically equivalent to CG on the normal
 # equations and CGLS
 
 plt.figure(figsize=(12, 3))

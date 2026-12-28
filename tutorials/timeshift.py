@@ -261,7 +261,7 @@ fig.tight_layout()
 # partial shifting of the input signal :math:`d_1(t)` with the current estimate
 # of the time-shift, this pattern makes our solver very be-spoke.
 #
-# Next, we will see that if we sligthly reformulate our problem in such a way
+# Next, we will see that if we slightly reformulate our problem in such a way
 # that partial shifting is not required, we can take advantage of an existing
 # solver provided by a third-party library such as SciPy. To begin with, let's
 # rewrite a generic Taylor expansion for :math:`d_1(t - \delta t^{i+1}(t))`
@@ -426,7 +426,7 @@ fig.tight_layout()
 # data term
 ddiff = d2 - d1
 
-# Jabobian
+# Jacobian
 DOp = pylops.FirstDerivative((nx, nz), axis=-1, sampling=dt, edge=True)
 J = -pylops.Diagonal(DOp @ d1)
 

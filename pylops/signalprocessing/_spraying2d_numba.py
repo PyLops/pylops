@@ -23,7 +23,7 @@ except ImportError:  # pragma: no cover - executed only in no-numba builds
 cache = bool(int(os.getenv("NUMBA_CACHE_PYLOPS", 0)))
 
 
-@njit(cache=cache, fastmath=True, parallel=False)
+@njit(cache=cache, fastmath=True)
 def _spray_forward_numba(
     m: NDArray, sigma: NDArray, radius: int, alpha: float, out: NDArray
 ) -> None:
@@ -33,7 +33,7 @@ def _spray_forward_numba(
     nz, nx = m.shape
     ftype = sigma.dtype.type
     alpha = ftype(alpha)
-    for z0 in prange(nz):
+    for z0 in range(nz):
         for x0 in range(nx):
             v0 = m[z0, x0]
             if v0 == m.dtype.type(0.0):

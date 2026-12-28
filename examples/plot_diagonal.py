@@ -73,7 +73,7 @@ plt.tight_layout()
 # Similarly we can consider the input model as composed of two or more
 # dimensions. In this case the diagonal operator can be still applied to
 # each element or broadcasted along a specific direction. Let's start with the
-# simplest case where each element is multipled by a different value
+# simplest case where each element is multiplied by a different value
 nx, ny = 3, 5
 x = np.ones((nx, ny))
 print(f"x =\n{x}")

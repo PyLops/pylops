@@ -5,6 +5,10 @@ import pytest
 
 from pylops.signalprocessing import DTCWT
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+
 # currently test only if numpy<2.0.0 is installed...
 np_version = np.__version__.split(".")
 
@@ -19,9 +23,6 @@ def sequential_array(shape):
     return result
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.skipif(int(np_version[0]) >= 2, reason="dtcwt does not support numpy v2")
 @pytest.mark.parametrize("par", [(par1), (par2)])
 @pytest.mark.parametrize("level", list(range(1, 10)))
@@ -37,9 +38,6 @@ def test_dtcwt1D_input1D(par, level):
     np.testing.assert_allclose(t, y)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.skipif(int(np_version[0]) >= 2, reason="dtcwt does not support numpy v2")
 @pytest.mark.parametrize("par", [(par1), (par2)])
 @pytest.mark.parametrize("level", list(range(1, 10)))
@@ -60,9 +58,6 @@ def test_dtcwt1D_input2D(par, level):
     np.testing.assert_allclose(t, y)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.skipif(int(np_version[0]) >= 2, reason="dtcwt does not support numpy v2")
 @pytest.mark.parametrize("par", [(par1), (par2)])
 @pytest.mark.parametrize("level", list(range(1, 10)))
@@ -78,14 +73,11 @@ def test_dtcwt1D_input3D(par, level):
     np.testing.assert_allclose(t, y)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.skipif(int(np_version[0]) >= 2, reason="dtcwt does not support numpy v2")
 @pytest.mark.parametrize("par", [(par1), (par2)])
 @pytest.mark.parametrize("biort", ["antonini", "legall", "near_sym_a", "near_sym_b"])
-def test_dtcwt1D_birot(par, biort):
-    """Test for DTCWT birot (forward-inverse pair)"""
+def test_dtcwt1D_biort(par, biort):
+    """Test for DTCWT biort (forward-inverse pair)"""
 
     t = sequential_array(
         (

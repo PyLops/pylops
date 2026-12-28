@@ -857,7 +857,7 @@ class LinearOperator(_LinearOperator):
                 x.ndim > 2 or (x.ndim == 2 and x.shape[0] != self.shape[1])
             ):
                 msg = (
-                    "Operator can only be applied to 1D vectors or 2D matrices. "
+                    "Operator can only be applied to 1d or 2d arrays. "
                     "Enable ndarray multiplication with pylops.set_ndarray_multiplication(True)."
                 )
                 raise ValueError(msg)
@@ -890,9 +890,12 @@ class LinearOperator(_LinearOperator):
             else:
                 msg = (
                     "Wrong shape.\nFor vector multiplication, expects either a 1d "
-                    "array or, an ndarray of size `dims` when `dims` and `dimsd` "
-                    "both are available.\n For matrix multiplication, expects a 2d "
-                    f"array with its first dimension is equal to {self.shape[1]}.\n"
+                    "array or an ndarray of size `dims`, when both `dims` and `dimsd` "
+                    "are available.\nFor matrix multiplication, expects either a "
+                    f"2d array with its first dimension equal to {self.shape[1]} or "
+                    "an ndarray with `dims` in its first dimensions (and the number "
+                    "of columns in the last one), when both `dims` and `dimsd` are "
+                    "available.\n"
                     f"Instead, received an array of shape {x.shape}."
                 )
                 raise ValueError(msg)
@@ -1036,7 +1039,7 @@ class LinearOperator(_LinearOperator):
 
         The operator in converted into its sparse (CSR) matrix equivalent. In order
         to do so, the operator is applied to series of unit vectors with length equal
-        to the number of coloumns in the original operator.
+        to the number of columns in the original operator.
 
         Returns
         -------
@@ -1204,7 +1207,7 @@ class LinearOperator(_LinearOperator):
                 )
                 raise ValueError(msg)
 
-        # Check if lobpcgc is feasible, raise error otherwise
+        # Check if lobpcg is feasible, raise error otherwise
         square = self.shape[0] == self.shape[1]
         if square and not symmetric and uselobpcg:
             msg = (
@@ -1384,6 +1387,8 @@ class LinearOperator(_LinearOperator):
     ) -> float:
         r"""Lipschitz constant of linear operator.
 
+        .. versionadded:: 2.10.0
+
         Return the Lipschitz constant of the linear operator, defined as the
         largest singular value of the operator
 
@@ -1457,7 +1462,7 @@ class LinearOperator(_LinearOperator):
 
         Note that unless the operator has ``explicit=True``, this is not
         optimal as the entire forward and adjoint passes of the original
-        operator will have to be perfomed. It can however be useful for the
+        operator will have to be performed. It can however be useful for the
         implementation of solvers such as Orthogonal Matching Pursuit (OMP)
         that iteratively build a solution by evaluate only a subset of the
         columns of the operator.

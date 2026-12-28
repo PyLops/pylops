@@ -148,6 +148,20 @@ def test_sincinterp(tol):
     assert_array_almost_equal(xsub[20:-20], y, decimal=1)
 
 
+@pytest.mark.parametrize("par", [par5, par6])
+@pytest.mark.parametrize("tol", [None, 1e-2])
+def test_Interp_sinc_default_axis(par: InterpolationTestParameters, tol):
+    """Forward test for sinc interpolation along the default axis against
+    direct extraction of values."""
+    dims = (par.x_num, par.t_num)
+    x = np.random.normal(size=dims) + par.imag * np.random.normal(size=dims)
+    nsub = int(np.round(par.t_num * SUBSAMPLING_PERCENTAGE))
+    iava = np.sort(np.random.permutation(par.t_num)[:nsub])
+
+    Iop, _ = Interp(dims, iava, kind=par.kind, tol=tol, dtype=x.dtype)
+    assert_array_almost_equal(Iop * x, x[:, iava])
+
+
 @pytest.mark.parametrize(
     "par",
     [
@@ -167,7 +181,6 @@ def test_Interp_1dsignal(par: InterpolationTestParameters, dtype: np.dtype):
     if par.kind == "cubic_spline":
         pytest.skip("cubic_spline does not support CuPy arrays")
 
-    np.random.seed(1)
     dtype = dtype if par.kind != "cubic_spline" else np.float64
     dtype1 = (np.empty(0, dtype=dtype) + par.imag * np.empty(0, dtype=dtype)).dtype
 
@@ -237,7 +250,6 @@ def test_Interp_2dsignal(par: InterpolationTestParameters, dtype: np.dtype):
     if par.kind == "cubic_spline":
         pytest.skip("cubic_spline does not support CuPy arrays")
 
-    np.random.seed(1)
     dtype = dtype if par.kind != "cubic_spline" else np.float64
     dtype1 = (np.empty(0, dtype=dtype) + par.imag * np.empty(0, dtype=dtype)).dtype
 
@@ -360,7 +372,6 @@ def test_Interp_3dsignal(par: InterpolationTestParameters, dtype: np.dtype):
     if par.kind == "cubic_spline":
         pytest.skip("cubic_spline does not support CuPy arrays")
 
-    np.random.seed(1)
     dtype = dtype if par.kind != "cubic_spline" else np.float64
     dtype1 = (np.empty(0, dtype=dtype) + par.imag * np.empty(0, dtype=dtype)).dtype
 
@@ -526,7 +537,6 @@ def test_Bilinear_2dsignal(par: InterpolationTestParameters, dtype: np.dtype):
     if par.imag == 1j:
         pytest.skip("cupy.add.at currently does not support complex numbers")
 
-    np.random.seed(1)
     dtype1 = (np.empty(0, dtype=dtype) + par.imag * np.empty(0, dtype=dtype)).dtype
 
     x = np.random.normal(0, 1, (par.x_num, par.t_num)).astype(
@@ -580,7 +590,6 @@ def test_Bilinear_2dsignal_flatten(par: InterpolationTestParameters, dtype: np.d
     if par.imag == 1j:
         pytest.skip("cupy.add.at currently does not support complex numbers")
 
-    np.random.seed(1)
     dtype1 = (np.empty(0, dtype=dtype) + par.imag * np.empty(0, dtype=dtype)).dtype
 
     dims = (par.x_num, par.t_num)
@@ -614,7 +623,6 @@ def test_Bilinear_3dsignal(par: InterpolationTestParameters, dtype: np.dtype):
     if par.kind == "nearest":
         pytest.skip("nearest does not support CuPy arrays")
 
-    np.random.seed(1)
     dtype1 = (np.empty(0, dtype=dtype) + par.imag * np.empty(0, dtype=dtype)).dtype
 
     x = np.random.normal(0, 1, (par.y_num, par.x_num, par.t_num)).astype(
