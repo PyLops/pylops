@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 class MatrixMult(LinearOperator):
     r"""Matrix multiplication.
 
-    Simple wrapper to :py:func:`numpy.dot` and :py:func:`numpy.vdot` for
-    an input matrix :math:`\mathbf{A}`.
+    Apply a dense or sparse matrix :math:`\mathbf{A}` in the forward direction
+    and its conjugate transpose :math:`\mathbf{A}^H` in the adjoint direction.
 
     Parameters
     ----------
@@ -79,12 +79,8 @@ class MatrixMult(LinearOperator):
         dtype: DTypeLike = "float64",
         name: str = "M",
     ) -> None:
-        ncp = get_array_module(A)
         self.A = A
-        if isinstance(A, ncp.ndarray):
-            self.complex = np.iscomplexobj(A)
-        else:
-            self.complex = np.iscomplexobj(A.data)
+        self.complex = np.iscomplexobj(A)
         if otherdims is None:
             dims, dimsd = (A.shape[1],), (A.shape[0],)
             self.reshape = False
@@ -113,7 +109,7 @@ class MatrixMult(LinearOperator):
             )
             forceflat = None
         # Check dtype for correctness (upcast to complex when A is complex)
-        if np.iscomplexobj(A) and not np.iscomplexobj(np.ones(1, dtype=dtype)):
+        if self.complex and not np.iscomplexobj(np.ones(1, dtype=dtype)):
             dtype = A.dtype
             warnings.warn(
                 "Matrix A is a complex object, dtype cast to %s" % dtype, stacklevel=2

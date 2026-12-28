@@ -66,6 +66,8 @@ Changelog
   including the default last axis on multidimensional inputs
 * Fixed `pylops.signalprocessing.Fredholm1` for inputs with axes of length one, which raised
   an error and/or returned wrong results
+* Fixed adjoint of `pylops.basicoperators.MatrixMult` with complex sparse matrices whose
+  format does not expose a numeric `data` attribute (e.g. LIL and DOK)
 * Fixed `pylops.optimization.cls_basic.LSQR` returning NaN when the initial residual is
   zero (e.g., zero data)
 * Fixed coefficients of `pylops.avo.avo.ps`, which were approximately `vsvp` times the
