@@ -6,14 +6,15 @@ import pytest
 from pylops.signalprocessing import DCT
 from pylops.utils import dottest
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+
 par1 = {"ny": 11, "nx": 11}
 par2 = {"ny": 11, "nx": 21}
 par3 = {"ny": 20, "nx": 20}
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par3)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 @pytest.mark.parametrize("dct_type", [1, 2, 3, 4])
@@ -35,9 +36,6 @@ def test_DCT1D(par, dtype, dct_type):
     np.testing.assert_allclose(t, y, rtol=5e-4 if dtype == np.float32 else 1e-6)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 @pytest.mark.parametrize("dct_type", [1, 2, 3, 4])
@@ -62,9 +60,6 @@ def test_DCT2D(par, dtype, dct_type, axes):
     np.testing.assert_allclose(t, y, rtol=5e-4 if dtype == np.float32 else 1e-6)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 @pytest.mark.parametrize("dct_type", [1, 2, 3, 4])
@@ -87,9 +82,6 @@ def test_DCT3D(par, dtype, dct_type, axes):
     np.testing.assert_allclose(t, y, rtol=5e-4 if dtype == np.float32 else 1e-6)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par3)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_DCT_workers(par, dtype):

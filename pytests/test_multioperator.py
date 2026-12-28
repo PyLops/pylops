@@ -14,15 +14,16 @@ import pytest
 
 from pylops.basicoperators import HStack, MatrixMult, VStack
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+
 par1 = {"ny": 11, "nx": 7, "imag": 0, "dtype": "float64"}
 par1s = {"ny": 11, "nx": 7, "imag": 0, "dtype": "float32"}
 par1j = {"ny": 11, "nx": 7, "imag": 1j, "dtype": "complex128"}
 par1js = {"ny": 11, "nx": 7, "imag": 1j, "dtype": "complex64"}
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1)])
 @pytest.mark.parametrize("Stack", [HStack, VStack])
 def test_MultiOperator_parallel_kind_readonly(par, Stack):
@@ -43,9 +44,6 @@ def test_MultiOperator_parallel_kind_readonly(par, Stack):
     assert Op.parallel_kind == "multithread"
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j), (par1js)])
 @pytest.mark.parametrize("Stack", [HStack, VStack])
 @pytest.mark.parametrize("initial_nproc", [1, 2])

@@ -904,6 +904,7 @@ pymax
 pymc
 pytensor
 pytensoroperator
+pytestmark
 pytests
 pythoncheck
 pyupgrade

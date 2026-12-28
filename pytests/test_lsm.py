@@ -7,6 +7,10 @@ from numpy.testing import assert_array_almost_equal
 from pylops.utils.wavelets import ricker
 from pylops.waveeqprocessing.lsm import LSM
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+
 PAR = {
     "ny": 10,
     "nx": 12,
@@ -61,18 +65,12 @@ par1d = {"mode": "analytic", "dynamic": True}
 par2d = {"mode": "eikonal", "dynamic": True}
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 def test_unknown_mode():
     """Check error is raised if unknown mode is passed"""
     with pytest.raises(ValueError, match="mode must be either 'analytic',"):
         _ = LSM(z, x, t, s2d, r2d, 0, np.ones(3), 1, mode="foo")
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par1d), (par2d)])
 def test_lsm2d(par):
     """Dot-test and inverse for LSM operator"""
@@ -109,9 +107,6 @@ def test_lsm2d(par):
         assert_array_almost_equal(refl / refl.max(), minv / refl.max(), decimal=1)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par1d), (par2d)])
 def test_lsm2d_paired(par):
     """Dot-test and inverse for LSM operator with zero-offset data (paired=True)"""
