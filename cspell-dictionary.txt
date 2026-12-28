@@ -88,6 +88,7 @@ bilinearly
 bior
 biort
 biorthogonal
+Blakely
 BLAS
 Bleistein
 blockdiag
@@ -201,6 +202,7 @@ datarn
 datatot
 dateutil
 Daubechies
+daxis
 dctn
 DCWT
 ddiff
@@ -267,10 +269,12 @@ docupdate
 doifftpad
 dopad
 Doperator
+Dops
 dord
 dotcflag
 dottest
 downgoing
+dpoint
 dpsf
 Draganov
 dsamp
@@ -317,13 +321,17 @@ Enia
 epsdist
 Equinor
 errmsg
+errstate
 estgn
 estls
 evals
 evalues
 evectors
 expl
+extentxy
+extentxz
 extlinks
+facecolor
 factorizer
 fadj
 fanflat
@@ -350,6 +358,7 @@ filterdata
 firstderivative
 fista
 fistasolve
+flatnonzero
 flim
 flims
 fliplr
@@ -373,6 +382,7 @@ fshift
 ftype
 funcs
 functionoperator
+Gactop
 gambar
 gaoflow
 gaussianity
@@ -383,6 +393,7 @@ gbtrs
 Geophy
 Geostack
 Gfft
+Gflatop
 Ghor
 Gidlow
 ginvsub
@@ -390,15 +401,20 @@ gmax
 gnorm
 goncharov
 Gopjax
+Gpop
 gradcheck
 griddata
 gridspec
 gsub
+Gtop
 gttrf
 gttrs
 guaacoelho
 Gvert
 Gwav
+gzflat
+gznoise
+gzpoint
 Haindl
 halfcurrent
 halfthreshold
@@ -564,6 +580,7 @@ labelleft
 lambdaa
 lamda
 lapack
+Lapop
 lappar
 largerecs
 lcommon
@@ -581,6 +598,7 @@ legall
 leouieda
 lfilter
 libdevice
+lightgray
 linalg
 linearinterp
 linearizations
@@ -593,6 +611,7 @@ lmax
 lmin
 lobpcg
 logspace
+logx
 lowpass
 lrop
 lskopintseva
@@ -859,6 +878,7 @@ pipcheck
 pista
 planarities
 plotmodel
+Plouff
 pltgs
 pmax
 posargs
@@ -904,6 +924,7 @@ pymax
 pymc
 pytensor
 pytensoroperator
+pytestmark
 pytests
 pythoncheck
 pyupgrade
@@ -931,7 +952,9 @@ recdata
 recii
 recold
 recprec
+recsflat
 recsii
+recst
 redatuming
 refdir
 regdata
@@ -953,6 +976,10 @@ rfftfreq
 rfftn
 rgap
 rhobar
+rhodw
+rholap
+rhot
+rhotv
 ricker
 rightbackmost
 rightbottombackcorner
@@ -1177,6 +1204,7 @@ toolkits
 topbackmost
 topfrontmost
 topleftmost
+topo
 topressure
 toprightmost
 torchoperator
@@ -1304,6 +1332,7 @@ winsize
 winst
 winsx
 winsy
+Winvop
 WKBJ
 workqueue
 xadj
@@ -1314,6 +1343,7 @@ xadjjnpad
 xadjk
 xadjnp
 xadjt
+xblock
 xcgls
 xcmp
 xcomplex
@@ -1368,6 +1398,7 @@ xxwin
 xycoords
 xytext
 yana
+yblock
 ycached
 ycusi
 ydec
@@ -1399,6 +1430,7 @@ yticks
 Yuxi
 ywins
 zbar
+zblock
 Zell
 zeroangle
 zextremes
@@ -1408,6 +1440,7 @@ zoff
 zorder
 zprop
 zrec
+ztop
 Zunino
 RGGB
 BGGR

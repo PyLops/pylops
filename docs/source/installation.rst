@@ -461,7 +461,7 @@ them as part of the installation process of PyLops provided in the table below.
        :py:class:`pylops.signalprocessing.Radon3D`, :py:class:`pylops.signalprocessing.NonStationaryConvolve2D`,
        :py:class:`pylops.signalprocessing.NonStationaryFilters2D`, :py:class:`pylops.signalprocessing.NonStationaryConvolve3D`,
        :py:class:`pylops.signalprocessing.PWSprayer2D`, :py:class:`pylops.signalprocessing.PWSmoother2D`,
-       :py:class:`pylops.waveeqprocessing.Kirchhoff`
+       :py:class:`pylops.waveeqprocessing.Kirchhoff`, :py:class:`pylops.waveeqprocessing.Gravity`
      - |:red_circle:|
      - `pip install pylops[advanced]` / `uv add "pylops[advanced]"`
    * - PyMC and PyTensor
