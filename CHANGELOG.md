@@ -55,7 +55,7 @@ Changelog
 * Fixed `pylops.signalprocessing.Fredholm1` for inputs with axes of length one, which raised
   an error and/or returned wrong results
 * Fixed coefficients of `pylops.avo.avo.ps`, which were approximately `vsvp` times the
-  correct ones, to match the Aki-Richards approximation
+  correct ones.
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`
