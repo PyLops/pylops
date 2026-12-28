@@ -503,13 +503,13 @@ def test_lipschitz(par):
 
     lip = Op.lipschitz(backend=backend)
     lip_dense = np.linalg.svd(M, compute_uv=False)[0]
-    assert lip == pytest.approx(lip_dense)
+    assert lip == pytest.approx(float(lip_dense))
 
     # VStack with Zero operator
     Op1 = VStack([Op, Zero(par["ny"], par["nx"])])
 
     lip = Op1.lipschitz(backend=backend)
-    assert lip == pytest.approx(lip_dense)
+    assert lip == pytest.approx(float(lip_dense))
 
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1j), (par2j)])
