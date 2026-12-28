@@ -54,6 +54,8 @@ Changelog
   including the default last axis on multidimensional inputs
 * Fixed `pylops.signalprocessing.Fredholm1` for inputs with axes of length one, which raised
   an error and/or returned wrong results
+* Fixed adjoint of `pylops.basicoperators.MatrixMult` with complex sparse matrices whose
+  format does not expose a numeric `data` attribute (e.g. LIL and DOK)
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`
