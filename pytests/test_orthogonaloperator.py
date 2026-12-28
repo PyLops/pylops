@@ -282,7 +282,7 @@ def test_OrthogonalOperator_semiorthogonal(par, ortkind):
 @pytest.mark.parametrize("par", [(par1d), (par1j)])
 def test_OrthogonalOperator_none(par):
     """Operators with ortkind=None behave as generic LinearOperator"""
-    Op = _QOperator(_random(par, par["n"], par["n"]), dtype=par["dtype"])
+    Op = _QOperator(_random(par, par["n"], par["m"]), dtype=par["dtype"])
     Op.ortkind = None
     Op1 = LinearOperator(Op=Op)
 
@@ -291,12 +291,12 @@ def test_OrthogonalOperator_none(par):
     )
     assert Op.cond(backend=backend) == pytest.approx(Op1.cond(backend=backend))
 
-    x = np.random.normal(0.0, 1.0, par["n"]) + par["imag"] * np.random.normal(
-        0.0, 1.0, par["n"]
+    x = np.random.normal(0.0, 1.0, par["m"]) + par["imag"] * np.random.normal(
+        0.0, 1.0, par["m"]
     )
     y = Op @ x
     assert_array_almost_equal(Op / y, Op1 / y, decimal=8)
-    for Dop in [Op.H, Op.T, Op.conj(), -Op, Op**2, Op * Op]:
+    for Dop in [Op.H, Op.T, Op.conj(), -Op, Op.H * Op]:
         assert not isinstance(Dop, OrthogonalOperator)
 
 
