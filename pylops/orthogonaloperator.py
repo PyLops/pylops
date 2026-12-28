@@ -19,9 +19,9 @@ from pylops.utils.typing import NDArray, Tbackend, Torthogonality
 class OrthogonalOperator(LinearOperator):
     r"""Orthogonal operator
 
-    This class acts as a base class for all operators that are orthogonal
-    or semi-orthogonal. The kind of orthogonality is stored in the
-    ``ortkind`` attribute:
+    This class acts as a base class for all operators that can be orthogonal
+    or semi-orthogonal (for at least one combination of input parameters).
+    The kind of orthogonality is stored in the ``ortkind`` attribute:
 
     - ``"full"``: orthogonal (or unitary) operator, i.e.,
       ``Op.H * Op = I`` and ``Op * Op.H = I`` (square operators only);
