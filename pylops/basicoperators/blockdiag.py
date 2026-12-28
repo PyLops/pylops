@@ -14,16 +14,18 @@ else:
     )
 
 from collections.abc import Sequence
+from functools import reduce
 
 from pylops import LinearOperator, MultiOperator
 from pylops._multioperator import _matvec_rmatvec_map
 from pylops.basicoperators import MatrixMult
+from pylops.orthogonaloperator import OrthogonalOperator, _product_orthogonality
 from pylops.utils._internal import _get_dtype
 from pylops.utils.backend import get_array_module, get_module, inplace_set
 from pylops.utils.typing import DTypeLike, NDArray, Tinoutengine, Tparallel_kind
 
 
-class BlockDiag(MultiOperator):
+class BlockDiag(MultiOperator, OrthogonalOperator):
     r"""Block-diagonal operator.
 
     Create a block-diagonal operator from N linear operators.
@@ -80,6 +82,8 @@ class BlockDiag(MultiOperator):
         When ``nproc=1``, no pool is created (i.e., ``pool=None``).
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Notes
     -----
@@ -128,6 +132,11 @@ class BlockDiag(MultiOperator):
             \mathbf{L}_N^H \mathbf{y}_{N}
         \end{bmatrix}
 
+    A block-diagonal operator is orthogonal when all of its blocks are
+    instances of :class:`pylops.OrthogonalOperator` of compatible kind,
+    following the same rules as their product (see
+    :meth:`pylops.OrthogonalOperator.dot`).
+
     """
 
     def __init__(
@@ -168,6 +177,16 @@ class BlockDiag(MultiOperator):
         else:
             dimsd = (self.nops,)
             forceflat = True
+
+        # define kind of orthogonality, combining that of all blocks
+        self.ortkind = reduce(
+            _product_orthogonality,
+            [
+                op.ortkind if isinstance(op, OrthogonalOperator) else None
+                for op in self.ops
+            ],
+            "full",
+        )
 
         # create pool for multithreading / multiprocessing
         self._setup_pool(nproc, parallel_kind=parallel_kind)

@@ -5,13 +5,14 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from pylops import MultiOperator
+from pylops.orthogonaloperator import OrthogonalOperator, _product_orthogonality
 from pylops.utils.typing import DTypeLike, NDArray, Tparallel_kind
 
 if TYPE_CHECKING:
     from pylops.linearoperator import LinearOperator
 
 
-class Kronecker(MultiOperator):
+class Kronecker(MultiOperator, OrthogonalOperator):
     r"""Kronecker operator.
 
     Perform Kronecker product of two operators. Note that the combined operator
@@ -52,6 +53,8 @@ class Kronecker(MultiOperator):
         Adjoint of second operator
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Notes
     -----
@@ -78,6 +81,14 @@ class Kronecker(MultiOperator):
     operator. In adjoint mode the same procedure is followed but the adjoint of
     each operator is used.
 
+    Since :math:`(\mathbf{Op}_1 \otimes \mathbf{Op}_2)^H
+    (\mathbf{Op}_1 \otimes \mathbf{Op}_2) = \mathbf{Op}_1^H \mathbf{Op}_1
+    \otimes \mathbf{Op}_2^H \mathbf{Op}_2`, the Kronecker product of two
+    instances of :class:`pylops.OrthogonalOperator` is orthogonal following the
+    same rules as their product (see :meth:`pylops.OrthogonalOperator.dot`).
+    Operators that act on real-valued inputs only (``clinear=False``) are
+    treated as not orthogonal.
+
     """
 
     def __init__(
@@ -93,6 +104,14 @@ class Kronecker(MultiOperator):
         self.Op2 = Op2
         self.Op1H = self.Op1.H
         self.Op2H = self.Op2.H
+
+        # define kind of orthogonality: operators acting on real inputs only
+        # cannot be safely applied to the (complex) output of the other one
+        ortkind1, ortkind2 = (
+            Op.ortkind if isinstance(Op, OrthogonalOperator) and Op.clinear else None
+            for Op in (Op1, Op2)
+        )
+        self.ortkind = _product_orthogonality(ortkind1, ortkind2)
 
         # create pool for multithreading / multiprocessing
         self._setup_pool(nproc, parallel_kind=parallel_kind)

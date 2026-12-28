@@ -55,7 +55,9 @@ class OrthogonalOperator(LinearOperator):
     its complex conjugate (``Op.conj()``), power (``Op ** p``), product with
     a scalar of unit modulus (e.g., ``-Op``), and product with another
     orthogonal operator (``Op * Op1``) provided that the two operators are
-    not an ``"isometry"`` and a ``"coisometry"``.
+    not an ``"isometry"`` and a ``"coisometry"``. The same rule applies to
+    :class:`pylops.Kronecker` and :class:`pylops.BlockDiag` of orthogonal
+    operators.
 
     .. note:: End users of PyLops should not use this class directly but simply
           use operators that are already implemented. This class is meant for
@@ -177,6 +179,25 @@ class OrthogonalOperator(LinearOperator):
                 Op, self.ortkind, _OrthogonalScaledLinearOperator, self, alpha
             )
         return Op
+
+    def conj(self) -> LinearOperator:
+        r"""Complex conjugate operator
+
+        The complex conjugate of an orthogonal operator is itself orthogonal
+        (e.g., :math:`(\mathbf{A}^*)^H\mathbf{A}^* = (\mathbf{A}^H\mathbf{A})^* =
+        \mathbf{I}`), so the returned operator is an instance of
+        :class:`pylops.OrthogonalOperator` with the same orthogonality and
+        keeps all of its specialized methods (e.g., ``lipschitz`` and
+        ``div``). The same holds for its adjoint, ``Op.conj().H``.
+
+        Returns
+        -------
+        conjop : :obj:`pylops.LinearOperator`
+            Complex conjugate operator
+
+        """
+        Op = super().conj()
+        return _orthogonal_like(Op, self.ortkind, _OrthogonalConjLinearOperator, self)
 
     def div(
         self,
@@ -317,25 +338,6 @@ class OrthogonalOperator(LinearOperator):
             return float(np.inf)
         return 1.0
 
-    def conj(self) -> LinearOperator:
-        r"""Complex conjugate operator
-
-        The complex conjugate of an orthogonal operator is itself orthogonal
-        (e.g., :math:`(\mathbf{A}^*)^H\mathbf{A}^* = (\mathbf{A}^H\mathbf{A})^* =
-        \mathbf{I}`), so the returned operator is an instance of
-        :class:`pylops.OrthogonalOperator` with the same orthogonality and
-        keeps all of its specialized methods (e.g., ``lipschitz`` and
-        ``div``). The same holds for its adjoint, ``Op.conj().H``.
-
-        Returns
-        -------
-        conjop : :obj:`pylops.LinearOperator`
-            Complex conjugate operator
-
-        """
-        Op = super().conj()
-        return _orthogonal_like(Op, self.ortkind, _OrthogonalConjLinearOperator, self)
-
 
 def _adjoint_orthogonality(
     orthogonality: Torthogonality | None,
@@ -356,12 +358,13 @@ def _product_orthogonality(
     orthogonality: Torthogonality | None,
     orthogonality1: Torthogonality | None,
 ) -> Torthogonality | None:
-    """Orthogonality of the product (or Kronecker product) of two operators
+    """Orthogonality of the product of two operators
 
     The product of two operators with the same orthogonality has that
     orthogonality, and a ``"full"`` operator does not change the orthogonality
     of the other one. The product of an ``"isometry"`` and a ``"coisometry"``
-    is not orthogonal (``None``).
+    is not orthogonal (``None``). The same rules apply to Kronecker products,
+    so this is also used to combine the axes of N-dimensional transforms.
 
     """
     if orthogonality is None or orthogonality1 is None:
