@@ -157,7 +157,7 @@ class Identity(OrthogonalOperator):
                 forceflat=forceflat,
                 name=name,
             )
-            # First check that all elements in N and M are the same or that
+            # check that all elements in N and M are the same or that
             # all elements of either N or M are bigger than the other one and
             # raise error is not the case
             if np.array_equal(N, M):

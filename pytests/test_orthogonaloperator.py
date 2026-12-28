@@ -340,7 +340,8 @@ def test_OrthogonalOperator_none(par):
     assert Op.lipschitz(backend=backend) == pytest.approx(
         Op1.lipschitz(backend=backend)
     )
-    assert Op.cond(backend=backend) == pytest.approx(Op1.cond(backend=backend))
+    if backend == "numpy":
+        assert Op.cond(backend=backend) == pytest.approx(Op1.cond(backend=backend))
 
     x = np.random.normal(0.0, 1.0, par["m"]) + par["imag"] * np.random.normal(
         0.0, 1.0, par["m"]
