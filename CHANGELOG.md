@@ -57,6 +57,8 @@ Changelog
   an error and/or returned wrong results
 * Fixed `pylops.optimization.cls_basic.LSQR` returning NaN when the initial residual is
   zero (e.g., zero data)
+* Fixed coefficients of `pylops.avo.avo.ps`, which were approximately `vsvp` times the
+  correct ones.
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`
