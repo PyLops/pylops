@@ -152,6 +152,7 @@ Wave-Equation processing
     MDC
     PhaseShift
     Kirchhoff
+    Gravity
     AcousticWave2D
 
 
