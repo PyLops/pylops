@@ -26,6 +26,7 @@ Templates
    :toctree: generated/
 
     LinearOperator
+    OrthogonalOperator
     FunctionOperator
     MemoizeOperator
     MultiOperator

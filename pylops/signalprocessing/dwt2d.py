@@ -4,12 +4,12 @@ from math import ceil, log
 
 import numpy as np
 
-from pylops import LinearOperator
 from pylops.basicoperators import Pad
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils import deps
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
-from .dwt import _adjointwavelet, _checklevel, _checkwavelet
+from .dwt import _adjointwavelet, _checklevel, _checkwavelet, _orthogonalwavelet
 
 pywt_message = deps.pywt_import("the dwt2d module")
 
@@ -17,7 +17,7 @@ if pywt_message is None:
     import pywt
 
 
-class DWT2D(LinearOperator):
+class DWT2D(OrthogonalOperator):
     """Two dimensional Wavelet operator.
 
     Apply 2D-Wavelet Transform along two ``axes`` of a
@@ -68,6 +68,8 @@ class DWT2D(LinearOperator):
         For example, ``y_reshaped = (Op * x.ravel()).reshape(Op.dimsd)``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------
@@ -126,6 +128,13 @@ class DWT2D(LinearOperator):
         self.wavelet = wavelet
         self.waveletadj = _adjointwavelet(wavelet)
         self.level = level
+
+        # orthogonal wavelets are orthogonal (isometry when padding is applied)
+        self.ortkind = (
+            ("full" if self.shape[0] == self.shape[1] else "isometry")
+            if _orthogonalwavelet(wavelet)
+            else None
+        )
 
     def _matvec(self, x: NDArray) -> NDArray:
         x = self.pad.matvec(x)

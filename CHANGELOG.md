@@ -2,6 +2,12 @@ Changelog
 =========
 
 # 2.10.0
+* Added `pylops.OrthogonalOperator` base class for orthogonal and semi-orthogonal
+  operators, whose orthogonality is preserved under adjoint, transpose, conjugation,
+  power, unit-modulus scaling and products
+* `pylops.BlockDiag` and `pylops.Kronecker` are now subclasses of
+  `pylops.OrthogonalOperator`, orthogonal when composed of compatible orthogonal
+  operators
 * Added `pylops.signalprocessing.Demosaicing` operator to model the sampling of a
   colour image by a Bayer colour filter array
 * Added `pylops.waveeqprocessing.Gravity` operator for voxel-based gravity modelling
@@ -16,6 +22,11 @@ Changelog
 * Added `adaptive` and `adaptive_damp` to `pylops.optimization.cls_sparsity.ISTA`,
   `pylops.optimization.cls_sparsity.FISTA`, `pylops.optimization.sparsity.ista` and
   `pylops.optimization.sparsity.fista` for reweighted (log-sum) soft-thresholding
+* `pylops.Flip`, `pylops.Identity`, `pylops.Pad`, `pylops.Restriction`, `pylops.Roll`,
+  `pylops.Transpose`, and the FFT, DCT, DWT and SWT operators in
+  `pylops.signalprocessing` are now subclasses of `pylops.OrthogonalOperator`: when
+  orthogonal, `/` applies the adjoint and `lipschitz` and `cond` are returned exactly
+* `pylops.Diagonal.lipschitz` now returns the maximum absolute value of `diag` directly
 * Fall back to numpy (with a warning) when `engine="numba"` is requested but numba is
   not installed in `pylops.Spread`, `pylops.signalprocessing.NonStationaryConvolve2D`,
   `pylops.signalprocessing.NonStationaryConvolve3D` and

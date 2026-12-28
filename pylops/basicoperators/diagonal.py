@@ -1,6 +1,8 @@
 __all__ = ["Diagonal"]
 
 
+from typing import Any
+
 import numpy as np
 
 from pylops import LinearOperator
@@ -153,3 +155,42 @@ class Diagonal(LinearOperator):
         ncp = get_array_module(self.diag)
         densemat = ncp.diag(ncp.broadcast_to(self.diag, self.dims).ravel())
         return densemat
+
+    def lipschitz(
+        self,
+        square: bool = False,
+        power_iter: bool = False,
+        backend: str = "numpy",
+        **kwargs_eig: dict[str, Any],
+    ) -> float:
+        r"""Lipschitz constant.
+
+        Return the Lipschitz constant, which for a Diagonal operator is
+        simply the maximum absolute value of the elements in ``diag``.
+
+        Parameters
+        ----------
+        square : :obj:`bool`, optional
+            Return the square of the Lipschitz constant
+            :math:`\lambda_{max}(\mathbf{A}^H\mathbf{A})` (``True``) instead of
+            the Lipschitz constant itself (``False``). The squared value can be
+            used directly where solvers need :math:`\lambda_{max}`.
+        power_iter : :obj:`bool`, optional
+            Not used, kept for compatibility with
+            :meth:`pylops.LinearOperator.lipschitz`.
+        backend : :obj:`str`, optional
+            Not used, kept for compatibility with
+            :meth:`pylops.LinearOperator.lipschitz`.
+        **kwargs_eig
+            Not used, kept for compatibility with
+            :meth:`pylops.LinearOperator.lipschitz`.
+
+        Returns
+        -------
+        lip : :obj:`float`
+            Lipschitz constant (or its square if ``square=True``).
+
+        """
+        ncp = get_array_module(self.diag)
+        maxeig = ncp.abs(self.diag).max()
+        return float(maxeig**2) if square else float(maxeig)

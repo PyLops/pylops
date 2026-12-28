@@ -92,6 +92,10 @@ def test_Diagonal_1dsignal(par, idim):
         backend=backend,
     )
 
+    Dop1 = LinearOperator(Op=Dop)  # forces calling base lipschitz
+    lip, lip1 = Dop.lipschitz(), Dop1.lipschitz(backend=backend)
+    assert lip == pytest.approx(lip1)
+
     x = np.ones(ddim, dtype=dtype) + par["imag"] * np.ones(ddim, dtype=dtype)
     y = Dop * x
     xadj = Dop.H * y
@@ -133,6 +137,10 @@ def test_Diagonal_2dsignal(par, idim):
         backend=backend,
     )
 
+    Dop1 = LinearOperator(Op=Dop)  # forces calling base lipschitz
+    lip, lip1 = Dop.lipschitz(), Dop1.lipschitz(backend=backend)
+    assert lip == pytest.approx(lip1)
+
     x = np.ones((par["nx"], par["nt"])) + par["imag"] * np.ones((par["nx"], par["nt"]))
     xlsqr = lsqr(
         Dop,
@@ -172,6 +180,10 @@ def test_Diagonal_3dsignal(par, idim):
         rtol=1e-4 if dtype == np.float32 else 1e-6,
         backend=backend,
     )
+
+    Dop1 = LinearOperator(Op=Dop)  # forces calling base lipschitz
+    lip, lip1 = Dop.lipschitz(), Dop1.lipschitz(backend=backend)
+    assert lip == pytest.approx(lip1)
 
     x = np.ones((par["ny"], par["nx"], par["nt"]), dtype=dtype) + par["imag"] * np.ones(
         (par["ny"], par["nx"], par["nt"]), dtype=dtype
@@ -219,6 +231,10 @@ def test_Diagonal_2dsignal_unflattened(par, idim):
         backend=backend,
     )
 
+    Dop1 = LinearOperator(Op=Dop)  # forces calling base lipschitz
+    lip, lip1 = Dop.lipschitz(), Dop1.lipschitz(backend=backend)
+    assert lip == pytest.approx(lip1)
+
     x = np.ones((par["nx"], par["nt"]), dtype=dtype) + par["imag"] * np.ones(
         (par["nx"], par["nt"]), dtype=dtype
     )
@@ -264,6 +280,10 @@ def test_Diagonal_3dsignal_unflattened(par, idim):
         rtol=1e-4 if dtype == np.float32 else 1e-6,
         backend=backend,
     )
+
+    Dop1 = LinearOperator(Op=Dop)  # forces calling base lipschitz
+    lip, lip1 = Dop.lipschitz(), Dop1.lipschitz(backend=backend)
+    assert lip == pytest.approx(lip1)
 
     x = np.ones((par["ny"], par["nx"], par["nt"]), dtype=dtype) + par["imag"] * np.ones(
         (par["ny"], par["nx"], par["nt"]), dtype=dtype

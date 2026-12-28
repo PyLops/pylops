@@ -144,6 +144,7 @@ Codacy
 coeff
 coeffs
 Coelho
+coisometry
 colop
 colorbar
 colsop
@@ -279,6 +280,7 @@ dpsf
 drho
 Draganov
 dsamp
+dshape
 dshift
 dshiftback
 Dshort
@@ -852,6 +854,10 @@ optest
 Opthreaded
 origdims
 origname
+orthogonalities
+orthogonaloperator
+orthogonalwavelet
+ortkind
 Osher
 otherdims
 overdet
@@ -1211,6 +1217,7 @@ toprightmost
 torchoperator
 toreal
 torig
+Torthogonality
 tosparse
 Tparallel
 tperc
@@ -1334,6 +1341,7 @@ winst
 winsx
 winsy
 Winvop
+withdims
 WKBJ
 workqueue
 xadj
@@ -1447,3 +1455,20 @@ RGGB
 BGGR
 GRBG
 GBRG
+conjadjoint
+lscaled
+negadjoint
+nlarge
+nonorm
+nonorthogonal
+nsmall
+padtruncate
+parops
+poweradjoint
+productadjoint
+realdtype
+realinput
+rproduct
+rscaled
+semiorthogonal
+ycomplex
