@@ -642,6 +642,8 @@ def FFT(
 
         Operator is complex-linear. Is false when either ``real=True`` or when
         ``dtype`` is not a complex type.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------

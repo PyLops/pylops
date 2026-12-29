@@ -128,6 +128,7 @@ class NonStationaryConvolve1D(LinearOperator):
             )
             raise ValueError(msg)
         self.hs = hs
+        self.hsstar = hs.conj()
         self.hsize = hs.shape[1]
         self.oh, self.dh, self.nh, self.eh = ih[0], ih[1] - ih[0], len(ih), ih[-1]
         self.axis = axis
@@ -190,9 +191,8 @@ class NonStationaryConvolve1D(LinearOperator):
     def _rmatvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         y = ncp.zeros_like(x)
-        hs = self.hs.conj()
         for ix in range(self.dims[self.axis]):
-            h = self._interpolate_h(hs, ix, self.oh, self.dh, self.nh)
+            h = self._interpolate_h(self.hsstar, ix, self.oh, self.dh, self.nh)
             xextremes = (
                 max(0, ix - self.hsize // 2),
                 min(ix + self.hsize // 2 + 1, self.dims[self.axis]),
@@ -267,6 +267,8 @@ class NonStationaryFilters1D(LinearOperator):
     Raises
     ------
     ValueError
+        If ``inp`` is not a 1d array
+    ValueError
         If filters ``hsize`` is a even number
     ValueError
         If ``ih`` is not regularly sampled
@@ -314,9 +316,9 @@ class NonStationaryFilters1D(LinearOperator):
 
     .. math::
         \mathbf{h} =
-        \mathbf{L}^H
+        \mathbf{L}^*
         \begin{bmatrix}
-           \mathbf{X}_0^H \\ \mathbf{X}_1^H \\ \vdots \\ \mathbf{X}_4^H
+           \mathbf{X}_0^* \\ \mathbf{X}_1^* \\ \vdots \\ \mathbf{X}_4^*
         \end{bmatrix}
         \mathbf{y}
 
@@ -330,6 +332,9 @@ class NonStationaryFilters1D(LinearOperator):
         dtype: DTypeLike = "float64",
         name: str = "C",
     ) -> None:
+        if inp.ndim > 1:
+            msg = "The input signal `inp` must be a 1d array"
+            raise ValueError(msg)
         if hsize % 2 == 0:
             msg = "The filters `hs` must have odd length"
             raise ValueError(msg)
@@ -343,6 +348,7 @@ class NonStationaryFilters1D(LinearOperator):
             )
             raise ValueError(msg)
         self.inp = inp
+        self.inpstar = inp.conj()
         self.hsize = hsize
         self.oh, self.dh, self.nh, self.eh = ih[0], ih[1] - ih[0], len(ih), ih[-1]
 
@@ -389,15 +395,12 @@ class NonStationaryFilters1D(LinearOperator):
                 max(0, -ix + self.hsize // 2),
                 min(self.hsize, self.hsize // 2 + (self.dimsd[0] - ix)),
             )
-            # y[..., xextremes[0] : xextremes[1]] += (
-            #     self.inp[..., ix : ix + 1] * h[hextremes[0] : hextremes[1]]
+            # y[xextremes[0] : xextremes[1]] += (
+            #     self.inp[ix : ix + 1] * h[hextremes[0] : hextremes[1]]
             # )
-            sl = tuple(
-                [slice(None, None)] * (len(self.dimsd) - 1)
-                + [slice(xextremes[0], xextremes[1])]
-            )
+            sl = slice(xextremes[0], xextremes[1])
             y = inplace_add(
-                self.inp[..., ix : ix + 1] * h[hextremes[0] : hextremes[1]], y, sl
+                self.inp[ix : ix + 1] * h[hextremes[0] : hextremes[1]], y, sl
             )
 
         return y
@@ -406,7 +409,6 @@ class NonStationaryFilters1D(LinearOperator):
     def _rmatvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         hs = ncp.zeros(self.dims, dtype=self.dtype)
-        inp = self.inp.conj()
         for ix in range(self.dimsd[0]):
             xextremes = (
                 max(0, ix - self.hsize // 2),
@@ -417,7 +419,7 @@ class NonStationaryFilters1D(LinearOperator):
                 min(self.hsize, self.hsize // 2 + (self.dimsd[0] - ix)),
             )
 
-            htmp = inp[ix] * x[..., xextremes[0] : xextremes[1]]
+            htmp = self.inpstar[ix] * x[xextremes[0] : xextremes[1]]
             hs = self._interpolate_hadj(
                 htmp, hs, hextremes, ix, self.oh, self.dh, self.nh
             )

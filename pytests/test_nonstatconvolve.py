@@ -93,13 +93,6 @@ par2_1d = {
     "axis": 1,
 }  # second direction
 
-cases_1d = [
-    (np.float32, 0, 0, 1e-4),
-    (np.float64, 0, 0, 1e-6),
-    (np.complex64, 1j, 3, 1e-4),
-    (np.complex128, 1j, 3, 1e-6),
-]
-
 par_2d = {
     "nz": 21,
     "nx": 31,
@@ -138,6 +131,14 @@ def test_even_filter(par):
             ihx=(int(par["nx"] // 4), int(2 * par["nx"] // 4), int(3 * par["nx"] // 4)),
             ihz=(int(par["nz"] // 4), int(3 * par["nz"] // 4)),
         )
+
+
+@pytest.mark.parametrize("par", [(par1_1d)])
+def test_NonStationaryFilters1D_input_ndim(par):
+    """Check error is raised if input signal is not 1d"""
+    inp = np.random.normal(0.0, 1.0, (2, par["nx"]))
+    with pytest.raises(ValueError, match="must be a 1d array"):
+        _ = NonStationaryFilters1D(inp=inp, hsize=5, ih=(2, 4))
 
 
 @pytest.mark.parametrize("par", [(par_2d)])
@@ -182,9 +183,12 @@ def test_unknown_engine_2d(par):
 
 
 @pytest.mark.parametrize("par", [(par1_1d), (par2_1d)])
-@pytest.mark.parametrize("dtype, imag, complexflag, rtol", cases_1d)
-def test_NonStationaryConvolve1D(par, dtype, imag, complexflag, rtol):
+@pytest.mark.parametrize("dtype", [np.float32, np.float64, np.complex64, np.complex128])
+def test_NonStationaryConvolve1D(par, dtype):
     """Dot-test and inversion for NonStationaryConvolve1D operator"""
+    imag = 1j if np.issubdtype(dtype, np.complexfloating) else 0
+    complexflag = 3 if imag else 0
+    rtol = 1e-4 if dtype in (np.float32, np.complex64) else 1e-6
     hs = (h1ns + imag * h1stat).astype(dtype)
     # 1D
     if par["axis"] == 0:
@@ -290,17 +294,20 @@ def test_StationaryConvolve1D(par):
 
 
 @pytest.mark.parametrize("par", [(par_2d)])
-@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("dtype", [np.float32, np.float64, np.complex64, np.complex128])
 @pytest.mark.parametrize("engine", ["numpy", "numba"])
 def test_NonStationaryConvolve2D(par, dtype, engine):
     """Dot-test and inversion for NonStationaryConvolve2D operator"""
+    imag = 1j if np.issubdtype(dtype, np.complexfloating) else 0
+    complexflag = 3 if imag else 0
+    rtol = 1e-4 if dtype in (np.float32, np.complex64) else 1e-6
     if backend == "cupy":
         if engine == "numpy":
             pytest.skip("engine=numpy not supported with CuPy arrays")
         engine = "cuda"
     Cop = NonStationaryConvolve2D(
         dims=(par["nx"], par["nz"]),
-        hs=h2ns.astype(dtype),
+        hs=(h2ns * (1 + imag)).astype(dtype),
         ihx=(int(par["nx"] // 4), int(2 * par["nx"] // 4), int(3 * par["nx"] // 4)),
         ihz=(int(par["nz"] // 4), int(3 * par["nz"] // 4)),
         engine=engine,
@@ -310,7 +317,8 @@ def test_NonStationaryConvolve2D(par, dtype, engine):
         Cop,
         par["nx"] * par["nz"],
         par["nx"] * par["nz"],
-        rtol=1e-4 if dtype == np.float32 else 1e-6,
+        complexflag=complexflag,
+        rtol=rtol,
         backend=backend,
     )
 
@@ -372,9 +380,12 @@ def test_StationaryConvolve2D(par, engine):
         (par1_1d),
     ],
 )
-@pytest.mark.parametrize("dtype, imag, complexflag, rtol", cases_1d)
-def test_NonStationaryFilters1D(par, dtype, imag, complexflag, rtol):
+@pytest.mark.parametrize("dtype", [np.float32, np.float64, np.complex64, np.complex128])
+def test_NonStationaryFilters1D(par, dtype):
     """Dot-test and inversion for NonStationaryFilters1D operator"""
+    imag = 1j if np.issubdtype(dtype, np.complexfloating) else 0
+    complexflag = 3 if imag else 0
+    rtol = 1e-4 if dtype in (np.float32, np.complex64) else 1e-6
     x = np.zeros(par["nx"], dtype=dtype)
     x[par["nx"] // 4], x[par["nx"] // 2], x[3 * par["nx"] // 4] = 1.0, 1.0 + imag, 1.0
     Cop = NonStationaryFilters1D(
@@ -405,13 +416,16 @@ def test_NonStationaryFilters1D(par, dtype, imag, complexflag, rtol):
     int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
 )
 @pytest.mark.parametrize("par", [(par_2d)])
-@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("dtype", [np.float32, np.float64, np.complex64, np.complex128])
 @pytest.mark.parametrize("engine", ["numpy", "numba"])
 def test_NonStationaryFilters2D(par, dtype, engine):
     """Dot-test and inversion for NonStationaryFilters2D operator"""
+    imag = 1j if np.issubdtype(dtype, np.complexfloating) else 0
+    complexflag = 3 if imag else 0
+    rtol = 1e-4 if dtype in (np.float32, np.complex64) else 1e-6
     x = np.zeros((par["nx"], par["nz"]), dtype=dtype)
     x[int(par["nx"] // 4)] = 1.0
-    x[int(par["nx"] // 2)] = 1.0
+    x[int(par["nx"] // 2)] = 1.0 + imag
     x[int(3 * par["nx"] // 4)] = 1.0
 
     Cop = NonStationaryFilters2D(
@@ -426,7 +440,8 @@ def test_NonStationaryFilters2D(par, dtype, engine):
         Cop,
         par["nx"] * par["nz"],
         6 * nfilts[0] * nfilts[1],
-        rtol=1e-4 if dtype == np.float32 else 1e-6,
+        complexflag=complexflag,
+        rtol=rtol,
         backend=backend,
     )
 
@@ -435,7 +450,7 @@ def test_NonStationaryFilters2D(par, dtype, engine):
     h2lsqr = lsqr(
         Cop,
         y,
-        x0=np.zeros_like(h2ns).ravel(),
+        x0=np.zeros_like(h2ns, dtype=dtype).ravel(),
         damp=1e-20,
         niter=400,
         show=0,
@@ -447,17 +462,20 @@ def test_NonStationaryFilters2D(par, dtype, engine):
 
 
 @pytest.mark.parametrize("par", [(par_2d)])
-@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("dtype", [np.float32, np.float64, np.complex64, np.complex128])
 @pytest.mark.parametrize("engine", ["numpy", "numba"])
 def test_NonStationaryConvolve3D(par, dtype, engine):
     """Dot-test and inversion for NonStationaryConvolve3D operator"""
+    imag = 1j if np.issubdtype(dtype, np.complexfloating) else 0
+    complexflag = 3 if imag else 0
+    rtol = 1e-4 if dtype in (np.float32, np.complex64) else 1e-6
     if backend == "cupy":
         if engine == "numpy":
             pytest.skip("engine=numpy not supported with CuPy arrays")
         engine = "cuda"
     Cop = NonStationaryConvolve3D(
         dims=(par["nx"], par["nx"], par["nz"]),
-        hs=h3ns.astype(dtype),
+        hs=(h3ns * (1 + imag)).astype(dtype),
         ihx=(int(par["nx"] // 4), int(3 * par["nx"] // 4)),
         ihy=(int(par["nx"] // 4), int(3 * par["nx"] // 4)),
         ihz=(int(par["nz"] // 4), int(3 * par["nz"] // 4)),
@@ -468,7 +486,8 @@ def test_NonStationaryConvolve3D(par, dtype, engine):
         Cop,
         par["nx"] * par["nx"] * par["nz"],
         par["nx"] * par["nx"] * par["nz"],
-        rtol=1e-4 if dtype == np.float32 else 1e-6,
+        complexflag=complexflag,
+        rtol=rtol,
         backend=backend,
     )
 

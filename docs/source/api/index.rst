@@ -26,6 +26,7 @@ Templates
    :toctree: generated/
 
     LinearOperator
+    OrthogonalOperator
     FunctionOperator
     MemoizeOperator
     MultiOperator
@@ -152,6 +153,7 @@ Wave-Equation processing
     MDC
     PhaseShift
     Kirchhoff
+    Gravity
     AcousticWave2D
 
 

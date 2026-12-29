@@ -6,6 +6,10 @@ import pytest
 from pylops.medical import MRI2D
 from pylops.utils import dottest, mkl_fft_enabled
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+
 par1 = {
     "ny": 32,
     "nx": 64,
@@ -38,9 +42,6 @@ par6 = {
 }  # odd input, mkl_fft engine
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 def test_MRI2D_invalid_mask():
     """Test MRI2D operator with invalid mask string"""
     with pytest.raises(ValueError, match="`mask` must be"):
@@ -52,9 +53,6 @@ def test_MRI2D_invalid_mask():
         )
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 def test_MRI2D_vertical_mask_invalid_nlines():
     """Test MRI2D operator with vertical mask and invalid nlines"""
     with pytest.raises(ValueError, match="`nlines` and `perc_center`"):
@@ -67,9 +65,6 @@ def test_MRI2D_vertical_mask_invalid_nlines():
         )
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 def test_MRI2D_vertical_reg_invalid_perc_center():
     """Test MRI2D operator with vertical-reg mask and non-zero perc_center"""
     with pytest.raises(ValueError, match="`perc_center` must be 0.0"):
@@ -82,9 +77,6 @@ def test_MRI2D_vertical_reg_invalid_perc_center():
         )
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 def test_MRI2D_invalid_fft_engine():
     """Test MRI2D operator with invalid fft_engine"""
     with pytest.raises(ValueError, match="`fft_engine` must be"):
@@ -98,9 +90,6 @@ def test_MRI2D_invalid_fft_engine():
         )
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4), (par5), (par6)])
 @pytest.mark.parametrize("dtype", [np.complex64, np.complex128])
 def test_MRI2D_mask_array(par, dtype):
@@ -140,9 +129,6 @@ def test_MRI2D_mask_array(par, dtype):
     assert xadj.shape[0] == par["ny"] * par["nx"]
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4), (par5), (par6)])
 @pytest.mark.parametrize("dtype", [np.complex64, np.complex128])
 def test_MRI2D_vertical_reg(par, dtype):
@@ -179,9 +165,6 @@ def test_MRI2D_vertical_reg(par, dtype):
     assert xadj.shape[0] == par["ny"] * par["nx"]
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4), (par5), (par6)])
 def test_MRI2D_vertical_mask_regularity(par):
     """Test that vertical-reg mask produces regularly spaced lines"""
@@ -206,9 +189,6 @@ def test_MRI2D_vertical_mask_regularity(par):
         assert np.allclose(steps, steps[0], atol=1)
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4), (par5), (par6)])
 @pytest.mark.parametrize("dtype", [np.complex64, np.complex128])
 def test_MRI2D_vertical_uni(par, dtype):
@@ -247,9 +227,6 @@ def test_MRI2D_vertical_uni(par, dtype):
     assert xadj.shape[0] == par["ny"] * par["nx"]
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4), (par5), (par6)])
 @pytest.mark.parametrize("dtype", [np.complex64, np.complex128])
 def test_MRI2D_vertical_uni_no_center(par, dtype):
@@ -287,9 +264,6 @@ def test_MRI2D_vertical_uni_no_center(par, dtype):
     assert xadj.shape[0] == par["ny"] * par["nx"]
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4), (par5), (par6)])
 @pytest.mark.parametrize("dtype", [np.complex64, np.complex128])
 def test_MRI2D_radial_reg(par, dtype):
@@ -328,9 +302,6 @@ def test_MRI2D_radial_reg(par, dtype):
     assert xadj.shape == (par["ny"], par["nx"])
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4), (par5), (par6)])
 @pytest.mark.parametrize("dtype", [np.complex64, np.complex128])
 def test_MRI2D_radial_uni(par, dtype):

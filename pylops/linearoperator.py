@@ -1304,7 +1304,7 @@ class LinearOperator(_LinearOperator):
         uselobpcg: bool = False,
         backend: Tbackend = "numpy",
         **kwargs_eig: dict[str, Any],
-    ) -> NDArray:
+    ) -> float:
         r"""Condition number of linear operator.
 
         Return an estimate of the condition number of the linear operator as
@@ -1330,8 +1330,8 @@ class LinearOperator(_LinearOperator):
 
         Returns
         -------
-        eigenvalues : :obj:`numpy.ndarray`
-            Operator eigenvalues.
+        cond : :obj:`float`
+            Condition number.
 
         Notes
         -----

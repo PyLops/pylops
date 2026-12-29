@@ -585,6 +585,10 @@ Wave-Equation processing
      - |:white_check_mark:|
      - |:white_check_mark:|
      - |:red_circle:|
+   * - :class:`pylops.waveeqprocessing.Gravity`
+     - |:white_check_mark:|
+     - |:red_circle:|
+     - |:red_circle:|
    * - :class:`pylops.waveeqprocessing.AcousticWave2D`
      - |:white_check_mark:|
      - |:red_circle:|
