@@ -803,6 +803,11 @@ def inplace_add(
         Output array
 
     """
+    if accumulate and not deps.array_api_enabled:
+        ncp = get_array_module(y)
+        if not (deps.jax_enabled and isinstance(y, jnp.ndarray)):
+            ncp.add.at(y, idx, x)
+            return y
     return _xpx_at(y)[idx].add(x)
 
 
