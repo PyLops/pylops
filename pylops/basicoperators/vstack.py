@@ -3,23 +3,13 @@ __all__ = ["VStack"]
 import concurrent.futures as mt
 import multiprocessing as mp
 import threading
+from collections.abc import Callable, Sequence
 
 import numpy as np
-import scipy as sp
-
-# need to check scipy version since the interface submodule changed into
-# _interface from scipy>=1.8.0
-sp_version = sp.__version__.split(".")
-if int(sp_version[0]) <= 1 and int(sp_version[1]) < 8:
-    from scipy.sparse.linalg.interface import LinearOperator as spLinearOperator
-    from scipy.sparse.linalg.interface import _get_dtype
-else:
-    from scipy.sparse.linalg._interface import (
-        LinearOperator as spLinearOperator,
-    )
-    from scipy.sparse.linalg._interface import _get_dtype
-
-from collections.abc import Callable, Sequence
+from scipy.sparse.linalg._interface import (
+    LinearOperator as spLinearOperator,
+)
+from scipy.sparse.linalg._interface import _get_dtype
 
 from pylops import LinearOperator
 from pylops.basicoperators import MatrixMult, Zero
