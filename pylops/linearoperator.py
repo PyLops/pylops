@@ -32,19 +32,25 @@ from pylops.utils.backend import (
 )
 from pylops.utils.decorators import count
 from pylops.utils.estimators import trace_hutchinson, trace_hutchpp, trace_nahutchpp
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, ShapeLike
+from pylops.utils.typing import (
+    ArrayProtocol,
+    DTypeLike,
+    InputDimsLike,
+    NDArray,
+    ShapeLike,
+)
 
 
 class _LinearOperator(ABC):
     """Meta-class for Linear operator"""
 
     @abstractmethod
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
         """Matrix-vector multiplication handler."""
         pass
 
     @abstractmethod
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         """Matrix-vector adjoint multiplication handler."""
         pass
 
@@ -446,15 +452,19 @@ class LinearOperator(_LinearOperator):
             if hasattr(self, attr):
                 setattr(dest, attr, getattr(self, attr))
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
         """Matrix-vector multiplication handler."""
         if self.Op is not None:
             return self.Op._matvec(x)
+        msg = "Subclasses must implement _matvec or provide Op."
+        raise NotImplementedError(msg)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         """Matrix-vector adjoint multiplication handler."""
         if self.Op is not None:
             return self.Op._rmatvec(x)
+        msg = "Subclasses must implement _rmatvec or provide Op."
+        raise NotImplementedError(msg)
 
     def _matmat(self, X: NDArray) -> NDArray:
         """Matrix-matrix multiplication handler.
@@ -1323,10 +1333,12 @@ class _ScaledLinearOperator(LinearOperator):
         return self.args[1] * self.args[0].matvec(x)
 
     def _rmatvec(self, x: NDArray) -> NDArray:
-        return np.conj(self.args[1]) * self.args[0].rmatvec(x)
+        alpha = self.args[1].conjugate()
+        return alpha * self.args[0].rmatvec(x)
 
     def _rmatmat(self, x: NDArray) -> NDArray:
-        return np.conj(self.args[1]) * self.args[0].rmatmat(x)
+        alpha = self.args[1].conjugate()
+        return alpha * self.args[0].rmatmat(x)
 
     def _matmat(self, x: NDArray) -> NDArray:
         return self.args[1] * self.args[0].matmat(x)
