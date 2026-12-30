@@ -52,7 +52,8 @@ class CG(Solver):
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
     can_preallocate : :obj:`bool`
-        True if the input data is a JAX array. Available only after
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``). Available only after
         ``setup`` is called and updated at each call to ``step``.
     r : :obj:`numpy.ndarray`
         Residual vector of size :math:`[N \times 1]`. Available only after
@@ -478,7 +479,8 @@ class CGLS(Solver):
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
     can_preallocate : :obj:`bool`
-        True if the input data is a JAX array. Available only after
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``). Available only after
         ``setup`` is called and updated at each call to ``step``.
     s : :obj:`numpy.ndarray`
         Temporary vector of size :math:`[N \times 1]`. Available only after
@@ -934,7 +936,8 @@ class LSQR(Solver):
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
     can_preallocate : :obj:`bool`
-        True if the input data is a JAX array. Available only after
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``). Available only after
         ``setup`` is called and updated at each call to ``step``.
     var : :obj:`numpy.ndarray` or :obj:`None`
         Variance vector of size :math:`[M \times 1]`. Available only after

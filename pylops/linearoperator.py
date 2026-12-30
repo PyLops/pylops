@@ -1697,7 +1697,7 @@ class _ScaledLinearOperator(LinearOperator):
 
     def _adjoint(self) -> LinearOperator:
         A, alpha = self.args
-        return A.H * np.conj(alpha)
+        return A.H * alpha.conjugate()
 
 
 class _ConjLinearOperator(LinearOperator):

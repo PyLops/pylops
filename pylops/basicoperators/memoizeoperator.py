@@ -70,18 +70,18 @@ class MemoizeOperator(LinearOperator):
         self._store_is_adjoint.append(False)
         return y
 
-    def _rmatvec(self, y: ArrayProtocol) -> ArrayProtocol:
-        xp = array_namespace(y)
+    def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        xp = array_namespace(x)
         for (xstored, ystored), is_adjoint in zip(
             self.store, self._store_is_adjoint, strict=True
         ):
-            if is_adjoint and ystored.dtype == y.dtype and bool(xp.all(ystored == y)):
+            if is_adjoint and ystored.dtype == x.dtype and bool(xp.all(ystored == x)):
                 return xstored
         if len(self.store) + 1 > self.max_neval:
             del self.store[0]  # Delete oldest
             del self._store_is_adjoint[0]
-        x: ArrayProtocol = self.Op._rmatvec(y)
+        res: ArrayProtocol = self.Op._rmatvec(x)
         self.neval += 1
-        self.store.append((array_copy(x), array_copy(y)))
+        self.store.append((array_copy(res), array_copy(x)))
         self._store_is_adjoint.append(True)
-        return x
+        return res

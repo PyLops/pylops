@@ -281,7 +281,8 @@ class IRLS(Solver):
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
     can_preallocate : :obj:`bool`
-        Whether the input data is a JAX array or not.
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``).
     r : :obj:`numpy.ndarray`
         Residual vector of size :math:`[N \times 1]` used in the
         solver when ``preallocate=True``. Available only after ``setup``
@@ -942,7 +943,8 @@ class OMP(Solver):
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
     can_preallocate : :obj:`bool`
-        Whether the input data is a JAX array or not.
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``).
     norms : :obj:`numpy.ndarray`
         Vector of size :math:`[Nbasis \times 1]` containing the
         norms of each column of the ``Opbasis`` operator. Available
@@ -1509,7 +1511,8 @@ class ISTA(Solver):
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
     can_preallocate : :obj:`bool`
-        Whether the input data is a JAX array or not.
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``).
     Opmatvec : :obj:`callable`
         Function handle to ``Op.matvec`` or ``Op.matmat``
         depending on the number of dimensions of ``y``.
@@ -2364,7 +2367,8 @@ class FISTA(ISTA):
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
     can_preallocate : :obj:`bool`
-        Whether the input data is a JAX array or not.
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``).
     Opmatvec : :obj:`callable`
         Function handle to ``Op.matvec`` or ``Op.matmat``
         depending on the number of dimensions of ``y``.
@@ -3007,7 +3011,8 @@ class SplitBregman(Solver):
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
     can_preallocate : :obj:`bool`
-        Whether the input data is a JAX array or not.
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``).
     nregsL1 : :obj:`int`
         Number of L1 regularization terms.
     b : :obj:`list`
