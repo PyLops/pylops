@@ -1,10 +1,12 @@
 __all__ = ["Block"]
 
 from collections.abc import Iterable
+from typing import Any
 
 from pylops import LinearOperator
 from pylops.basicoperators import HStack, VStack
-from pylops.utils.typing import DTypeLike, NDArray, Tparallel_kind
+from pylops.utils.backend import xp_capabilities
+from pylops.utils.typing import ArrayProtocol, DTypeLike, NDArray, Tparallel_kind
 
 
 class _Block(LinearOperator):
@@ -19,12 +21,12 @@ class _Block(LinearOperator):
         ops: Iterable[Iterable[LinearOperator]],
         forceflat: bool | None = None,
         dtype: DTypeLike | None = None,
-        _HStack=HStack,
-        _VStack=VStack,
-        _args_HStack: dict | None = None,
-        _args_VStack: dict | None = None,
+        _HStack: type[Any] = HStack,
+        _VStack: type[Any] = VStack,
+        _args_HStack: dict[str, Any] | None = None,
+        _args_VStack: dict[str, Any] | None = None,
         name: str = "B",
-    ):
+    ) -> None:
         if _args_HStack is None:
             self._args_HStack = {}
         else:
@@ -41,13 +43,16 @@ class _Block(LinearOperator):
             name=name,
         )
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
         return super()._matvec(x)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         return super()._rmatvec(x)
 
 
+@xp_capabilities(
+    reason="serial mode (nproc=1) supports Array API; multiproc/multithread use numpy"
+)
 class Block(_Block):
     r"""Block operator.
 

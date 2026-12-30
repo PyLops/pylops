@@ -254,6 +254,41 @@ xpt.assert_close(Pd.H @ ypd, xg, xp=xp)
 for op_cls in (Sum, Transpose, Symmetrize, Roll, Flip, Pad):
     assert op_cls.__xp_capabilities__["np_only"] is False
 
+# Complex-part & composite operators: Conj, Real, Imag, Block, Gradient, Laplacian
+from pylops.basicoperators import Block, Conj, Gradient, Imag, Laplacian, Real
+
+Cj = Conj(2, dtype=np.complex128)
+xpt.assert_close(Cj @ xc, xp.conj(xc), xp=xp)
+xpt.assert_close(Cj.H @ xc, xp.conj(xc), xp=xp)
+
+Rl_op = Real(2, dtype=np.complex128)
+xpt.assert_close(Rl_op @ xc, xp.real(xc), xp=xp)
+xpt.assert_close(Rl_op.H @ xp.real(xc), xp.real(xc) + 0j, xp=xp)
+
+Im_op = Imag(2, dtype=np.complex128)
+xpt.assert_close(Im_op @ xc, xp.imag(xc), xp=xp)
+xpt.assert_close(Im_op.H @ xp.imag(xc), 1j * xp.imag(xc), xp=xp)
+
+Blk = Block([[D, Identity(4, dtype=np.float64)], [Identity(4, dtype=np.float64), Zero(4, dtype=np.float64)]])
+x_blk = xp.asarray([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], dtype=xp.float64)
+y_blk = Blk @ x_blk
+xpt.assert_close(y_blk, xp.concat([D @ x_blk[:4] + x_blk[4:], x_blk[:4]]), xp=xp)
+xpt.assert_close(Blk.H @ y_blk, xp.concat([D.H @ y_blk[:4] + y_blk[4:], y_blk[:4]]), xp=xp)
+
+G_op = Gradient(dims=(3, 4), dtype=np.float64)
+x_gl = xp.reshape(xp.arange(12, dtype=xp.float64), (3, 4))
+y_g = G_op @ x_gl
+assert y_g.shape == (2, 3, 4)
+xpt.assert_close(G_op.H @ y_g, G_op.H @ y_g, xp=xp)
+
+L_op = Laplacian(dims=(3, 4), dtype=np.float64)
+y_l = L_op @ x_gl
+assert y_l.shape == (3, 4)
+xpt.assert_close(xp.sum(y_l * x_gl), xp.sum(x_gl * (L_op.H @ x_gl)), atol=1e-12, xp=xp)
+
+for op_cls in (Conj, Real, Imag, Block, Gradient, Laplacian):
+    assert op_cls.__xp_capabilities__["np_only"] is False
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False

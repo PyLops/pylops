@@ -3,10 +3,13 @@ __all__ = ["Real"]
 import numpy as np
 
 from pylops import LinearOperator
+from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.backend import array_namespace, xp_capabilities
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
+@xp_capabilities()
 class Real(LinearOperator):
     r"""Real operator.
 
@@ -67,8 +70,14 @@ class Real(LinearOperator):
         )
         self.rdtype = np.real(np.ones(1, self.dtype)).dtype
 
-    def _matvec(self, x: NDArray) -> NDArray:
-        return x.real.astype(self.rdtype)
+    def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        xp = array_namespace(x)
+        r = xp.real(x)
+        res: ArrayProtocol = r if deps.array_api_enabled else r.astype(self.rdtype)
+        return res
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        return (x.real + 0j).astype(self.dtype)
+    def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        xp = array_namespace(x)
+        c = xp.real(x) + 0j
+        res: ArrayProtocol = c if deps.array_api_enabled else c.astype(self.dtype)
+        return res
