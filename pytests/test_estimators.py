@@ -16,7 +16,7 @@ from pylops.basicoperators import Identity, MatrixMult
 from pylops.utils.backend import to_numpy
 
 SAMPLERS = ["gaussian", "rayleigh", "rademacher", "unitvector"]
-DTYPES = ["float32", "float64"]
+DTYPES = ["float32", "float64", "complex64", "complex128"]
 pars_hutchinson = [
     {"n": 100, "dtype": dtype, "sampler": sampler}
     for dtype in DTYPES
@@ -26,12 +26,6 @@ pars_hutchinson = [
 pars_hutchpp = [
     {"n": 100, "dtype": dtype, "sampler": sampler}
     for dtype in DTYPES
-    for sampler in SAMPLERS[:-1]
-]
-
-pars_hutchpp_complex = [
-    {"n": 100, "dtype": dtype, "sampler": sampler}
-    for dtype in ["complex64", "complex128"]
     for sampler in SAMPLERS[:-1]
 ]
 
@@ -59,7 +53,10 @@ def test_trace_hutchison(par):
     """Test Hutchinson estimator."""
     n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
 
-    A = np.random.randn(n, n).astype(dtype)
+    A = np.random.randn(n, n)
+    if npp.issubdtype(dtype, npp.complexfloating):
+        A = A + 1j * np.random.randn(n, n)
+    A = A.astype(dtype)
     Aop = MatrixMult(A, dtype=dtype)
 
     trace_true = npp.trace(to_numpy(A))
@@ -87,7 +84,10 @@ def test_trace_hutchpp(par):
     """Test Hutch++ estimator."""
     n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
 
-    A = np.random.randn(n, n).astype(dtype)
+    A = np.random.randn(n, n)
+    if npp.issubdtype(dtype, npp.complexfloating):
+        A = A + 1j * np.random.randn(n, n)
+    A = A.astype(dtype)
     Aop = MatrixMult(A, dtype=dtype)
 
     trace_true = npp.trace(to_numpy(A))
@@ -108,33 +108,15 @@ def test_trace_hutchpp(par):
     assert_almost_equal(trace_true, trace_est, decimal=5)
 
 
-@pytest.mark.parametrize("par", pars_hutchpp_complex)
-def test_trace_hutchpp_complex(par):
-    """Test Hutch++ estimator with complex-valued operators."""
-    n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
-
-    A = (np.random.randn(n, n) + 1j * np.random.randn(n, n)).astype(dtype)
-    Aop = MatrixMult(A, dtype=dtype)
-
-    trace_true = npp.trace(to_numpy(A))
-
-    # The sketch spans the full space here, so only roundoff remains
-    trace_est = Aop.trace(
-        neval=10 * n,
-        method="hutch++",
-        sampler=sampler,
-        backend=backend,
-    )
-    assert to_numpy(trace_est).dtype == npp.dtype(dtype)
-    npp.testing.assert_allclose(to_numpy(trace_est), trace_true, rtol=1e-3, atol=1e-3)
-
-
 @pytest.mark.parametrize("par", pars_hutchpp)
 def test_trace_nahutchpp(par):
     """Test NA-Hutch++ estimator."""
     n, dtype, sampler = par["n"], par["dtype"], par["sampler"]
 
-    A = np.random.randn(n, n).astype(dtype)
+    A = np.random.randn(n, n)
+    if npp.issubdtype(dtype, npp.complexfloating):
+        A = A + 1j * np.random.randn(n, n)
+    A = A.astype(dtype)
     Aop = MatrixMult(A, dtype=dtype)
 
     trace_true = npp.trace(to_numpy(A))
@@ -152,8 +134,8 @@ def test_trace_nahutchpp(par):
         backend=backend,
     )
     assert to_numpy(trace_est).dtype == npp.dtype(dtype)
-    # Both sketches span the full space here, so only roundoff remains. The
-    # default-rcond pinv of the overcomplete sketch is BLAS-sensitive
+    # Both sketches span the full space here, so only round-off remains. The
+    # default-rcond pinv of the over-complete sketch is BLAS-sensitive
     # (MKL and OpenBLAS differ by up to ~2e-2 here), so keep the tolerance
     # loose enough for all backends.
     npp.testing.assert_allclose(to_numpy(trace_est), trace_true, rtol=1e-2, atol=2e-2)
