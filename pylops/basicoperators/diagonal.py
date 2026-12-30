@@ -11,7 +11,13 @@ from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import array_namespace, to_cupy_conditional, xp_capabilities
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import ArrayProtocol, ArrayT, DTypeLike, InputDimsLike
+from pylops.utils.typing import (
+    ArrayProtocol,
+    ArrayT,
+    DTypeLike,
+    InputDimsLike,
+    Tfftengine_ncj,
+)
 
 
 @xp_capabilities()
@@ -148,7 +154,7 @@ class Diagonal(LinearOperator):
         diag_flat: Any = xp.reshape(self.diag, (-1,))
         return create_diagonal(diag_flat)
 
-    def todense(self) -> ArrayProtocol:
+    def todense(self, backend: Tfftengine_ncj = "numpy") -> Any:
         """Fast implementation of todense based on known structure of the
         operator
 

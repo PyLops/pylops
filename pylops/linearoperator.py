@@ -983,6 +983,14 @@ class LinearOperator(_LinearOperator):
             Scaled operator or estimated model.
 
         """
+        return self.__truediv__(y, niter, densesolver)
+
+    def __truediv__(
+        self,
+        y: NDArray | float,
+        niter: int = 100,
+        densesolver: str = "scipy",
+    ) -> NDArray | LinearOperator:
         if isinstance(y, (int, float, complex, np.number)):
             # A scalar divisor scales the operator, symmetric with ``Op * a``
             return self * (1 / y)
@@ -1025,12 +1033,6 @@ class LinearOperator(_LinearOperator):
                 )[0]
         res: NDArray = xest
         return res
-
-    def __truediv__(
-        self,
-        y: NDArray | float,
-    ) -> NDArray | LinearOperator:
-        return self.div(y)
 
     def todense(
         self,
