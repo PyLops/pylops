@@ -2,6 +2,25 @@ Changelog
 =========
 
 # 2.10.0
+* Added opt-in Array API support (enabled via `PYLOPS_ARRAY_API`) using
+  `array-api-compat` and `array-api-extra` as required dependencies, along with an
+  Array API CI workflow and test suite (`pytests/test_array_api.py`)
+* Added `pylops.utils.backend.xp_capabilities` decorator and `__xp_capabilities__`
+  metadata across operators and solvers, plus Array API helper utilities and typing
+  protocols (`ArrayProtocol`, `ArrayNamespace`, `ArrayT`) in `pylops.utils.typing`
+* Added Array API support across `pylops.LinearOperator` (including wrapper operators
+  and typed `H`/`T` properties), `pylops.basicoperators`, `pylops.optimization`
+  (`CG`, `CGLS`, `LSQR`, least-squares solvers, `ISTA`, `FISTA`, thresholds, `IRLS`,
+  `SplitBregman`, and `OMP`), and `pylops.signalprocessing` (`FFT`, `FFT2D`, `FFTND`,
+  including SciPy engines under `SCIPY_ARRAY_API=1`, `DCT`, and `Fredholm1`)
+* Deduplicated NumPy/SciPy `FFT`, `FFT2D`, and `FFTND` implementations via shared
+  inheritance and removed dead SciPy < 1.8 sparse compatibility shims
+* Fixed `pylops.utils.estimators.trace_nahutchpp` to apply a precision-aware `pinv`
+  `rcond` to all inexact dtypes, not just single precision
+* Fixed `pylops.optimization.cls_basic.LSQR` to guard `acond` division and dispatch
+  `conj` on the output array namespace
+* Fixed strict `mypy` and `pyright` typing issues across `pylops.LinearOperator`,
+  `pylops.optimization.eigs`, and related operators/solvers
 * Added `pylops.OrthogonalOperator` base class for orthogonal and semi-orthogonal
   operators, whose orthogonality is preserved under adjoint, transpose, conjugation,
   power, unit-modulus scaling and products
