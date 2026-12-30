@@ -429,6 +429,10 @@ Signal processing:
      - |:white_check_mark:|
      - |:white_check_mark:|
      - |:red_circle:|
+   * - :class:`pylops.signalprocessing.Demosaicing`
+     - |:white_check_mark:|
+     - |:white_check_mark:|
+     - |:white_check_mark:|
    * - :class:`pylops.signalprocessing.FFT`
      - |:white_check_mark:|
      - |:white_check_mark:|
@@ -580,6 +584,10 @@ Wave-Equation processing
    * - :class:`pylops.waveeqprocessing.Kirchhoff`
      - |:white_check_mark:|
      - |:white_check_mark:|
+     - |:red_circle:|
+   * - :class:`pylops.waveeqprocessing.Gravity`
+     - |:white_check_mark:|
+     - |:red_circle:|
      - |:red_circle:|
    * - :class:`pylops.waveeqprocessing.AcousticWave2D`
      - |:white_check_mark:|

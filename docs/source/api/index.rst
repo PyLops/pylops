@@ -26,6 +26,7 @@ Templates
    :toctree: generated/
 
     LinearOperator
+    OrthogonalOperator
     FunctionOperator
     MemoizeOperator
     MultiOperator
@@ -104,6 +105,7 @@ Signal processing
     InterpCubicSpline
     Bilinear
     Downsample2D
+    Demosaicing
     FFT
     FFT2D
     FFTND
@@ -151,6 +153,7 @@ Wave-Equation processing
     MDC
     PhaseShift
     Kirchhoff
+    Gravity
     AcousticWave2D
 
 

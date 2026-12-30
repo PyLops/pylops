@@ -526,10 +526,11 @@ def ps(
 
     .. math::
         \begin{aligned}
-        G_2(\theta) &=  \frac{\tan \theta}{2} \left\{4 (V_S/V_P)^2 \sin^2 \theta
+        G_2(\theta) &= -A \left\{4 (V_S/V_P)^2 \sin^2 \theta
             - 4(V_S/V_P) \cos \theta \cos \phi \right\},\\
-        G_3(\theta) &= - \frac{\tan \theta}{2} \left\{1 - 2 (V_S/V_P)^2 \sin^2 \theta +
+        G_3(\theta) &= A \left\{1 - 2 (V_S/V_P)^2 \sin^2 \theta +
         2(V_S/V_P) \cos \theta \cos \phi\right\},\\
+        A &= -\frac{V_P \tan \phi}{2 V_S},\\
         \frac{\Delta V_S}{\overline{V_S}} &= 2 \frac{V_{S,2}-V_{S,1}}{V_{S,2}+V_{S,1}},\\
         \frac{\Delta \rho}{\overline{\rho}} &= 2 \frac{\rho_2-\rho_1}{\rho_2+\rho_1}.
         \end{aligned}
@@ -538,8 +539,9 @@ def ps(
     the S-reflected angle which is computed using Snell's law and the average
     :math:`V_S/V_P` ratio.
 
-    .. [1] Xu, Y., and Bancroft, J.C., "Joint AVO analysis of PP and PS
-        seismic data", CREWES Report, vol. 9. 1997.
+    .. [1] Donati, M., and Martin, N.W., "A comparison of approximations for
+        the converted-wave reflection", CREWES Report, vol. 10. 1998.
+
 
     """
     ncp = get_array_module(theta)
@@ -552,15 +554,18 @@ def ps(
 
     phi = ncp.arcsin(vsvp * ncp.sin(theta))
 
+    A = -(ncp.tan(phi) / (2 * vsvp))
     G1 = 0.0 * ncp.sin(theta) + 0 * vsvp
-    G2 = (ncp.tan(phi) / 2) * (
-        4 * (vsvp * ncp.sin(phi)) ** 2 - 4 * vsvp * ncp.cos(theta) * ncp.cos(phi)
-    ) + 0 * vsvp
+    G2 = (
+        A
+        * (4 * vsvp * ncp.cos(theta) * ncp.cos(phi) - 4 * (vsvp * ncp.sin(theta)) ** 2)
+        + 0 * vsvp
+    )
     G3 = (
-        -(ncp.tan(phi) / 2)
+        A
         * (
             1
-            - 2 * (vsvp * ncp.sin(phi)) ** 2
+            - 2 * (vsvp * ncp.sin(theta)) ** 2
             + 2 * vsvp * ncp.cos(theta) * ncp.cos(phi)
         )
         + 0 * vsvp

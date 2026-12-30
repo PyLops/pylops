@@ -12,7 +12,7 @@ import pylops
 
 ###############################################################################
 # Let's start by creating a :class:`pylops.Diagonal` operator and wrapping it
-# into a :class:`pylops.MemoizeOperator` operator choosing ``max_neval=2``
+# into a :class:`pylops.MemoizeOperator` operator choosing ``max_neval=4``
 # (meaning that at most 4 evaluations are cached).
 Op = pylops.Diagonal(np.array([2.0, 3.0, 4.0]))
 MOp = pylops.MemoizeOperator(Op, max_neval=4)

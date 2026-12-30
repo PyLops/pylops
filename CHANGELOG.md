@@ -2,6 +2,17 @@ Changelog
 =========
 
 # 2.10.0
+* Added `pylops.OrthogonalOperator` base class for orthogonal and semi-orthogonal
+  operators, whose orthogonality is preserved under adjoint, transpose, conjugation,
+  power, unit-modulus scaling and products
+* `pylops.BlockDiag` and `pylops.Kronecker` are now subclasses of
+  `pylops.OrthogonalOperator`, orthogonal when composed of compatible orthogonal
+  operators
+* Added `pylops.signalprocessing.Demosaicing` operator to model the sampling of a
+  colour image by a Bayer colour filter array
+* Added `pylops.waveeqprocessing.Gravity` operator for voxel-based gravity modelling
+* Added an optional inverse preconditioner `M` to `pylops.optimization.basic.cg`
+  and `pylops.optimization.cls_basic.CG`
 * Added `pylops.LinearOperator.lipschitz` method to compute the Lipschitz constant
   (largest singular value) of an operator
 * Added `paired` to `pylops.waveeqprocessing.Kirchhoff` to model zero-offset /
@@ -11,15 +22,25 @@ Changelog
 * Added `adaptive` and `adaptive_damp` to `pylops.optimization.cls_sparsity.ISTA`,
   `pylops.optimization.cls_sparsity.FISTA`, `pylops.optimization.sparsity.ista` and
   `pylops.optimization.sparsity.fista` for reweighted (log-sum) soft-thresholding
+* `pylops.Flip`, `pylops.Identity`, `pylops.Pad`, `pylops.Restriction`, `pylops.Roll`,
+  `pylops.Transpose`, and the FFT, DCT, DWT and SWT operators in
+  `pylops.signalprocessing` are now subclasses of `pylops.OrthogonalOperator`: when
+  orthogonal, `/` applies the adjoint and `lipschitz` and `cond` are returned exactly
+* `pylops.Diagonal.lipschitz` now returns the maximum absolute value of `diag` directly
 * Fall back to numpy (with a warning) when `engine="numba"` is requested but numba is
   not installed in `pylops.Spread`, `pylops.signalprocessing.NonStationaryConvolve2D`,
   `pylops.signalprocessing.NonStationaryConvolve3D` and
   `pylops.signalprocessing.NonStationaryFilters2D`
 * `pylops.Diagonal` now raises an error for a single-element `diag`
+* `pylops.waveeqprocessing.MDD` now warns when `causality_precond=True` is used with
+  `twosided=False`, where it has no effect
 * Fixed use of `damp` in `pylops.optimization.cls_basic.CGLS` setup
 * Fixed print of `tol` in `pylops.optimization.cls_sparsity.IRLS`
 * Fixed an out-of-bounds error in linear `pylops.signalprocessing.Interp` when
   `float16` or `float32` indices reach or exceed the last sample
+* Fixed `pylops.utils.trace_hutchpp` (and `pylops.LinearOperator.trace` with
+  `method="hutch++"`) for complex-valued operators, where the transpose instead of the
+  conjugate transpose of the range basis was used and the estimate was incorrect
 * Fixed cost of `pylops.optimization.cls_sparsity.ISTA` and
   `pylops.optimization.cls_sparsity.FISTA` to match the objective function in the Notes:
   data term at the current iterate, regularization term scaled by `eps/2`, computed on
@@ -46,6 +67,18 @@ Changelog
 * Fixed handling of `axes` in `pylops.signalprocessing.Convolve2D`,
   `pylops.signalprocessing.ConvolveND`, `pylops.Smoothing2D` and `pylops.SmoothingND`
   so that the filter axis order is preserved at every filter rank
+* Fixed sinc interpolation in `pylops.signalprocessing.Interp` for negative axes,
+  including the default last axis on multidimensional inputs
+* Fixed `pylops.signalprocessing.Fredholm1` for inputs with axes of length one, which raised
+  an error and/or returned wrong results
+* Fixed adjoint of `pylops.basicoperators.MatrixMult` with complex sparse matrices whose
+  format does not expose a numeric `data` attribute (e.g. LIL and DOK)
+* Fixed `pylops.optimization.cls_basic.LSQR` returning NaN when the initial residual is
+  zero (e.g., zero data)
+* Fixed coefficients of `pylops.avo.avo.ps`, which were approximately `vsvp` times the
+  correct ones.
+* Fixed `pylops.signalprocessing.NonStationaryFilters1D` to raise a `ValueError` when
+  `inp` is not a 1d array
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`

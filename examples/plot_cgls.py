@@ -2,8 +2,8 @@ r"""
 CGLS and LSQR Solvers
 =====================
 
-This example shows how to use the :py:func:`pylops.optimization.leastsquares.cgls`
-and :py:func:`pylops.optimization.leastsquares.lsqr` PyLops solvers
+This example shows how to use the :py:func:`pylops.optimization.basic.cgls`
+and :py:func:`pylops.optimization.basic.lsqr` PyLops solvers
 to minimize the following cost function:
 
 .. math::

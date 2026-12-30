@@ -52,8 +52,8 @@ class NormalEquationsInversion(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     OpH : :obj:`pylops.LinearOperator`
         Adjoint of ``Op``.
     y_normal : :obj:`numpy.ndarray`
@@ -471,8 +471,8 @@ class RegularizedInversion(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     RegOp : :obj:`pylops.LinearOperator`
         Augmented operator with regularization terms stack to
         the main operator.
@@ -828,8 +828,8 @@ class PreconditionedInversion(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     POp : :obj:`pylops.LinearOperator`
         Product of operator and preconditioner (``Op @ P``)
 

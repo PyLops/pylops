@@ -137,11 +137,27 @@ def create_data(par, nv):
     return nt2, wav, mwav, Gwav, Gwav_fft
 
 
+def test_MDD_causality_precond_one_sided(caplog):
+    """Warning when causality_precond is used with one-sided data"""
+    nt = 16
+    G = np.random.normal(0, 1, (4, 3, nt))
+    d = np.random.normal(0, 1, (4, 2, nt))
+
+    with caplog.at_level("WARNING", logger="pylops.waveeqprocessing.mdd"):
+        MDD(G, d, twosided=False, causality_precond=True)
+    assert "causality_precond" in caplog.text
+    caplog.clear()
+
+    with caplog.at_level("WARNING", logger="pylops.waveeqprocessing.mdd"):
+        MDD(G, d, twosided=False, causality_precond=False)
+    assert "causality_precond" not in caplog.text
+
+
 @pytest.mark.parametrize(
     "par", [(par1), (par2), (par3), (par4), (par5), (par6), (par7), (par8)]
 )
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_MDC_1virtualsource(par, dtype):
+def test_MDD_1virtualsource(par, dtype):
     """Dot-test and inversion for MDC operator of 1 virtual source"""
     cdtype = (np.empty(0, dtype=dtype) + 1j * np.empty(0, dtype=dtype)).dtype
     nt2, wav, mwav, Gwav, Gwav_fft = create_data(par, 1)
@@ -213,7 +229,7 @@ def test_MDC_1virtualsource(par, dtype):
     "par", [(par1), (par2), (par3), (par4), (par5), (par6), (par7), (par8)]
 )
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_MDC_Nvirtualsources(par, dtype):
+def test_MDD_Nvirtualsources(par, dtype):
     """Dot-test and inversion for MDC operator of N virtual source"""
     cdtype = (np.empty(0, dtype=dtype) + 1j * np.empty(0, dtype=dtype)).dtype
     nt2, _, mwav, Gwav, Gwav_fft = create_data(par, parmod["nx"])
@@ -276,44 +292,3 @@ def test_MDC_Nvirtualsources(par, dtype):
         **solver_dict,
     )
     assert_array_almost_equal(mwav, minv.transpose(2, 0, 1), decimal=2)
-
-
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1,
-    reason="SciPy engine not compatible with CuPy",
-)
-@pytest.mark.parametrize(
-    "par",
-    [
-        (par1),
-    ],
-)
-@pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_MDC_1virtualsource_scipy(par, dtype):
-    """Dot-test for MDC operator of 1 virtual source with scipy engine and workers"""
-    cdtype = (np.empty(0, dtype=dtype) + 1j * np.empty(0, dtype=dtype)).dtype
-    nt2, _, mwav, _, Gwav_fft = create_data(par, 1)
-    Gwav_fft = Gwav_fft.astype(cdtype)
-
-    MDCop = MDC(
-        np.asarray(Gwav_fft).transpose(2, 0, 1),
-        nt=nt2,
-        nv=1,
-        dt=parmod["dt"],
-        dr=parmod["dx"],
-        twosided=par["twosided"],
-        engine="scipy",
-        **dict(workers=4),
-    )
-    dottest(
-        MDCop,
-        nt2 * parmod["ny"],
-        nt2 * parmod["nx"],
-        rtol=1e-3 if dtype == np.float32 else 1e-6,
-        backend=backend,
-    )
-
-    mwav = np.asarray(mwav.astype(dtype)).T
-    d = MDCop * mwav.ravel()
-    d = d.reshape(nt2, parmod["ny"])
-    assert d.dtype == dtype

@@ -12,7 +12,11 @@ from pylops.signalprocessing._interp_utils import (
 )
 from pylops.signalprocessing.interpspline import InterpCubicSpline
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module, get_csr_matrix
+from pylops.utils.backend import (
+    get_array_module,
+    get_csr_matrix,
+    get_normalize_axis_index,
+)
 from pylops.utils.typing import DTypeLike, InputDimsLike, IntNDArray, SamplingLike
 
 
@@ -68,7 +72,7 @@ def _linearinterp(
 def _sincinterp(
     dims: InputDimsLike,
     iava: SamplingLike,
-    axis: int = 0,
+    axis: int = -1,
     tol: float | None = None,
     dtype: DTypeLike = "float64",
 ):
@@ -78,6 +82,7 @@ def _sincinterp(
     _ensure_iava_is_unique(iava=iava)
 
     # create sinc interpolation matrix
+    axis = get_normalize_axis_index()(axis, len(dims))
     nreg = dims[axis]
     ireg = ncp.arange(nreg)
     sinc = ncp.tile(iava[:, np.newaxis], (1, nreg)) - ncp.tile(ireg, (len(iava), 1))
@@ -155,11 +160,11 @@ def Interp(
     dims : :obj:`list` or :obj:`int`
         Number of samples for each dimension
     iava : :obj:`list` or :obj:`numpy.ndarray`
-         Floating indices of locations of available samples for interpolation.
+        Floating indices of locations of available samples for interpolation.
     axis : :obj:`int`, optional
         .. versionadded:: 2.0.0
 
-        Axis along which interpolation is applied.
+        Axis along which interpolation is applied. Defaults to the last axis.
     kind : :obj:`str`, optional
         Kind of interpolation.
         Currently, ``"nearest"``, ``"linear"``, ``"sinc"``, and ``"cubic_spline"`` are

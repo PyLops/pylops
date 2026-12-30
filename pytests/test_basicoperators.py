@@ -14,6 +14,22 @@ else:
     backend = "numpy"
 import numpy as npp
 import pytest
+from scipy.sparse import (
+    bsr_array,
+    bsr_matrix,
+    coo_array,
+    coo_matrix,
+    csc_array,
+    csc_matrix,
+    csr_array,
+    csr_matrix,
+    dia_array,
+    dia_matrix,
+    dok_array,
+    dok_matrix,
+    lil_array,
+    lil_matrix,
+)
 
 from pylops.basicoperators import (
     Conj,
@@ -56,6 +72,31 @@ par3s = {
     "imag": 0,
     "dtype": "float64",
 }  # underdetermined real (fp32)
+
+# sparse formats (CuPy only provides a subset of the SciPy ones)
+if backend == "numpy":
+    sparse_types = [
+        bsr_matrix,
+        coo_matrix,
+        csc_matrix,
+        csr_matrix,
+        dia_matrix,
+        dok_matrix,
+        lil_matrix,
+        bsr_array,
+        coo_array,
+        csc_array,
+        csr_array,
+        dia_array,
+        dok_array,
+        lil_array,
+    ]
+else:
+    from cupyx.scipy.sparse import coo_matrix as cp_coo_matrix
+    from cupyx.scipy.sparse import csc_matrix as cp_csc_matrix
+    from cupyx.scipy.sparse import csr_matrix as cp_csr_matrix
+
+    sparse_types = [cp_coo_matrix, cp_csc_matrix, cp_csr_matrix]
 
 
 @pytest.mark.parametrize(
@@ -192,7 +233,8 @@ def test_MatrixMult(par):
 
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1s), (par2s), (par1j), (par2j)])
-def test_MatrixMult_sparse(par):
+@pytest.mark.parametrize("sparse_type", sparse_types)
+def test_MatrixMult_sparse(par, sparse_type):
     """Dot-test and inversion for MatrixMult operator using sparse
     matrix
     """
@@ -201,6 +243,7 @@ def test_MatrixMult_sparse(par):
     G = rand(par["ny"], par["nx"], density=0.75).astype(dtype) + par["imag"] * rand(
         par["ny"], par["nx"], density=0.75
     ).astype(dtype)
+    G = sparse_type(G)
 
     Gop = MatrixMult(G, dtype=par["dtype"])
     assert dottest(
@@ -237,7 +280,8 @@ def test_MatrixMult_complexcast(par):
         par["ny"], par["nx"], density=0.75
     ).astype("float32")
 
-    Gop = MatrixMult(G, dtype="float32")
+    with pytest.warns(UserWarning, match="complex object"):
+        Gop = MatrixMult(G, dtype="float32")
     assert Gop.dtype == "complex64"
 
 

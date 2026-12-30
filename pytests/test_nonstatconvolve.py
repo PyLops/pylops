@@ -133,6 +133,14 @@ def test_even_filter(par):
         )
 
 
+@pytest.mark.parametrize("par", [(par1_1d)])
+def test_NonStationaryFilters1D_input_ndim(par):
+    """Check error is raised if input signal is not 1d"""
+    inp = np.random.normal(0.0, 1.0, (2, par["nx"]))
+    with pytest.raises(ValueError, match="must be a 1d array"):
+        _ = NonStationaryFilters1D(inp=inp, hsize=5, ih=(2, 4))
+
+
 @pytest.mark.parametrize("par", [(par_2d)])
 def test_ih_irregular(par):
     """Check error is raised if ih (or ihx/ihz) are irregularly sampled"""
