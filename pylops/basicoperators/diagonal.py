@@ -5,7 +5,15 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module, to_cupy_conditional
+from pylops.utils.backend import (
+    array_conj,
+    array_diag,
+    array_is_complex,
+    array_namespace,
+    array_ravel,
+    array_reshape,
+    to_cupy_conditional,
+)
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
@@ -88,12 +96,11 @@ class Diagonal(LinearOperator):
         dims = self.diag.shape if dims is None else _value_or_sized_to_tuple(dims)
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dims, name=name)
 
-        ncp = get_array_module(diag)
-        self.complex = True if ncp.iscomplexobj(self.diag) else False
+        self.complex = array_is_complex(self.diag)
         if origdims is not None:
-            diagdims = np.ones_like(self.dims)
+            diagdims = [1] * len(self.dims)
             diagdims[axis] = self.dims[axis]
-            self.diag = self.diag.reshape(diagdims)
+            self.diag = array_reshape(self.diag, tuple(diagdims))
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:
@@ -106,10 +113,7 @@ class Diagonal(LinearOperator):
     def _rmatvec(self, x: NDArray) -> NDArray:
         if type(self.diag) is not type(x):
             self.diag = to_cupy_conditional(x, self.diag)
-        if self.complex:
-            diagadj = self.diag.conj()
-        else:
-            diagadj = self.diag
+        diagadj = array_conj(self.diag) if self.complex else self.diag
         y = diagadj * x
         return y
 
@@ -122,9 +126,7 @@ class Diagonal(LinearOperator):
             Dense matrix.
 
         """
-        ncp = get_array_module(self.diag)
-        densemat = ncp.diag(self.diag.squeeze())
-        return densemat
+        return array_diag(self.diag)
 
     def todense(self) -> NDArray:
         """Fast implementation of todense based on known structure of the
@@ -140,5 +142,5 @@ class Diagonal(LinearOperator):
         else:
             dims = list(self.dims)
             dims[self.axis] = 1
-            matrix = np.diag(np.tile(self.diag, dims).ravel())
-            return matrix
+            xp = array_namespace(self.diag)
+            return array_diag(array_ravel(xp.tile(self.diag, tuple(dims))))

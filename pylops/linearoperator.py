@@ -6,6 +6,7 @@ __all__ = [
 ]
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable, Sequence
 
 import numpy as np
 import scipy as sp
@@ -13,25 +14,23 @@ from numpy.linalg import solve as np_solve
 from scipy.linalg import eigvals, lstsq
 from scipy.linalg import solve as sp_solve
 from scipy.sparse import csr_matrix
+from scipy.sparse._sputils import isintlike, isshape
 from scipy.sparse.linalg import LinearOperator as spLinearOperator
 from scipy.sparse.linalg import eigs as sp_eigs
 from scipy.sparse.linalg import eigsh as sp_eigsh
 from scipy.sparse.linalg import lobpcg as sp_lobpcg
 from scipy.sparse.linalg import lsqr, spsolve
 
-# need to check scipy version since the interface submodule changed into
-# _interface from scipy>=1.8.0
-sp_version = sp.__version__.split(".")
-if int(sp_version[0]) <= 1 and int(sp_version[1]) < 8:
-    from scipy.sparse.sputils import isintlike, isshape
-else:
-    from scipy.sparse._sputils import isintlike, isshape
-
-from collections.abc import Callable, Sequence
-
 from pylops import get_ndarray_multiplication
 from pylops.optimization.basic import cgls
-from pylops.utils.backend import get_array_module, get_module, get_sparse_eye
+from pylops.utils.backend import (
+    array_namespace,
+    array_ravel,
+    array_reshape,
+    get_array_module,
+    get_module,
+    get_sparse_eye,
+)
 from pylops.utils.decorators import count
 from pylops.utils.estimators import trace_hutchinson, trace_hutchpp, trace_nahutchpp
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, ShapeLike
@@ -464,12 +463,13 @@ class LinearOperator(_LinearOperator):
         Modified version of scipy _matmat to avoid having trailing dimension
         in col when provided to matvec
         """
-        ncp = get_array_module(X)
         if sp.sparse.issparse(X):
-            y = ncp.vstack([self.matvec(col.toarray().reshape(-1)) for col in X.T]).T
-        else:
-            y = ncp.vstack([self.matvec(col.reshape(-1)) for col in X.T]).T
-        return y
+            return np.stack(
+                [self.matvec(col.toarray().reshape(-1)) for col in X.T], axis=1
+            )
+        xp = array_namespace(X)
+        cols = [self.matvec(array_reshape(X[:, i], (-1,))) for i in range(X.shape[1])]
+        return xp.stack(cols, axis=1)
 
     def _rmatmat(self, X: NDArray) -> NDArray:
         """Matrix-matrix adjoint multiplication handler.
@@ -477,12 +477,13 @@ class LinearOperator(_LinearOperator):
         Modified version of scipy _rmatmat to avoid having trailing dimension
         in col when provided to rmatvec
         """
-        ncp = get_array_module(X)
         if sp.sparse.issparse(X):
-            y = ncp.vstack([self.rmatvec(col.toarray().reshape(-1)) for col in X.T]).T
-        else:
-            y = ncp.vstack([self.rmatvec(col.reshape(-1)) for col in X.T]).T
-        return y
+            return np.stack(
+                [self.rmatvec(col.toarray().reshape(-1)) for col in X.T], axis=1
+            )
+        xp = array_namespace(X)
+        cols = [self.rmatvec(array_reshape(X[:, i], (-1,))) for i in range(X.shape[1])]
+        return xp.stack(cols, axis=1)
 
     def _adjoint(self) -> LinearOperator:
         Op = _AdjointLinearOperator(self)
@@ -538,9 +539,9 @@ class LinearOperator(_LinearOperator):
         y = self._matvec(x)
 
         if x.ndim == 1:
-            y = y.reshape(M)
+            y = array_reshape(y, (M,))
         elif x.ndim == 2:
-            y = y.reshape(M, 1)
+            y = array_reshape(y, (M, 1))
         else:
             msg = "Invalid shape returned by user-defined matvec()"
             raise ValueError(msg)
@@ -574,9 +575,9 @@ class LinearOperator(_LinearOperator):
         y = self._rmatvec(x)
 
         if x.ndim == 1:
-            y = y.reshape(N)
+            y = array_reshape(y, (N,))
         elif x.ndim == 2:
-            y = y.reshape(N, 1)
+            y = array_reshape(y, (N, 1))
         else:
             msg = "Invalid shape returned by user-defined rmatvec()"
             raise ValueError(msg)
@@ -696,10 +697,10 @@ class LinearOperator(_LinearOperator):
             is_dims_shaped_matrix = len(x.shape) > 1 and x.shape[:-1] == self.dims
             if is_dims_shaped:
                 # (dims1, ..., dimsK) => (dims1 * ... * dimsK,) == self.shape
-                x = x.ravel()
+                x = array_ravel(x)
             if is_dims_shaped_matrix and not self.forceflat:
                 # (dims1, ..., dimsK, P) => (dims1 * ... * dimsK, P)
-                x = x.reshape((-1, x.shape[-1]))
+                x = array_reshape(x, (-1, x.shape[-1]))
             if x.ndim == 1:
                 y = self.matvec(x)
                 if (
@@ -707,7 +708,7 @@ class LinearOperator(_LinearOperator):
                     and not self.forceflat
                     and get_ndarray_multiplication()
                 ):
-                    y = y.reshape(self.dimsd)
+                    y = array_reshape(y, self.dimsd)
                 return y
             elif x.ndim == 2:
                 y = self.matmat(x)
@@ -716,7 +717,7 @@ class LinearOperator(_LinearOperator):
                     and not self.forceflat
                     and get_ndarray_multiplication()
                 ):
-                    y = y.reshape((*self.dimsd, -1))
+                    y = array_reshape(y, (*self.dimsd, -1))
                 return y
             else:
                 msg = (
