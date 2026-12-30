@@ -1404,29 +1404,25 @@ class _ColumnLinearOperator(LinearOperator):
     def _matvec(self, x: NDArray) -> ArrayProtocol:
         ncp = get_array_module(x)
         if self.explicit:
-            y = self.Opcol @ x
-        else:
-            dtype = x.dtype if deps.array_api_enabled else self.dtype
-            y = ncp.zeros(int(self.Op.shape[1]), dtype=dtype)
-            y = inplace_set(x, y, ncp.asarray(self.cols))
-            y = self.Op._matvec(y)
-        return y
+            if deps.array_api_enabled:
+                return array_namespace(x).matmul(self.Opcol, x)
+            return self.Opcol @ x
+        dtype = x.dtype if deps.array_api_enabled else self.dtype
+        y = ncp.zeros(int(self.Op.shape[1]), dtype=dtype)
+        y = inplace_set(x, y, ncp.asarray(self.cols))
+        return self.Op._matvec(y)
 
     def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         if self.explicit:
             if deps.array_api_enabled:
                 xp = array_namespace(x)
-                y = xp.conj(self.Opcol.T) @ x
-            else:
-                y = self.Opcol.T.conj() @ x
-        else:
-            y = self.Op._rmatvec(x)
-            if deps.array_api_enabled:
-                xp = array_namespace(y)
-                y = xp.take(y, xp.asarray(self.cols), axis=0)
-            else:
-                y = y[self.cols]
-        return y
+                return xp.matmul(xp.conj(self.Opcol.T), x)
+            return self.Opcol.T.conj() @ x
+        y = self.Op._rmatvec(x)
+        if deps.array_api_enabled:
+            xp = array_namespace(y)
+            return xp.take(y, xp.asarray(self.cols), axis=0)
+        return y[self.cols]
 
 
 class _AdjointLinearOperator(LinearOperator):
@@ -1438,16 +1434,16 @@ class _AdjointLinearOperator(LinearOperator):
         self.A = A
         self.args = (A,)
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
         return self.A._rmatvec(x)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         return self.A._matvec(x)
 
-    def _matmat(self, X: NDArray) -> NDArray:
+    def _matmat(self, X: NDArray) -> ArrayProtocol:
         return self.A._rmatmat(X)
 
-    def _rmatmat(self, X: NDArray) -> NDArray:
+    def _rmatmat(self, X: NDArray) -> ArrayProtocol:
         return self.A._matmat(X)
 
 
@@ -1460,17 +1456,21 @@ class _TransposedLinearOperator(LinearOperator):
         self.A = A
         self.args = (A,)
 
-    def _matvec(self, x: NDArray) -> NDArray:
-        return np.conj(self.A._rmatvec(np.conj(x)))
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
+        xp = array_namespace(x)
+        return xp.conj(self.A._rmatvec(xp.conj(x)))
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        return np.conj(self.A._matvec(np.conj(x)))
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+        xp = array_namespace(x)
+        return xp.conj(self.A._matvec(xp.conj(x)))
 
-    def _matmat(self, X: NDArray) -> NDArray:
-        return np.conj(self.A._rmatmat(np.conj(X)))
+    def _matmat(self, X: NDArray) -> ArrayProtocol:
+        xp = array_namespace(X)
+        return xp.conj(self.A._rmatmat(xp.conj(X)))
 
-    def _rmatmat(self, X: NDArray) -> NDArray:
-        return np.conj(self.A._matmat(np.conj(X)))
+    def _rmatmat(self, X: NDArray) -> ArrayProtocol:
+        xp = array_namespace(X)
+        return xp.conj(self.A._matmat(xp.conj(X)))
 
 
 class _ProductLinearOperator(LinearOperator):
@@ -1488,19 +1488,19 @@ class _ProductLinearOperator(LinearOperator):
         super().__init__(dtype=_get_dtype([A, B]), shape=(A.shape[0], B.shape[1]))
         self.args = (A, B)
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
         return self.args[0].matvec(self.args[1].matvec(x))
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         return self.args[1].rmatvec(self.args[0].rmatvec(x))
 
-    def _rmatmat(self, X: NDArray) -> NDArray:
+    def _rmatmat(self, X: NDArray) -> ArrayProtocol:
         return self.args[1].rmatmat(self.args[0].rmatmat(X))
 
-    def _matmat(self, X: NDArray) -> NDArray:
+    def _matmat(self, X: NDArray) -> ArrayProtocol:
         return self.args[0].matmat(self.args[1].matmat(X))
 
-    def _adjoint(self):
+    def _adjoint(self) -> LinearOperator:
         A, B = self.args
         return B.H * A.H
 
@@ -1520,16 +1520,16 @@ class _SumLinearOperator(LinearOperator):
         self.args = (A, B)
         super().__init__(dtype=_get_dtype([A, B]), shape=A.shape)
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
         return self.args[0].matvec(x) + self.args[1].matvec(x)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         return self.args[0].rmatvec(x) + self.args[1].rmatvec(x)
 
-    def _rmatmat(self, x: NDArray) -> NDArray:
+    def _rmatmat(self, x: NDArray) -> ArrayProtocol:
         return self.args[0].rmatmat(x) + self.args[1].rmatmat(x)
 
-    def _matmat(self, x: NDArray) -> NDArray:
+    def _matmat(self, x: NDArray) -> ArrayProtocol:
         return self.args[0].matmat(x) + self.args[1].matmat(x)
 
     def _adjoint(self) -> LinearOperator:
@@ -1552,22 +1552,22 @@ class _PowerLinearOperator(LinearOperator):
         super().__init__(dtype=A.dtype, shape=A.shape)
         self.args = (A, p)
 
-    def _power(self, fun: Callable, x: NDArray) -> NDArray:
-        res = x.copy()
+    def _power(self, fun: Callable, x: NDArray) -> ArrayProtocol:
+        res: ArrayProtocol = array_namespace(x).asarray(x, copy=True)
         for _ in range(self.args[1]):
             res = fun(res)
         return res
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
         return self._power(self.args[0].matvec, x)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         return self._power(self.args[0].rmatvec, x)
 
-    def _rmatmat(self, x: NDArray) -> NDArray:
+    def _rmatmat(self, x: NDArray) -> ArrayProtocol:
         return self._power(self.args[0].rmatmat, x)
 
-    def _matmat(self, x: NDArray) -> NDArray:
+    def _matmat(self, x: NDArray) -> ArrayProtocol:
         return self._power(self.args[0].matmat, x)
 
     def _adjoint(self) -> LinearOperator:
@@ -1601,7 +1601,7 @@ class _RealImagLinearOperator(LinearOperator):
         self.adj = adj
         self.dtype = np.array(0, dtype=self.Op.dtype).real.dtype
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
         ncp = get_array_module(x)
         y = self.Op._matvec(x)
         if self.forw:
@@ -1611,7 +1611,7 @@ class _RealImagLinearOperator(LinearOperator):
                 y = ncp.imag(y)
         return y
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         ncp = get_array_module(x)
         y = self.Op._rmatvec(x)
         if self.adj:
