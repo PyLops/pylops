@@ -42,10 +42,15 @@ if mkl_fft_message is None:
 
 
 @xp_capabilities(
-    reason="Array API supported with engine='numpy'; default engine='scipy' and mkl_fft are NumPy/CPU-only"
+    reason=(
+        "Array API supported with engine='numpy', or default engine='scipy' with "
+        "SciPy >= 1.13 and SCIPY_ARRAY_API=1; mkl_fft is NumPy/CPU-only"
+    )
 )
 class _FFTND_numpy(_BaseFFTND):
     """N-dimensional Fast-Fourier Transform using NumPy"""
+
+    _cast_output = True
 
     def __init__(
         self,
@@ -71,128 +76,32 @@ class _FFTND_numpy(_BaseFFTND):
             fftshift_after=fftshift_after,
             dtype=dtype,
         )
-        if self.cdtype != np.complex128:
+        if self._cast_output and self.cdtype != np.complex128:
             warnings.warn(
                 "numpy backend always returns complex128 dtype. "
-                "To respect the passed dtype, data will be cast to {self.cdtype}.",
+                f"To respect the passed dtype, data will be cast to {self.cdtype}.",
                 stacklevel=2,
             )
 
         self._kwargs_fft = kwargs_fft
 
-    @reshaped
-    def _matvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        axes = tuple(int(a) for a in self.axes)
-        nffts = tuple(int(n) for n in self.nffts)
-        if self._ifftshift_before_axes:
-            x = ncp.fft.ifftshift(x, axes=self._ifftshift_before_axes)
-        if not self.clinear:
-            x = ncp.real(x)
-        if self.real:
-            y = ncp.fft.rfftn(
-                x, s=nffts, axes=axes, **self._norm_kwargs, **self._kwargs_fft
-            )
-            # Apply scaling to obtain a correct adjoint for this operator
-            y = _swapaxes(ncp, y, -1, axes[-1])
-            y = inplace_multiply(math.sqrt(2), y, self.slice)
-            y = _swapaxes(ncp, y, axes[-1], -1)
-        else:
-            if deps.array_api_enabled:
-                x = _ensure_complex(ncp, x)
-            y = ncp.fft.fftn(
-                x, s=nffts, axes=axes, **self._norm_kwargs, **self._kwargs_fft
-            )
-        if self.norm is _FFTNorms.ONE_OVER_N:
-            y = y * self._scale
-        if not deps.array_api_enabled:
-            y = y.astype(self.cdtype)
-        if self._fftshift_after_axes:
-            y = ncp.fft.fftshift(y, axes=self._fftshift_after_axes)
-        return y
-
-    @reshaped
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        axes = tuple(int(a) for a in self.axes)
-        nffts = tuple(int(n) for n in self.nffts)
-        if self._fftshift_after_axes:
-            x = ncp.fft.ifftshift(x, axes=self._fftshift_after_axes)
-        if self.real:
-            # Apply scaling to obtain a correct adjoint for this operator
-            x = ncp.asarray(x, copy=True)
-            x = _swapaxes(ncp, x, -1, axes[-1])
-            x = inplace_divide(math.sqrt(2), x, self.slice)
-            x = _swapaxes(ncp, x, axes[-1], -1)
-            y = ncp.fft.irfftn(
-                x, s=nffts, axes=axes, **self._norm_kwargs, **self._kwargs_fft
-            )
-        else:
-            y = ncp.fft.ifftn(
-                x, s=nffts, axes=axes, **self._norm_kwargs, **self._kwargs_fft
-            )
-        if self.norm is _FFTNorms.NONE:
-            y = y * self._scale
-        for ax, nfft in zip(axes, nffts, strict=True):
-            if nfft > self.dims[ax]:
-                y = ncp.take(y, ncp.arange(int(self.dims[ax])), axis=ax)
-        if self.doifftpad:
-            y = (
-                xpx.pad(y, self.ifftpad)
-                if deps.array_api_enabled
-                else ncp.pad(y, self.ifftpad)
-            )
-        if not self.clinear:
-            y = ncp.real(y)
-        if not deps.array_api_enabled:
-            y = y.astype(self.rdtype)
-        if self._ifftshift_before_axes:
-            y = ncp.fft.fftshift(y, axes=self._ifftshift_before_axes)
-        return y
-
-
-class _FFTND_scipy(_BaseFFTND):
-    """N-dimensional Fast-Fourier Transform using SciPy"""
-
-    def __init__(
-        self,
-        dims: int | InputDimsLike,
-        axes: int | InputDimsLike = (-3, -2, -1),
-        nffts: int | InputDimsLike | None = None,
-        sampling: float | Sequence[float] = 1.0,
-        norm: Tfftnorm = "ortho",
-        real: bool = False,
-        ifftshift_before: bool = False,
-        fftshift_after: bool = False,
-        dtype: DTypeLike = "complex128",
-        **kwargs_fft,
-    ) -> None:
-        super().__init__(
-            dims=dims,
-            axes=axes,
-            nffts=nffts,
-            sampling=sampling,
-            norm=norm,
-            real=real,
-            ifftshift_before=ifftshift_before,
-            fftshift_after=fftshift_after,
-            dtype=dtype,
-        )
-        self._kwargs_fft = kwargs_fft
+    @staticmethod
+    def _get_fft_module(x: NDArray):
+        return get_array_module(x).fft
 
     @reshaped
     def _matvec(self, x: NDArray) -> ArrayProtocol:
         xp = array_namespace(x)
-        sp_fft = scipy.fft if deps.array_api_enabled else get_sp_fft(x)
+        fft_mod = self._get_fft_module(x)
         axes = tuple(int(a) for a in self.axes)
         nffts = tuple(int(n) for n in self.nffts)
         if self._ifftshift_before_axes:
-            x = sp_fft.ifftshift(x, axes=self._ifftshift_before_axes)
+            x = fft_mod.ifftshift(x, axes=self._ifftshift_before_axes)
         if not self.clinear:
             x = xp.real(x)
         if self.real:
             y = xp.asarray(
-                sp_fft.rfftn(
+                fft_mod.rfftn(
                     x,
                     s=nffts,
                     axes=axes,
@@ -207,7 +116,7 @@ class _FFTND_scipy(_BaseFFTND):
         else:
             x_fft = _ensure_complex(xp, x) if deps.array_api_enabled else x
             y = xp.asarray(
-                sp_fft.fftn(
+                fft_mod.fftn(
                     x_fft,
                     s=nffts,
                     axes=axes,
@@ -217,18 +126,20 @@ class _FFTND_scipy(_BaseFFTND):
             )
         if self.norm is _FFTNorms.ONE_OVER_N:
             y = xp.multiply(y, self._scale)
+        if self._cast_output and not deps.array_api_enabled:
+            y = xp.astype(y, self.cdtype)
         if self._fftshift_after_axes:
-            y = xp.asarray(sp_fft.fftshift(y, axes=self._fftshift_after_axes))
+            y = xp.asarray(fft_mod.fftshift(y, axes=self._fftshift_after_axes))
         return y
 
     @reshaped
     def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         xp = array_namespace(x)
-        sp_fft = scipy.fft if deps.array_api_enabled else get_sp_fft(x)
+        fft_mod = self._get_fft_module(x)
         axes = tuple(int(a) for a in self.axes)
         nffts = tuple(int(n) for n in self.nffts)
         if self._fftshift_after_axes:
-            x = sp_fft.ifftshift(x, axes=self._fftshift_after_axes)
+            x = fft_mod.ifftshift(x, axes=self._fftshift_after_axes)
         if self.real:
             # Apply scaling to obtain a correct adjoint for this operator
             x_scaled = xp.asarray(x, copy=True)
@@ -236,7 +147,7 @@ class _FFTND_scipy(_BaseFFTND):
             x_scaled = inplace_divide(math.sqrt(2), x_scaled, self.slice)
             x_scaled = _swapaxes(xp, x_scaled, axes[-1], -1)
             y = xp.asarray(
-                sp_fft.irfftn(
+                fft_mod.irfftn(
                     x_scaled,
                     s=nffts,
                     axes=axes,
@@ -246,7 +157,7 @@ class _FFTND_scipy(_BaseFFTND):
             )
         else:
             y = xp.asarray(
-                sp_fft.ifftn(
+                fft_mod.ifftn(
                     x,
                     s=nffts,
                     axes=axes,
@@ -267,9 +178,21 @@ class _FFTND_scipy(_BaseFFTND):
             )
         if not self.clinear:
             y = xp.real(y)
+        if self._cast_output and not deps.array_api_enabled:
+            y = xp.astype(y, self.rdtype)
         if self._ifftshift_before_axes:
-            y = xp.asarray(sp_fft.fftshift(y, axes=self._ifftshift_before_axes))
+            y = xp.asarray(fft_mod.fftshift(y, axes=self._ifftshift_before_axes))
         return y
+
+
+class _FFTND_scipy(_FFTND_numpy):
+    """N-dimensional Fast-Fourier Transform using SciPy"""
+
+    _cast_output = False
+
+    @staticmethod
+    def _get_fft_module(x: NDArray):
+        return scipy.fft if deps.array_api_enabled else get_sp_fft(x)
 
 
 class _FFTND_mklfft(_BaseFFTND):
