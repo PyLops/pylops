@@ -6627,6 +6627,10 @@ wheels = [
 name = "pylops"
 source = { editable = "." }
 dependencies = [
+    { name = "array-api-compat" },
+    { name = "array-api-extra", version = "0.9.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "array-api-extra", version = "0.11.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
+    { name = "array-api-extra", version = "0.12.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "scipy", version = "1.15.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -6646,12 +6650,6 @@ advanced = [
     { name = "pywavelets", version = "1.9.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "scikit-fmm" },
     { name = "spgl1" },
-]
-array-api = [
-    { name = "array-api-compat" },
-    { name = "array-api-extra", version = "0.9.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "array-api-extra", version = "0.11.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
-    { name = "array-api-extra", version = "0.12.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 deep = [
     { name = "jax", version = "0.6.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11' and extra == 'extra-6-pylops-deep' or extra == 'extra-6-pylops-deep' and (extra == 'extra-6-pylops-deep-cu126' or extra == 'extra-6-pylops-deep-cu128' or extra == 'extra-6-pylops-deep-cu13') or extra == 'extra-6-pylops-deep-cu126' and (extra == 'extra-6-pylops-deep-cu128' or extra == 'extra-6-pylops-deep-cu13') or extra == 'extra-6-pylops-deep-cu128' and extra == 'extra-6-pylops-deep-cu13' or extra == 'extra-6-pylops-gpu-cu12' and extra == 'extra-6-pylops-gpu-cu13'" },
@@ -6716,8 +6714,8 @@ doc = [
 
 [package.metadata]
 requires-dist = [
-    { name = "array-api-compat", marker = "extra == 'array-api'" },
-    { name = "array-api-extra", marker = "extra == 'array-api'" },
+    { name = "array-api-compat" },
+    { name = "array-api-extra" },
     { name = "astra-toolbox", marker = "sys_platform == 'linux' and extra == 'advanced'" },
     { name = "cupy-cuda12x", marker = "extra == 'gpu-cu12'" },
     { name = "cupy-cuda13x", marker = "extra == 'gpu-cu13'" },
@@ -6742,7 +6740,7 @@ requires-dist = [
     { name = "torch", marker = "extra == 'deep-cu128'", specifier = "<2.11.0", index = "https://download.pytorch.org/whl/cu128", conflict = { package = "pylops", extra = "deep-cu128" } },
     { name = "torch", marker = "extra == 'deep-cu13'", specifier = ">=2.11.0" },
 ]
-provides-extras = ["advanced", "array-api", "deep", "deep-cu126", "deep-cu128", "deep-cu13", "gpu-cu12", "gpu-cu13", "stat"]
+provides-extras = ["advanced", "deep", "deep-cu126", "deep-cu128", "deep-cu13", "gpu-cu12", "gpu-cu13", "stat"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -307,11 +307,4 @@ sympy_enabled = util.find_spec("sympy") is not None
 torch_enabled = util.find_spec("torch") is not None
 pytensor_enabled = util.find_spec("pytensor") is not None
 mkl_fft_enabled = util.find_spec("mkl_fft") is not None
-array_api_enabled: bool = (
-    True
-    if (
-        int(os.getenv("PYLOPS_ARRAY_API", 0)) == 1
-        and util.find_spec("array_api_compat") is not None
-    )
-    else False
-)
+array_api_enabled: bool = int(os.getenv("PYLOPS_ARRAY_API", 0)) == 1

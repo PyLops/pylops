@@ -32,6 +32,8 @@ requires-python = ">=3.10"
 dependencies = [
     "numpy >= 1.21.0",
     "scipy >= 1.11.0",
+    "array-api-compat",
+    "array-api-extra",
 ]
 dynamic = ["version"]
 
@@ -54,7 +56,6 @@ deep = ["torch", "jax"]
 deep-cu126 = ["torch<2.11.0", "jax[cuda12]"]
 deep-cu128 = ["torch<2.11.0", "jax[cuda12]"]
 deep-cu13 = ["torch>=2.11.0", "jax[cuda13]"]
-array-api = ["array-api-compat", "array-api-extra"]
 
 [dependency-groups]
 dev = [
@@ -197,7 +198,7 @@ known-first-party = ["pylops"]
 
 [tool.mypy]
 files = ["pylops", ]
-python_version = "3.11"
+python_version = "3.12"
 mypy_path = "pylops"
 strict = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
