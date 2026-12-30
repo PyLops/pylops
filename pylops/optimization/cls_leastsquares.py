@@ -15,7 +15,8 @@ from scipy.sparse.linalg import lsqr as sp_lsqr
 from pylops.basicoperators import Diagonal, VStack
 from pylops.optimization.basesolver import Solver, _units
 from pylops.optimization.basic import cg, cgls
-from pylops.utils.backend import get_array_module
+from pylops.utils import deps
+from pylops.utils.backend import get_array_module, xp_capabilities
 from pylops.utils.typing import NDArray, Tmemunit, Tsolverengine
 
 if TYPE_CHECKING:
@@ -36,6 +37,11 @@ def _check_regularization_dims(
         raise ValueError(msg)
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="routes non-numpy backends through eager PyLops CG",
+)
 class NormalEquationsInversion(Solver):
     r"""Inversion of normal equations.
 
@@ -209,7 +215,11 @@ class NormalEquationsInversion(Solver):
         # create dataregs and epsRs if not provided
         if dataregs is None and Regs is not None:
             self.dataregs = [
-                self.ncp.zeros(int(Reg.shape[0]), dtype=Reg.dtype) for Reg in Regs
+                self.ncp.zeros(
+                    int(Reg.shape[0]),
+                    dtype=y.dtype if deps.array_api_enabled else Reg.dtype,
+                )
+                for Reg in Regs
             ]
         if epsRs is None and Regs is not None:
             self.epsRs = [1] * len(Regs)
@@ -227,7 +237,10 @@ class NormalEquationsInversion(Solver):
         # add regularization terms
         if epsI > 0:
             self.Op_normal += epsI**2 * Diagonal(
-                self.ncp.ones(self.Op.dims, dtype=self.Op.dtype),
+                self.ncp.ones(
+                    self.Op.dims,
+                    dtype=y.dtype if deps.array_api_enabled else self.Op.dtype,
+                ),
                 dtype=self.Op.dtype,
             )
 
@@ -449,6 +462,11 @@ def RegularizedOperator(
     return OpReg
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="routes non-numpy backends through eager PyLops CGLS",
+)
 class RegularizedInversion(Solver):
     r"""Regularized inversion.
 
@@ -620,7 +638,11 @@ class RegularizedInversion(Solver):
         # create regularization data
         if dataregs is None and Regs is not None:
             self.dataregs = [
-                self.ncp.zeros(int(Reg.shape[0]), dtype=Reg.dtype) for Reg in Regs
+                self.ncp.zeros(
+                    int(Reg.shape[0]),
+                    dtype=y.dtype if deps.array_api_enabled else Reg.dtype,
+                )
+                for Reg in Regs
             ]
 
         if self.epsRs is None and Regs is not None:
@@ -642,15 +664,16 @@ class RegularizedInversion(Solver):
                 self.RegOp = RegularizedOperator(self.Op, Regs, epsRs=self.epsRs)
 
         # augumented data
+        y_copy = self.ncp.asarray(self.y, copy=True)
         if Weight is not None:
-            self.datatot: NDArray = Weight.matvec(self.y.copy())
+            self.datatot: NDArray = Weight.matvec(y_copy)
         else:
-            self.datatot = self.y.copy()
+            self.datatot = y_copy
 
         # augumented operator
         if self.epsRs is not None and self.dataregs is not None:
             for epsR, datareg in zip(self.epsRs, self.dataregs, strict=True):
-                self.datatot = self.ncp.hstack((self.datatot, epsR * datareg))
+                self.datatot = self.ncp.concat((self.datatot, epsR * datareg))
 
         # print setup
         if show:
@@ -804,6 +827,11 @@ class RegularizedInversion(Solver):
         return x, istop, itn, r1norm, r2norm
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="routes non-numpy backends through eager PyLops CGLS",
+)
 class PreconditionedInversion(Solver):
     r"""Preconditioned inversion.
 
@@ -1003,7 +1031,7 @@ class PreconditionedInversion(Solver):
                 **kwargs_solver,
             )[0:5]
             # force it 1d as we decorate this method with disable_ndarray_multiplication
-            pinv = pinv.ravel()
+            pinv = self.ncp.reshape(pinv, (-1,))
         else:
             msg = "`engine` must be scipy or pylops"
             raise NotImplementedError(msg)

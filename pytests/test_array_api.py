@@ -373,6 +373,35 @@ assert Spread.__xp_capabilities__["np_only"] is True
 for sm_cls in (Smoothing1D, Smoothing2D, SmoothingND):
     assert any(b == "array_api_strict" for b, _ in sm_cls.__xp_capabilities__["skip_backends"])
 
+# Least-squares solvers: NormalEquationsInversion, RegularizedInversion, PreconditionedInversion
+from pylops.optimization.cls_leastsquares import (
+    NormalEquationsInversion,
+    PreconditionedInversion,
+    RegularizedInversion,
+)
+
+x_ne = NormalEquationsInversion(D).solve(
+    y=y_data, Regs=[FirstDerivative(4, dtype=np.float64)], epsI=0.0, epsRs=[1e-6],
+    niter=10, tol=1e-10,
+)[0]
+xpt.assert_close(x_ne, x_true, atol=1e-4, xp=xp)
+
+x_reg_inv = RegularizedInversion(D).solve(
+    y=y_data, Regs=[FirstDerivative(4, dtype=np.float64)], epsRs=[1e-6],
+    niter=10, tol=1e-10,
+)[0]
+xpt.assert_close(x_reg_inv, x_true, atol=1e-4, xp=xp)
+
+x_prec = PreconditionedInversion(D).solve(
+    y=y_data, P=Identity(4, dtype=np.float64), niter=10, tol=1e-10,
+)[0]
+xpt.assert_close(x_prec, x_true, atol=1e-6, xp=xp)
+
+for ls_cls in (NormalEquationsInversion, RegularizedInversion, PreconditionedInversion):
+    assert ls_cls.__xp_capabilities__["np_only"] is False
+    assert ls_cls.__xp_capabilities__["jax_jit"] is False
+    assert ls_cls.__xp_capabilities__["allow_dask_compute"] is False
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False
