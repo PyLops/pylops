@@ -3,6 +3,7 @@
 from math import floor
 
 from numba import cuda
+from numpy import complex64, complex128
 
 
 @cuda.jit(max_registers=40)
@@ -122,7 +123,11 @@ def _matvec_rmatvec(
                     if rmatvec:
                         y[ix, iy, iz] += h * x[ixx, iyy, izz]
                     else:
-                        cuda.atomic.add(y, (ixx, iyy, izz), x[ix, iy, iz] * h)
+                        # CUDA atomic addition only supports real components.
+                        value = x[ix, iy, iz] * h
+                        cuda.atomic.add(y.real, (ixx, iyy, izz), value.real)
+                        if isinstance(value, (complex, complex64, complex128)):
+                            cuda.atomic.add(y.imag, (ixx, iyy, izz), value.imag)
 
 
 def _matvec_rmatvec_call(
