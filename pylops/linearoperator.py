@@ -48,6 +48,7 @@ from pylops.utils.estimators import trace_hutchinson, trace_hutchpp, trace_nahut
 from pylops.utils.typing import (
     ArrayNamespace,
     ArrayProtocol,
+    ArrayT,
     DTypeLike,
     InputDimsLike,
     NDArray,
@@ -61,12 +62,12 @@ class _LinearOperator(ABC):
     """Meta-class for Linear operator"""
 
     @abstractmethod
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
+    def _matvec(self, x: Any) -> Any:
         """Matrix-vector multiplication handler."""
         pass
 
     @abstractmethod
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+    def _rmatvec(self, x: Any) -> Any:
         """Matrix-vector adjoint multiplication handler."""
         pass
 
@@ -372,17 +373,19 @@ class LinearOperator(_LinearOperator):
     @overload
     def __mul__(self, x: float | complex | LinearOperator) -> LinearOperator: ...
     @overload
-    def __mul__(self, x: NDArray) -> NDArray: ...
+    def __mul__(self, x: ArrayT) -> ArrayT: ...
     def __mul__(
-        self, x: float | complex | LinearOperator | NDArray
-    ) -> LinearOperator | NDArray:
+        self, x: float | complex | LinearOperator | ArrayProtocol
+    ) -> LinearOperator | ArrayProtocol:
         return self.dot(x)
 
     @overload
     def __matmul__(self, other: LinearOperator) -> LinearOperator: ...
     @overload
-    def __matmul__(self, other: NDArray) -> NDArray: ...
-    def __matmul__(self, other: LinearOperator | NDArray) -> LinearOperator | NDArray:
+    def __matmul__(self, other: ArrayT) -> ArrayT: ...
+    def __matmul__(
+        self, other: LinearOperator | ArrayProtocol
+    ) -> LinearOperator | ArrayProtocol:
         if np.isscalar(other):
             msg = "Scalar not allowed, use * instead"
             raise ValueError(msg)
@@ -503,21 +506,21 @@ class LinearOperator(_LinearOperator):
             if hasattr(self, attr):
                 setattr(dest, attr, getattr(self, attr))
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
+    def _matvec(self, x: Any) -> Any:
         """Matrix-vector multiplication handler."""
         if self.Op is not None:
             return self.Op._matvec(x)
         msg = "Subclasses must implement _matvec or provide Op."
         raise NotImplementedError(msg)
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+    def _rmatvec(self, x: Any) -> Any:
         """Matrix-vector adjoint multiplication handler."""
         if self.Op is not None:
             return self.Op._rmatvec(x)
         msg = "Subclasses must implement _rmatvec or provide Op."
         raise NotImplementedError(msg)
 
-    def _matmat_serial(self, X: NDArray) -> ArrayProtocol:
+    def _matmat_serial(self, X: Any) -> Any:
         """Matrix-matrix multiplication (serial version)"""
         if sp.sparse.issparse(X):
             return np.stack(
@@ -561,7 +564,7 @@ class LinearOperator(_LinearOperator):
         y = np.vstack(ys).T
         return y
 
-    def _matmat(self, X: NDArray, pool: Tpool | None = None) -> NDArray:
+    def _matmat(self, X: Any, pool: Tpool | None = None) -> Any:
         """Matrix-matrix multiplication handler.
 
         Modified version of scipy _matmat to avoid having trailing dimension
@@ -580,7 +583,7 @@ class LinearOperator(_LinearOperator):
             msg = f"Received pool of unsupported type ({type(pool)})"
             raise NotImplementedError(msg)
 
-    def _rmatmat_serial(self, X: NDArray) -> ArrayProtocol:
+    def _rmatmat_serial(self, X: Any) -> Any:
         """Matrix-matrix adjoint multiplication (serial version)"""
         if sp.sparse.issparse(X):
             return np.stack(
@@ -624,7 +627,7 @@ class LinearOperator(_LinearOperator):
         y = np.vstack(ys).T
         return y
 
-    def _rmatmat(self, X: NDArray, pool: Tpool | None = None) -> NDArray:
+    def _rmatmat(self, X: Any, pool: Tpool | None = None) -> Any:
         """Matrix-matrix adjoint multiplication handler.
 
         Modified version of scipy _rmatmat to avoid having trailing dimension
@@ -674,7 +677,7 @@ class LinearOperator(_LinearOperator):
         return self.transpose()
 
     @count(forward=True)
-    def matvec(self, x: NDArray) -> NDArray:
+    def matvec(self, x: ArrayT) -> ArrayT:
         """Matrix-vector multiplication.
 
         Modified version of scipy matvec which does not consider the case
@@ -698,7 +701,7 @@ class LinearOperator(_LinearOperator):
             msg = f"Dimension mismatch. Got {x.shape}, but expected ({N},) or ({N}, 1)."
             raise ValueError(msg)
 
-        y = self._matvec(x)
+        y: ArrayT = self._matvec(x)
 
         if x.ndim == 1:
             y = array_namespace(y).reshape(y, (M,))
@@ -710,7 +713,7 @@ class LinearOperator(_LinearOperator):
         return y
 
     @count(forward=False)
-    def rmatvec(self, x: NDArray) -> NDArray:
+    def rmatvec(self, x: ArrayT) -> ArrayT:
         """Adjoint matrix-vector multiplication.
 
         Modified version of scipy rmatvec which does not consider the case
@@ -734,7 +737,7 @@ class LinearOperator(_LinearOperator):
             msg = f"Dimension mismatch. Got {x.shape}, but expected ({M},) or ({M}, 1)."
             raise ValueError(msg)
 
-        y = self._rmatvec(x)
+        y: ArrayT = self._rmatvec(x)
 
         if x.ndim == 1:
             y = array_namespace(y).reshape(y, (N,))
@@ -746,7 +749,7 @@ class LinearOperator(_LinearOperator):
         return y
 
     @count(forward=True, matmat=True)
-    def matmat(self, X: NDArray, pool: Tpool | None = None) -> NDArray:
+    def matmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
         """Matrix-matrix multiplication.
 
         Modified version of scipy matmat which does not consider the case
@@ -772,11 +775,11 @@ class LinearOperator(_LinearOperator):
         if X.shape[0] != self.shape[1]:
             msg = f"Dimension mismatch: {self.shape}, {X.shape}"
             raise ValueError(msg)
-        Y = self._matmat(X, pool=pool)
+        Y: ArrayT = self._matmat(X, pool=pool)
         return Y
 
     @count(forward=False, matmat=True)
-    def rmatmat(self, X: NDArray, pool: Tpool | None = None) -> NDArray:
+    def rmatmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
         """Matrix-matrix multiplication.
 
         Modified version of scipy rmatmat which does not consider the case
@@ -802,7 +805,7 @@ class LinearOperator(_LinearOperator):
         if X.shape[0] != self.shape[0]:
             msg = f"Dimension mismatch: {self.shape}, {X.shape}"
             raise ValueError(msg)
-        Y = self._rmatmat(X, pool=pool)
+        Y: ArrayT = self._rmatmat(X, pool=pool)
         return Y
 
     def _dot_operator(self, x: LinearOperator | spLinearOperator) -> LinearOperator:
@@ -829,7 +832,7 @@ class LinearOperator(_LinearOperator):
         Op.explicit = False
         return Op
 
-    def _validate_dot_array_ndim(self, x: NDArray) -> None:
+    def _validate_dot_array_ndim(self, x: ArrayProtocol) -> None:
         if get_ndarray_multiplication():
             return
         if x.ndim > 2 or (x.ndim == 2 and x.shape[0] != self.shape[1]):
@@ -840,10 +843,10 @@ class LinearOperator(_LinearOperator):
             raise ValueError(msg)
 
     def _apply_dot_array(
-        self, xp: ArrayNamespace, x: NDArray, out_shape: tuple[int, ...] | None
-    ) -> NDArray:
+        self, xp: ArrayNamespace, x: ArrayT, out_shape: tuple[int, ...] | None
+    ) -> ArrayT:
         if x.ndim == 1:
-            y = self.matvec(x)
+            y: ArrayT = self.matvec(x)
         elif x.ndim == 2:
             y = self.matmat(x)
         else:
@@ -866,7 +869,7 @@ class LinearOperator(_LinearOperator):
             return xp.reshape(y, out_shape)
         return y
 
-    def _dot_array(self, x: NDArray) -> NDArray:
+    def _dot_array(self, x: ArrayT) -> ArrayT:
         self._validate_dot_array_ndim(x)
         is_dims_shaped = x.shape == self.dims
         is_dims_shaped_matrix = x.ndim > 1 and x.shape[:-1] == self.dims
@@ -877,7 +880,7 @@ class LinearOperator(_LinearOperator):
             out_shape: tuple[int, ...] | None = self.dimsd
         elif is_dims_shaped_matrix and not self.forceflat:
             # (dims1, ..., dimsK, P) => (dims1 * ... * dimsK, P)
-            x = xp.reshape(x, (-1, x.shape[-1]))
+            x = xp.reshape(x, (-1, x.shape[-1] or -1))
             out_shape = (*self.dimsd, -1)
         else:
             out_shape = None
@@ -886,10 +889,10 @@ class LinearOperator(_LinearOperator):
     @overload
     def dot(self, x: float | complex | LinearOperator) -> LinearOperator: ...
     @overload
-    def dot(self, x: NDArray) -> NDArray: ...
+    def dot(self, x: ArrayT) -> ArrayT: ...
     def dot(
-        self, x: float | complex | LinearOperator | NDArray
-    ) -> LinearOperator | NDArray:
+        self, x: float | complex | LinearOperator | ArrayProtocol
+    ) -> LinearOperator | ArrayProtocol:
         """Dot-product
 
         Dot-product between a PyLops operator and a:
@@ -929,8 +932,8 @@ class LinearOperator(_LinearOperator):
         """
         if isinstance(x, (LinearOperator, spLinearOperator)):
             return self._dot_operator(x)
-        if np.isscalar(x):
-            return self._dot_scalar(x)
+        if isinstance(x, (int, float, complex)) or np.isscalar(x):
+            return self._dot_scalar(x)  # type: ignore[arg-type]
         return self._dot_array(x)
 
     @xp_capabilities(
@@ -1674,19 +1677,23 @@ class _ScaledLinearOperator(LinearOperator):
         super().__init__(dtype=dtype, shape=A.shape)
         self.args = (A, alpha)
 
-    def _matvec(self, x: NDArray) -> NDArray:
-        return self.args[1] * self.args[0].matvec(x)
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = self.args[1] * self.args[0].matvec(x)
+        return res
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
         alpha = self.args[1].conjugate()
-        return alpha * self.args[0].rmatvec(x)
+        res: ArrayT = alpha * self.args[0].rmatvec(x)
+        return res
 
-    def _matmat(self, x: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
-        return self.args[1] * self.args[0]._matmat(x, pool=pool)
+    def _matmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        res: ArrayT = self.args[1] * self.args[0]._matmat(x, pool=pool)
+        return res
 
-    def _rmatmat(self, x: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
+    def _rmatmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
         alpha = self.args[1].conjugate()
-        return alpha * self.args[0]._rmatmat(x, pool=pool)
+        res: ArrayT = alpha * self.args[0]._rmatmat(x, pool=pool)
+        return res
 
     def _adjoint(self) -> LinearOperator:
         A, alpha = self.args
@@ -1703,11 +1710,15 @@ class _ConjLinearOperator(LinearOperator):
         super().__init__(Op, shape=Op.shape)
         self.Op = Op
 
-    def _matvec(self, x: NDArray) -> NDArray:
-        return (self.Op._matvec(x.conj())).conj()
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        xp = array_namespace(x)
+        y: ArrayT = self.Op._matvec(xp.conj(x))
+        return xp.conj(y)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        return (self.Op._rmatvec(x.conj())).conj()
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        xp = array_namespace(x)
+        y: ArrayT = self.Op._rmatvec(xp.conj(x))
+        return xp.conj(y)
 
     def _adjoint(self) -> LinearOperator:
         return _ConjLinearOperator(self.Op.H)
@@ -1740,27 +1751,33 @@ class _ColumnLinearOperator(LinearOperator):
             else:
                 self.Opcol = Op.A[:, cols]
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
+    def _matvec(self, x: ArrayT) -> ArrayT:
         ncp = get_array_module(x)
         if self.explicit:
             if deps.array_api_enabled:
-                return array_namespace(x).matmul(self.Opcol, x)
-            return self.Opcol @ x
+                res: ArrayT = array_namespace(x).matmul(self.Opcol, x)
+                return res
+            res_np: ArrayT = self.Opcol @ x
+            return res_np
         y = array_zeros(x, int(self.Op.shape[1]), dtype=self.dtype)
         y = inplace_set(x, y, ncp.asarray(self.cols))
-        return self.Op._matvec(y)
+        out: ArrayT = self.Op._matvec(y)
+        return out
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
         if self.explicit:
             if deps.array_api_enabled:
                 xp = array_namespace(x)
-                return xp.matmul(xp.conj(self.Opcol.T), x)
-            return self.Opcol.T.conj() @ x
-        y = self.Op._rmatvec(x)
+                res: ArrayT = xp.matmul(xp.conj(self.Opcol.T), x)
+                return res
+            res_np: ArrayT = self.Opcol.T.conj() @ x
+            return res_np
+        y: ArrayT = self.Op._rmatvec(x)
         if deps.array_api_enabled:
             xp = array_namespace(y)
             return xp.take(y, xp.asarray(self.cols), axis=0)
-        return y[self.cols]
+        out: ArrayT = y[self.cols]
+        return out
 
 
 class _AdjointLinearOperator(LinearOperator):
@@ -1772,17 +1789,21 @@ class _AdjointLinearOperator(LinearOperator):
         self.A = A
         self.args = (A,)
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
-        return self.A._rmatvec(x)
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = self.A._rmatvec(x)
+        return res
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
-        return self.A._matvec(x)
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = self.A._matvec(x)
+        return res
 
-    def _matmat(self, X: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
-        return self.A._rmatmat(X, pool=pool)
+    def _matmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        res: ArrayT = self.A._rmatmat(X, pool=pool)
+        return res
 
-    def _rmatmat(self, X: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
-        return self.A._matmat(X, pool=pool)
+    def _rmatmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        res: ArrayT = self.A._matmat(X, pool=pool)
+        return res
 
 
 class _TransposedLinearOperator(LinearOperator):
@@ -1794,21 +1815,25 @@ class _TransposedLinearOperator(LinearOperator):
         self.A = A
         self.args = (A,)
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
+    def _matvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
-        return xp.conj(self.A._rmatvec(xp.conj(x)))
+        y: ArrayT = self.A._rmatvec(xp.conj(x))
+        return xp.conj(y)
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
-        return xp.conj(self.A._matvec(xp.conj(x)))
+        y: ArrayT = self.A._matvec(xp.conj(x))
+        return xp.conj(y)
 
-    def _matmat(self, X: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
+    def _matmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
         xp = array_namespace(X)
-        return xp.conj(self.A._rmatmat(xp.conj(X), pool=pool))
+        y: ArrayT = self.A._rmatmat(xp.conj(X), pool=pool)
+        return xp.conj(y)
 
-    def _rmatmat(self, X: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
+    def _rmatmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
         xp = array_namespace(X)
-        return xp.conj(self.A._matmat(xp.conj(X), pool=pool))
+        y: ArrayT = self.A._matmat(xp.conj(X), pool=pool)
+        return xp.conj(y)
 
 
 class _ProductLinearOperator(LinearOperator):
@@ -1826,17 +1851,21 @@ class _ProductLinearOperator(LinearOperator):
         super().__init__(dtype=_get_dtype([A, B]), shape=(A.shape[0], B.shape[1]))
         self.args = (A, B)
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
-        return self.args[0]._matvec(self.args[1]._matvec(x))
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = self.args[0]._matvec(self.args[1]._matvec(x))
+        return res
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
-        return self.args[1]._rmatvec(self.args[0]._rmatvec(x))
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = self.args[1]._rmatvec(self.args[0]._rmatvec(x))
+        return res
 
-    def _matmat(self, X: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
-        return self.args[0]._matmat(self.args[1]._matmat(X), pool=pool)
+    def _matmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        res: ArrayT = self.args[0]._matmat(self.args[1]._matmat(X), pool=pool)
+        return res
 
-    def _rmatmat(self, X: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
-        return self.args[1]._rmatmat(self.args[0]._rmatmat(X), pool=pool)
+    def _rmatmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        res: ArrayT = self.args[1]._rmatmat(self.args[0]._rmatmat(X), pool=pool)
+        return res
 
     def _adjoint(self) -> LinearOperator:
         A, B = self.args
@@ -1858,17 +1887,25 @@ class _SumLinearOperator(LinearOperator):
         self.args = (A, B)
         super().__init__(dtype=_get_dtype([A, B]), shape=A.shape)
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
-        return self.args[0]._matvec(x) + self.args[1]._matvec(x)
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = self.args[0]._matvec(x) + self.args[1]._matvec(x)
+        return res
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
-        return self.args[0]._rmatvec(x) + self.args[1]._rmatvec(x)
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = self.args[0]._rmatvec(x) + self.args[1]._rmatvec(x)
+        return res
 
-    def _matmat(self, x: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
-        return self.args[0]._matmat(x, pool=pool) + self.args[1]._matmat(x, pool=pool)
+    def _matmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        res: ArrayT = self.args[0]._matmat(x, pool=pool) + self.args[1]._matmat(
+            x, pool=pool
+        )
+        return res
 
-    def _rmatmat(self, x: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
-        return self.args[0]._rmatmat(x, pool=pool) + self.args[1]._rmatmat(x, pool=pool)
+    def _rmatmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        res: ArrayT = self.args[0]._rmatmat(x, pool=pool) + self.args[1]._rmatmat(
+            x, pool=pool
+        )
+        return res
 
     def _adjoint(self) -> LinearOperator:
         A, B = self.args
@@ -1890,22 +1927,22 @@ class _PowerLinearOperator(LinearOperator):
         super().__init__(dtype=A.dtype, shape=A.shape)
         self.args = (A, p)
 
-    def _power(self, fun: Callable, x: NDArray, **kwargs) -> ArrayProtocol:
-        res: ArrayProtocol = array_copy(x)
+    def _power(self, fun: Callable, x: ArrayT, **kwargs) -> ArrayT:
+        res: ArrayT = array_copy(x)
         for _ in range(self.args[1]):
             res = fun(res, **kwargs)
         return res
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
+    def _matvec(self, x: ArrayT) -> ArrayT:
         return self._power(self.args[0].matvec, x)
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
         return self._power(self.args[0].rmatvec, x)
 
-    def _matmat(self, x: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
+    def _matmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
         return self._power(self.args[0]._matmat, x, pool=pool)
 
-    def _rmatmat(self, x: NDArray, pool: Tpool | None = None) -> ArrayProtocol:
+    def _rmatmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
         return self._power(self.args[0]._rmatmat, x, pool=pool)
 
     def _adjoint(self) -> LinearOperator:
@@ -1939,24 +1976,24 @@ class _RealImagLinearOperator(LinearOperator):
         self.adj = adj
         self.dtype = np.array(0, dtype=self.Op.dtype).real.dtype
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
-        ncp = get_array_module(x)
-        y = self.Op._matvec(x)
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        xp = array_namespace(x)
+        y: ArrayT = self.Op._matvec(x)
         if self.forw:
             if self.real:
-                y = ncp.real(y)
+                y = xp.real(y)
             else:
-                y = ncp.imag(y)
+                y = xp.imag(y)
         return y
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
-        ncp = get_array_module(x)
-        y = self.Op._rmatvec(x)
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        xp = array_namespace(x)
+        y: ArrayT = self.Op._rmatvec(x)
         if self.adj:
             if self.real:
-                y = ncp.real(y)
+                y = xp.real(y)
             else:
-                y = -ncp.imag(y)
+                y = -xp.imag(y)
         return y
 
 

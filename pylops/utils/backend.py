@@ -55,9 +55,7 @@ import scipy.fft as sp_fft
 from array_api_compat import (
     array_namespace as _compat_array_namespace,
 )
-from array_api_compat import (
-    device as _compat_device,
-)
+from array_api_compat import device as _compat_device
 from array_api_compat import (
     is_cupy_namespace,
     is_jax_namespace,
@@ -77,6 +75,7 @@ from pylops.utils.typing import (
     ArrayLike,
     ArrayNamespace,
     ArrayProtocol,
+    ArrayT,
     DTypeLike,
     NDArray,
     Tfftengine_ncj,
@@ -178,7 +177,7 @@ def array_namespace(*xs: ArrayProtocol) -> ArrayNamespace:
     return ns
 
 
-def array_swapaxes(x: ArrayProtocol, axis1: int, axis2: int) -> ArrayProtocol:
+def array_swapaxes(x: ArrayT, axis1: int, axis2: int) -> ArrayT:
     """Swap two axes of ``x`` using ``permute_dims``."""
     xp = array_namespace(x)
     axes = list(range(x.ndim))
@@ -192,18 +191,22 @@ def array_vdot(a: ArrayProtocol, b: ArrayProtocol) -> Any:
     return xp.sum(a * xp.conj(b))
 
 
-def array_copy(x: ArrayProtocol) -> Any:
+def array_copy(x: ArrayT) -> ArrayT:
     """Return a copy of ``x`` across NumPy, CuPy, JAX, and Array API backends."""
     if deps.array_api_enabled:
-        return array_namespace(x).asarray(x, copy=True)
-    return x.copy()  # type: ignore[attr-defined]
+        res: ArrayT = array_namespace(x).asarray(x, copy=True)
+        return res
+    copy: ArrayT = x.copy()  # type: ignore[attr-defined]
+    return copy
 
 
-def array_concat(arrays: Sequence[ArrayProtocol], axis: int = 0) -> Any:
+def array_concat(arrays: Sequence[ArrayT], axis: int = 0) -> ArrayT:
     """Concatenate ``arrays`` along ``axis`` across NumPy, CuPy, JAX, and Array API backends."""
     if deps.array_api_enabled:
-        return array_namespace(*arrays).concat(arrays, axis=axis)
-    return get_array_module(arrays[0]).concatenate(arrays, axis=axis)
+        res: ArrayT = array_namespace(*arrays).concat(arrays, axis=axis)
+        return res
+    out: ArrayT = get_array_module(arrays[0]).concatenate(arrays, axis=axis)
+    return out
 
 
 def array_vector_norm(x: ArrayProtocol, ord: int | float = 2) -> Any:
@@ -215,10 +218,10 @@ def array_vector_norm(x: ArrayProtocol, ord: int | float = 2) -> Any:
 
 
 def array_zeros(
-    x: ArrayProtocol,
+    x: ArrayT,
     shape: int | tuple[int, ...] | None = None,
     dtype: DTypeLike | None = None,
-) -> Any:
+) -> ArrayT:
     """Allocate a zero array matching ``x``'s namespace and device.
 
     When ``PYLOPS_ARRAY_API=1``, uses ``x.dtype`` and ``device(x)`` so
@@ -230,18 +233,24 @@ def array_zeros(
         xp = array_namespace(x)
         if shape is None:
             return xp.zeros_like(x)
-        return xp.zeros(shape, dtype=x.dtype, device=_compat_device(x))
-    return get_array_module(x).zeros(
+        res: ArrayT = xp.zeros(shape, dtype=x.dtype, device=_compat_device(x))
+        return res
+    out: ArrayT = get_array_module(x).zeros(
         x.shape if shape is None else shape,
         dtype=x.dtype if dtype is None else dtype,
     )
+    return out
 
 
-def array_pad(x: ArrayProtocol, pad_width: Any) -> Any:
+def array_pad(x: ArrayT, pad_width: Any) -> ArrayT:
     """Zero-pad ``x`` across NumPy, CuPy, JAX, and Array API backends."""
     if deps.array_api_enabled:
-        return _xpx_pad(x, pad_width)
-    return get_array_module(x).pad(x, pad_width)
+        x_any: Any = x
+        padded: Any = _xpx_pad(x_any, pad_width)
+        res: ArrayT = padded
+        return res
+    out: ArrayT = get_array_module(x).pad(x, pad_width)
+    return out
 
 
 def supports_preallocate(x: ArrayProtocol) -> bool:
@@ -297,7 +306,7 @@ def xp_capabilities(
     return decorator
 
 
-def get_array_module(x: ArrayProtocol | ArrayLike) -> ModuleType:
+def get_array_module(x: Any) -> Any:
     """Returns correct numerical module based on input
 
     Parameters
@@ -313,8 +322,7 @@ def get_array_module(x: ArrayProtocol | ArrayLike) -> ModuleType:
 
     """
     if deps.array_api_enabled:
-        ns: ModuleType = array_namespace(x)
-        return ns
+        return array_namespace(x)
     if deps.cupy_enabled or deps.jax_enabled:
         if deps.jax_enabled and isinstance(x, jnp.ndarray):
             return jnp
@@ -911,9 +919,7 @@ def to_numpy_conditional(x: Any, y: Any) -> Any:
     return y
 
 
-def inplace_set(
-    x: ArrayProtocol | int | float | complex, y: ArrayProtocol, idx: Any
-) -> Any:
+def inplace_set(x: Any, y: ArrayT, idx: Any) -> ArrayT:
     """Perform inplace set based on input
 
     Delegates to ``array_api_extra.at`` across NumPy, CuPy, JAX, PyTorch,
@@ -934,15 +940,18 @@ def inplace_set(
         Output array
 
     """
-    return _xpx_at(y)[idx].set(x)
+    y_any: Any = y
+    out_any: Any = _xpx_at(y_any)[idx].set(x)
+    res: ArrayT = out_any
+    return res
 
 
 def inplace_add(
-    x: ArrayProtocol | int | float | complex,
-    y: ArrayProtocol,
+    x: Any,
+    y: ArrayT,
     idx: Any,
     accumulate: bool = False,
-) -> Any:
+) -> ArrayT:
     """Perform inplace add based on input
 
     Delegates to ``array_api_extra.at`` across NumPy, CuPy, JAX, PyTorch,
@@ -968,6 +977,7 @@ def inplace_add(
         Output array
 
     """
+    y_any: Any = y
     if accumulate:
         if isinstance(y, np.ndarray):
             np.add.at(y, idx, x)
@@ -978,14 +988,14 @@ def inplace_add(
         xp = array_namespace(y)
         if is_torch_namespace(xp):
             idx_tuple = idx if isinstance(idx, tuple) else (idx,)
-            y_any: Any = y
-            return y_any.index_put_(idx_tuple, x, accumulate=True)
-    return _xpx_at(y)[idx].add(x)
+            res_t: ArrayT = y_any.index_put_(idx_tuple, x, accumulate=True)
+            return res_t
+    out_any: Any = _xpx_at(y_any)[idx].add(x)
+    res: ArrayT = out_any
+    return res
 
 
-def inplace_multiply(
-    x: ArrayProtocol | int | float | complex, y: ArrayProtocol, idx: Any
-) -> Any:
+def inplace_multiply(x: Any, y: ArrayT, idx: Any) -> ArrayT:
     """Perform inplace multiplication based on input
 
     Delegates to ``array_api_extra.at`` across NumPy, CuPy, JAX, PyTorch,
@@ -1006,12 +1016,13 @@ def inplace_multiply(
         Output array
 
     """
-    return _xpx_at(y)[idx].multiply(x)
+    y_any: Any = y
+    out_any: Any = _xpx_at(y_any)[idx].multiply(x)
+    res: ArrayT = out_any
+    return res
 
 
-def inplace_divide(
-    x: ArrayProtocol | int | float | complex, y: ArrayProtocol, idx: Any
-) -> Any:
+def inplace_divide(x: Any, y: ArrayT, idx: Any) -> ArrayT:
     """Perform inplace division based on input
 
     Delegates to ``array_api_extra.at`` across NumPy, CuPy, JAX, PyTorch,
@@ -1032,7 +1043,10 @@ def inplace_divide(
         Output array
 
     """
-    return _xpx_at(y)[idx].divide(x)
+    y_any: Any = y
+    out_any: Any = _xpx_at(y_any)[idx].divide(x)
+    res: ArrayT = out_any
+    return res
 
 
 def randn(*n: int, backend: Tfftengine_ncj = "numpy") -> NDArray:
