@@ -123,8 +123,8 @@ SUBSAMPLING_PERCENTAGE: Final[float] = 0.4
 def test_Interp_linear_endpoint(par: InterpolationTestParameters, dtype, offset):
     """Clip the last sample without rounding back up or changing the input."""
     last = par.x_num - 1
-    previous = np.nextafter(dtype(last), dtype(-np.inf))
-    iava = np.array([previous, last + offset], dtype=dtype)
+    iava = np.array([last, last + offset], dtype=dtype)
+    iava[0] = np.nextafter(iava[0], dtype(-np.inf))
     original = iava.copy()
     x = np.random.normal(size=par.x_num)
 
@@ -133,7 +133,7 @@ def test_Interp_linear_endpoint(par: InterpolationTestParameters, dtype, offset)
 
     assert dottest(op, len(iava), par.x_num, backend=backend)
     assert np.array_equal(iava, original)
-    assert corrected[0] == previous
+    assert corrected[0] == original[0]
     assert corrected[0] < corrected[1] < last
     assert_array_almost_equal((op * x)[-1], x[-1])
 
