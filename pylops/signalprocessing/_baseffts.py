@@ -24,6 +24,26 @@ class _FFTNorms(Enum):
     ONE_OVER_N = auto()
 
 
+def _swapaxes(xp, x, axis1: int, axis2: int):
+    """Swap two axes using Array API permute_dims."""
+    ndim = x.ndim
+    a1 = axis1 % ndim
+    a2 = axis2 % ndim
+    if a1 == a2:
+        return x
+    perm = list(range(ndim))
+    perm[a1], perm[a2] = perm[a2], perm[a1]
+    return xp.permute_dims(x, tuple(perm))
+
+
+def _ensure_complex(xp, x):
+    """Promote real floating arrays to matching complex dtype for Array API fft."""
+    if not xp.isdtype(x.dtype, "complex floating"):
+        cdtype = xp.complex64 if x.dtype == xp.float32 else xp.complex128
+        return xp.astype(x, cdtype)
+    return x
+
+
 class _BaseFFT(LinearOperator):
     """Base class for one dimensional Fast-Fourier Transform"""
 

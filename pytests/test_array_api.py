@@ -435,6 +435,39 @@ assert OMP.__xp_capabilities__["allow_dask_compute"] is False
 assert [b for b, _ in OMP.__xp_capabilities__["skip_backends"]] == ["array_api_strict"]
 assert SPGL1.__xp_capabilities__["np_only"] is True
 
+# FFT, FFT2D, FFTND
+from pylops.signalprocessing import FFT, FFT2D, FFTND
+
+x_fft = xp.asarray(np.array([1.0, 2.0, 3.0, 4.0], dtype=np.float64))
+F1 = FFT(dims=4, dtype="float64")
+y_f1 = F1 @ x_fft
+xpt.assert_close(F1.H @ y_f1, x_fft, atol=1e-12, xp=xp)
+
+F1r = FFT(dims=4, real=True, dtype="float64")
+y_f1r = F1r @ x_fft
+xpt.assert_close(F1r.H @ y_f1r, x_fft, atol=1e-12, xp=xp)
+
+x_fft2 = xp.asarray(np.arange(1, 13, dtype=np.float64).reshape(3, 4))
+F2 = FFT2D(dims=(3, 4), dtype="float64")
+y_f2 = F2 @ xp.reshape(x_fft2, (-1,))
+xpt.assert_close(F2.H @ y_f2, xp.reshape(x_fft2, (-1,)), atol=1e-12, xp=xp)
+
+F2r = FFT2D(dims=(3, 4), real=True, dtype="float64")
+y_f2r = F2r @ xp.reshape(x_fft2, (-1,))
+xpt.assert_close(F2r.H @ y_f2r, xp.reshape(x_fft2, (-1,)), atol=1e-12, xp=xp)
+
+x_fft3 = xp.asarray(np.arange(1, 25, dtype=np.float64).reshape(2, 3, 4))
+F3 = FFTND(dims=(2, 3, 4), engine="numpy", dtype="float64")
+y_f3 = F3 @ xp.reshape(x_fft3, (-1,))
+xpt.assert_close(F3.H @ y_f3, xp.reshape(x_fft3, (-1,)), atol=1e-12, xp=xp)
+
+F3r = FFTND(dims=(2, 3, 4), engine="numpy", real=True, dtype="float64")
+y_f3r = F3r @ xp.reshape(x_fft3, (-1,))
+xpt.assert_close(F3r.H @ y_f3r, xp.reshape(x_fft3, (-1,)), atol=1e-12, xp=xp)
+
+for fft_fn in (FFT, FFT2D, FFTND):
+    assert fft_fn.__xp_capabilities__["np_only"] is False
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False
