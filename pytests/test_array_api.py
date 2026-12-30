@@ -277,14 +277,26 @@ xpt.assert_close(Blk.H @ y_blk, xp.concat([D.H @ y_blk[:4] + y_blk[4:], y_blk[:4
 
 G_op = Gradient(dims=(3, 4), dtype=np.float64)
 x_gl = xp.reshape(xp.arange(12, dtype=xp.float64), (3, 4))
+y_g_rand = xp.reshape(xp.arange(1, 25, dtype=xp.float64) * 0.25, (2, 3, 4))
 y_g = G_op @ x_gl
 assert y_g.shape == (2, 3, 4)
-xpt.assert_close(G_op.H @ y_g, G_op.H @ y_g, xp=xp)
+xpt.assert_close(
+    xp.sum(y_g * y_g_rand),
+    xp.sum(x_gl * (G_op.H @ y_g_rand)),
+    atol=1e-12,
+    xp=xp,
+)
 
 L_op = Laplacian(dims=(3, 4), dtype=np.float64)
+y_gl_rand = xp.reshape(xp.arange(1, 13, dtype=xp.float64) * 0.5 - 2.0, (3, 4))
 y_l = L_op @ x_gl
 assert y_l.shape == (3, 4)
-xpt.assert_close(xp.sum(y_l * x_gl), xp.sum(x_gl * (L_op.H @ x_gl)), atol=1e-12, xp=xp)
+xpt.assert_close(
+    xp.sum(y_l * y_gl_rand),
+    xp.sum(x_gl * (L_op.H @ y_gl_rand)),
+    atol=1e-12,
+    xp=xp,
+)
 
 for op_cls in (Conj, Real, Imag, Block, Gradient, Laplacian):
     assert op_cls.__xp_capabilities__["np_only"] is False
@@ -329,9 +341,21 @@ v_dir = xp.asarray([1.0, 0.0], dtype=xp.float64)
 DD1 = FirstDirectionalDerivative(dims=(3, 4), v=v_dir, dtype=np.float64)
 y_dd1 = DD1 @ x_gl
 assert y_dd1.shape == (3, 4)
+xpt.assert_close(
+    xp.sum(y_dd1 * y_gl_rand),
+    xp.sum(x_gl * (DD1.H @ y_gl_rand)),
+    atol=1e-12,
+    xp=xp,
+)
 DD2 = SecondDirectionalDerivative(dims=(3, 4), v=v_dir, dtype=np.float64)
 y_dd2 = DD2 @ x_gl
 assert y_dd2.shape == (3, 4)
+xpt.assert_close(
+    xp.sum(y_dd2 * y_gl_rand),
+    xp.sum(x_gl * (DD2.H @ y_gl_rand)),
+    atol=1e-12,
+    xp=xp,
+)
 
 for op_cls in (
     Kronecker,
@@ -511,7 +535,10 @@ for saveGt in (True, False):
     )
 
 assert Fredholm1.__xp_capabilities__["np_only"] is False
-assert Shift.__xp_capabilities__["np_only"] is False
+assert [b for b, _ in Shift.__xp_capabilities__["skip_backends"]] == [
+    "array_api_strict",
+    "torch",
+]
 assert [b for b, _ in Bilinear.__xp_capabilities__["skip_backends"]] == ["array_api_strict"]
 assert [b for b, _ in Interp.__xp_capabilities__["skip_backends"]] == ["array_api_strict"]
 
@@ -567,11 +594,97 @@ expected_ip = xp.asarray(
 )
 xpt.assert_close(y_ip, expected_ip, xp=xp)
 
+# LinearOperator algebra (_Scaled, _Sum, _Power, _Transposed, _Conj)
+from pylops.basicoperators import Diagonal
+
+D_alg = Diagonal(xp.asarray([1.0, 2.0, 3.0], dtype=xp.float64), dtype="float64")
+S_alg = (2.0 + 3.0j) * D_alg
+X_alg = xp.asarray([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]], dtype=xp.float64)
+xpt.assert_close(
+    S_alg.H.matmat(X_alg),
+    (2.0 - 3.0j) * D_alg.matmat(X_alg),
+    xp=xp,
+)
+Sum_alg = D_alg + D_alg
+Pow_alg = D_alg**2
+x_alg = xp.asarray([1.0, 2.0, 3.0], dtype=xp.float64)
+xpt.assert_close(Sum_alg @ x_alg, 2.0 * (D_alg @ x_alg), xp=xp)
+xpt.assert_close(Pow_alg @ x_alg, D_alg @ (D_alg @ x_alg), xp=xp)
+xpt.assert_close(D_alg.T @ x_alg, D_alg @ x_alg, xp=xp)
+xpt.assert_close(S_alg.conj() @ x_alg, (2.0 - 3.0j) * (D_alg @ x_alg), xp=xp)
+
+# Complex sub-operator + real input in BlockDiag / HStack / VStack
+Dc_mix = Diagonal(xp.asarray([1.0 + 2.0j, 3.0 - 1.0j], dtype=xp.complex128), dtype="complex128")
+Dr_mix = Diagonal(xp.asarray([2.0, 4.0], dtype=xp.float64), dtype="float64")
+x4_mix = xp.asarray([1.0, 1.0, 1.0, 1.0], dtype=xp.float64)
+x2_mix = xp.asarray([1.0, 1.0], dtype=xp.float64)
+assert xp.isdtype((BlockDiag([Dc_mix, Dr_mix]) @ x4_mix).dtype, "complex floating")
+assert xp.isdtype((HStack([Dc_mix, Dr_mix]) @ x4_mix).dtype, "complex floating")
+assert xp.isdtype((VStack([Dc_mix, Dr_mix]) @ x2_mix).dtype, "complex floating")
+
+# Imag on real input
+xpt.assert_close(Imag(3) @ x_alg, xp.zeros(3, dtype=xp.float64), xp=xp)
+
+# float32 preservation in LSQR and preconditioned CG
+A32 = Diagonal(xp.asarray([2.0, 3.0, 4.0], dtype=xp.float32), dtype="float32")
+b32 = xp.asarray([2.0, 6.0, 12.0], dtype=xp.float32)
+x_lsqr32 = LSQR(A32).solve(b32, niter=5)[0]
+assert x_lsqr32.dtype == xp.float32
+xpt.assert_close(x_lsqr32, xp.asarray([1.0, 2.0, 3.0], dtype=xp.float32), rtol=1e-4, xp=xp)
+
+M_prec = Diagonal(xp.asarray([0.5, 1.0 / 3.0, 0.25], dtype=xp.float64), dtype="float64")
+A_prec = Diagonal(xp.asarray([2.0, 3.0, 4.0], dtype=xp.float64), dtype="float64")
+b_prec = xp.asarray([2.0, 6.0, 12.0], dtype=xp.float64)
+x_cg_prec = CG(A_prec).solve(b_prec, M=M_prec, niter=5)[0]
+xpt.assert_close(x_cg_prec, xp.asarray([1.0, 2.0, 3.0], dtype=xp.float64), atol=1e-12, xp=xp)
+
+# Fredholm1 usematmul=False (nz=1 and nz=2)
+G_cpx = xp.asarray(np.ones((2, 3, 4), dtype=np.complex128))
+for nz_fr, x_shape in ((1, (2, 4, 1)), (2, (2, 4, 2))):
+    Fop_l = Fredholm1(G_cpx, nz=nz_fr, saveGt=False, usematmul=False)
+    x_fl = xp.asarray(np.ones(x_shape, dtype=np.float64))
+    y_fl = Fop_l @ x_fl
+    assert xp.isdtype(y_fl.dtype, "complex floating")
+    assert (Fop_l.H @ y_fl).shape == x_shape
+
+# FFT / FFTND _rmatvec on real inputs when real=False
+F1_c = FFT(dims=(8,), real=False)
+assert (F1_c.H @ xp.ones(8, dtype=xp.float64)).shape == (8,)
+Fn_c = FFTND(dims=(4, 4), axes=(-2, -1), real=False)
+assert (Fn_c.H @ xp.ones((4, 4), dtype=xp.float64)).shape == (4, 4)
+
+# Non-default device preservation
+dev1 = xp.Device("device1")
+x_dev = xp.asarray([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], dtype=xp.float64, device=dev1)
+for dev_op in (
+    FirstDerivative(6),
+    SecondDerivative(6),
+    Symmetrize(6),
+    Zero(4, 6),
+    CausalIntegration(6, kind="trapezoidal", removefirst=True),
+    FFT((6,), nfft=12),
+):
+    y_dev = dev_op @ x_dev
+    assert y_dev.device == dev1
+    assert (dev_op.H @ y_dev).device == dev1
+
+D_dev = Diagonal(xp.asarray([2.0, 3.0, 4.0], dtype=xp.float64, device=dev1))
+b_dev = xp.asarray([2.0, 6.0, 12.0], dtype=xp.float64, device=dev1)
+assert CG(D_dev).solve(b_dev, niter=5)[0].device == dev1
+assert LSQR(D_dev).solve(b_dev, niter=5)[0].device == dev1
+assert ISTA(D_dev).solve(b_dev, niter=5, eps=0.01, alpha=0.05)[0].device == dev1
+
+# inplace_add accumulate=True on NumPy under PYLOPS_ARRAY_API=1
+y_acc = np.zeros(3)
+res_acc = inplace_add(np.array([1.0, 2.0, 3.0]), y_acc, np.array([0, 0, 1]), accumulate=True)
+assert np.allclose(res_acc, [3.0, 3.0, 0.0])
+
 print("OK")
 """
 
 
-def test_array_api_strict_diagonal():
+def test_array_api_strict_suite():
+    """Verify Array API operators, solvers, algebra, and devices with array_api_strict."""
     pytest.importorskip("array_api_compat")
     pytest.importorskip("array_api_strict")
 
@@ -590,6 +703,7 @@ def test_array_api_strict_diagonal():
 
 
 def test_array_api_disabled_by_default():
+    """Verify PYLOPS_ARRAY_API is disabled when environment variable is unset."""
     env = os.environ.copy()
     env.pop("PYLOPS_ARRAY_API", None)
     proc = subprocess.run(
@@ -619,6 +733,7 @@ def test_array_api_disabled_by_default():
     ],
 )
 def test_xp_capabilities_coverage_and_schema(subpackage):
+    """Verify all public exports in each subpackage declare valid __xp_capabilities__."""
     mod = __import__(f"pylops.{subpackage}", fromlist=["*"])
     for name in mod.__all__:
         obj = getattr(mod, name)
@@ -637,6 +752,7 @@ def test_xp_capabilities_coverage_and_schema(subpackage):
 
 
 def test_xp_capabilities_solvers_schema():
+    """Verify solver classes declare valid __xp_capabilities__ metadata."""
     from pylops.optimization.cls_basic import CG, CGLS, LSQR
     from pylops.optimization.cls_leastsquares import (
         NormalEquationsInversion,
