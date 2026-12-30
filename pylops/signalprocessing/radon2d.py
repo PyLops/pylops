@@ -7,6 +7,7 @@ import numpy as np
 
 from pylops.basicoperators import Spread
 from pylops.utils import deps
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.typing import DTypeLike, NDArray, Tengine_nn
 
 jit_message = deps.numba_import("the radon2d module")
@@ -140,6 +141,10 @@ def _create_table(
     return table, dtable
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="delegates to Spread (np_only) and Numba kernels",
+)
 def Radon2D(
     taxis: NDArray,
     haxis: NDArray,

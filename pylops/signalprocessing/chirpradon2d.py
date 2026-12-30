@@ -3,12 +3,17 @@ __all__ = ["ChirpRadon2D"]
 import numpy as np
 
 from pylops import LinearOperator
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, NDArray
 
 from ._chirpradon2d import _chirp_radon_2d
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="uses NumPy FFT/chirp kernels",
+)
 class ChirpRadon2D(LinearOperator):
     r"""2D Chirp Radon transform
 

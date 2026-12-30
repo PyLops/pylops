@@ -8,11 +8,22 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module, inplace_add, inplace_set
+from pylops.utils.backend import (
+    get_array_module,
+    inplace_add,
+    inplace_set,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "uses Python loops and inplace scatter accumulation"),
+    ),
+    reason="NumPy/CuPy/JAX non-stationary convolution via inplace_add/inplace_set",
+)
 class NonStationaryConvolve1D(LinearOperator):
     r"""1D non-stationary convolution operator.
 
@@ -230,6 +241,12 @@ class NonStationaryConvolve1D(LinearOperator):
         return H
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "uses Python loops and inplace scatter accumulation"),
+    ),
+    reason="NumPy/CuPy/JAX non-stationary filters via inplace_add/inplace_set",
+)
 class NonStationaryFilters1D(LinearOperator):
     r"""1D non-stationary filter estimation operator.
 

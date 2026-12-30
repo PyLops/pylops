@@ -7,7 +7,11 @@ import scipy as sp
 
 from pylops import LinearOperator
 from pylops.utils import deps
-from pylops.utils.backend import get_array_module, get_complex_dtype
+from pylops.utils.backend import (
+    get_array_module,
+    get_complex_dtype,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, NDArray, Tengine_nnc
 
@@ -20,6 +24,10 @@ if jit_message is None and cupy_message is None:
     from ._fourierradon2d_cuda import _aradon_inner_2d_cuda, _radon_inner_2d_cuda
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "uses Numba/CUDA kernels and SciPy"),),
+    reason="uses Numba/CUDA kernels",
+)
 class FourierRadon2D(LinearOperator):
     r"""2D Fourier Radon transform
 

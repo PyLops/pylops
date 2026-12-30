@@ -7,7 +7,7 @@ import numpy as np
 from pylops import LinearOperator
 from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module
+from pylops.utils.backend import get_array_module, xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, Tengine_nnc
 
@@ -27,6 +27,10 @@ else:
     prange = range
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "uses Numba/CUDA kernels"),),
+    reason="uses NumPy/Numba/CUDA kernels",
+)
 class NonStationaryConvolve3D(LinearOperator):
     r"""3D non-stationary convolution operator.
 

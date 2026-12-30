@@ -4,12 +4,17 @@ __all__ = ["PWSprayer2D", "PWSmoother2D"]
 import numpy as np
 
 from pylops import LinearOperator
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, NDArray
 
 from ._spraying2d_numba import _spray_adjoint_numba, _spray_forward_numba
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="uses Numba plane-wave spraying kernels",
+)
 class PWSprayer2D(LinearOperator):
     r"""2D Plane-Wave Sprayer.
 
@@ -97,6 +102,10 @@ class PWSprayer2D(LinearOperator):
         return y
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="uses PWSprayer2D Numba kernels",
+)
 class PWSmoother2D(LinearOperator):
     r"""2D Structure-aligned smoother.
 

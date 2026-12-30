@@ -8,6 +8,7 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.basicoperators import Pad
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.typing import DTypeLike, NDArray
 
 
@@ -238,6 +239,10 @@ def _predict_lin(
     return pred
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="uses NumPy-only trace prediction loop",
+)
 class Seislet(LinearOperator):
     r"""Two dimensional Seislet operator.
 

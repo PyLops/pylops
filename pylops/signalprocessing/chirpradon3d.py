@@ -6,6 +6,7 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils import deps
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, NDArray
 
@@ -17,6 +18,10 @@ if pyfftw_message is None:
     from ._chirpradon3d import _chirp_radon_3d_fftw
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="uses NumPy/pyFFTW FFT/chirp kernels",
+)
 class ChirpRadon3D(LinearOperator):
     r"""3D Chirp Radon transform
 
