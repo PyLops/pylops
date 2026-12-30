@@ -1,14 +1,21 @@
 __all__ = ["Transpose"]
 
+from typing import Any
+
 import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_normalize_axis_index
+from pylops.utils.backend import (
+    array_namespace,
+    get_normalize_axis_index,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
+@xp_capabilities()
 class Transpose(LinearOperator):
     r"""Transpose operator.
 
@@ -89,12 +96,17 @@ class Transpose(LinearOperator):
         dimsd[axesd] = dims
         self.axesd = list(axesd)
 
-        super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
+        super().__init__(
+            dtype=np.dtype(dtype),
+            dims=dims,
+            dimsd=tuple(int(d) for d in dimsd),
+            name=name,
+        )
 
     @reshaped
-    def _matvec(self, x: NDArray) -> NDArray:
-        return x.transpose(self.axes)
+    def _matvec(self, x: ArrayProtocol) -> Any:
+        return array_namespace(x).permute_dims(x, tuple(self.axes))
 
     @reshaped
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        return x.transpose(self.axesd)
+    def _rmatvec(self, x: ArrayProtocol) -> Any:
+        return array_namespace(x).permute_dims(x, tuple(self.axesd))

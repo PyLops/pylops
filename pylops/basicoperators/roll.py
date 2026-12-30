@@ -1,15 +1,18 @@
 __all__ = ["Roll"]
 
 
+from typing import Any
+
 import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module
+from pylops.utils.backend import get_array_module, xp_capabilities
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
+@xp_capabilities()
 class Roll(LinearOperator):
     r"""Roll along an axis.
 
@@ -67,11 +70,11 @@ class Roll(LinearOperator):
         self.shift = shift
 
     @reshaped(swapaxis=True)
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: ArrayProtocol) -> Any:
         ncp = get_array_module(x)
         return ncp.roll(x, shift=self.shift, axis=-1)
 
     @reshaped(swapaxis=True)
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: ArrayProtocol) -> Any:
         ncp = get_array_module(x)
         return ncp.roll(x, shift=-self.shift, axis=-1)

@@ -213,6 +213,47 @@ for sp_cls in (ISTA, FISTA):
     assert sp_cls.__xp_capabilities__["jax_jit"] is False
     assert sp_cls.__xp_capabilities__["allow_dask_compute"] is False
 
+# Geometry / manipulation operators: Sum, Transpose, Symmetrize, Roll, Flip, Pad
+from pylops.basicoperators import Flip, Pad, Roll, Sum, Symmetrize, Transpose
+
+xg = xp.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], dtype=xp.float64)
+S = Sum(dims=(2, 3), axis=1, dtype=np.float64)
+yg = S @ xg
+xpt.assert_close(yg, xp.asarray([6.0, 15.0], dtype=xp.float64), xp=xp)
+xpt.assert_close(
+    S.H @ yg,
+    xp.asarray([[6.0, 6.0, 6.0], [15.0, 15.0, 15.0]], dtype=xp.float64),
+    xp=xp,
+)
+
+T_op = Transpose(dims=(2, 3), axes=(1, 0), dtype=np.float64)
+xpt.assert_close(T_op @ xg, xg.T, xp=xp)
+xpt.assert_close(T_op.H @ xg.T, xg, xp=xp)
+
+Sym = Symmetrize(dims=(4,), dtype=np.float64)
+xsym = xp.asarray([1.0, 2.0, 3.0, 4.0], dtype=xp.float64)
+ysym = Sym @ xsym
+xpt.assert_close(
+    ysym, xp.asarray([4.0, 3.0, 2.0, 1.0, 2.0, 3.0, 4.0], dtype=xp.float64), xp=xp
+)
+xpt.assert_close(Sym.H @ ysym, xp.asarray([1.0, 4.0, 6.0, 8.0], dtype=xp.float64), xp=xp)
+
+Rl = Roll(dims=(4,), shift=1, dtype=np.float64)
+xpt.assert_close(Rl @ xsym, xp.asarray([4.0, 1.0, 2.0, 3.0], dtype=xp.float64), xp=xp)
+xpt.assert_close(Rl.H @ (Rl @ xsym), xsym, xp=xp)
+
+Fl = Flip(dims=(4,), dtype=np.float64)
+xpt.assert_close(Fl @ xsym, xp.asarray([4.0, 3.0, 2.0, 1.0], dtype=xp.float64), xp=xp)
+xpt.assert_close(Fl.H @ (Fl @ xsym), xsym, xp=xp)
+
+Pd = Pad(dims=(2, 3), pad=((1, 0), (0, 2)), dtype=np.float64)
+ypd = Pd @ xg
+assert ypd.shape == (3, 5)
+xpt.assert_close(Pd.H @ ypd, xg, xp=xp)
+
+for op_cls in (Sum, Transpose, Symmetrize, Roll, Flip, Pad):
+    assert op_cls.__xp_capabilities__["np_only"] is False
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False

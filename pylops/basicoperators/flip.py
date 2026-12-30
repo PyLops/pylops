@@ -1,14 +1,18 @@
 __all__ = ["Flip"]
 
 
+from typing import Any
+
 import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
+from pylops.utils.backend import array_namespace, xp_capabilities
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
+@xp_capabilities()
 class Flip(LinearOperator):
     r"""Flip along an axis.
 
@@ -68,9 +72,8 @@ class Flip(LinearOperator):
         self.axis = axis
 
     @reshaped(swapaxis=True)
-    def _matvec(self, x: NDArray) -> NDArray:
-        y = np.flip(x, axis=-1)
-        return y
+    def _matvec(self, x: ArrayProtocol) -> Any:
+        return array_namespace(x).flip(x, axis=-1)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: ArrayProtocol) -> Any:
         return self._matvec(x)
