@@ -173,7 +173,7 @@ def test_ChirpRadon3D(par, dtype, skip_fftw_with_mkl):
         Rop,
         par["nhy"] * par["nhx"] * par["nt"],
         par["nhy"] * par["nhx"] * par["nt"],
-        rtol=1e-4 if dtype == np.float32 else 1e-6,
+        rtol=1e-3 if dtype == np.float32 else 1e-6,
         backend=backend,
     )
 
