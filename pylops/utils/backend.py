@@ -3,8 +3,11 @@ __all__ = [
     "get_module_name",
     "get_array_module",
     "array_namespace",
+    "array_copy",
+    "array_concat",
     "array_swapaxes",
     "array_vdot",
+    "array_vector_norm",
     "supports_preallocate",
     "xp_float_to_complex",
     "xp_capabilities",
@@ -40,7 +43,7 @@ __all__ = [
     "randn",
 ]
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from types import ModuleType
 from typing import Any, TypeVar
 
@@ -174,6 +177,28 @@ def array_vdot(a: ArrayProtocol, b: ArrayProtocol) -> Any:
     return xp.sum(a * xp.conj(b))
 
 
+def array_copy(x: ArrayProtocol) -> Any:
+    """Return a copy of ``x`` across NumPy, CuPy, JAX, and Array API backends."""
+    if deps.array_api_enabled:
+        return array_namespace(x).asarray(x, copy=True)
+    return x.copy()  # type: ignore[attr-defined]
+
+
+def array_concat(arrays: Sequence[ArrayProtocol], axis: int = 0) -> Any:
+    """Concatenate ``arrays`` along ``axis`` across NumPy, CuPy, JAX, and Array API backends."""
+    if deps.array_api_enabled:
+        return array_namespace(*arrays).concat(arrays, axis=axis)
+    return get_array_module(arrays[0]).concatenate(arrays, axis=axis)
+
+
+def array_vector_norm(x: ArrayProtocol, ord: int | float = 2) -> Any:
+    """Compute vector norm of ``x`` across NumPy, CuPy, JAX, and Array API backends."""
+    if deps.array_api_enabled:
+        return array_namespace(x).linalg.vector_norm(x, ord=ord)
+    ncp = get_array_module(x)
+    return ncp.linalg.norm(x) if ord == 2 else ncp.linalg.norm(x, ord=ord)
+
+
 def supports_preallocate(x: ArrayProtocol) -> bool:
     """Return ``True`` if ``x`` supports in-place ``out=`` preallocation."""
     if deps.array_api_enabled:
@@ -189,6 +214,7 @@ def xp_float_to_complex(dtype: DTypeLike, xp: ModuleType | None = None) -> Any:
 
 
 _CapT = TypeVar("_CapT")
+_XP_CAPABILITIES_ATTR = "__xp_capabilities__"
 
 
 def xp_capabilities(
@@ -220,7 +246,7 @@ def xp_capabilities(
     }
 
     def decorator(obj: _CapT) -> _CapT:
-        obj.__xp_capabilities__ = capabilities  # type: ignore[attr-defined]
+        setattr(obj, _XP_CAPABILITIES_ATTR, capabilities)
         return obj
 
     return decorator

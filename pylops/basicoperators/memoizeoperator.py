@@ -2,7 +2,7 @@ __all__ = ["MemoizeOperator"]
 
 
 from pylops import LinearOperator
-from pylops.utils.backend import array_namespace, xp_capabilities
+from pylops.utils.backend import array_copy, array_namespace, xp_capabilities
 from pylops.utils.typing import ArrayProtocol
 
 
@@ -63,7 +63,7 @@ class MemoizeOperator(LinearOperator):
             del self._store_is_adjoint[0]
         y = self.Op._matvec(x)
         self.neval += 1
-        self.store.append((xp.asarray(x, copy=True), xp.asarray(y, copy=True)))
+        self.store.append((array_copy(x), array_copy(y)))
         self._store_is_adjoint.append(False)
         return y
 
@@ -79,6 +79,6 @@ class MemoizeOperator(LinearOperator):
             del self._store_is_adjoint[0]
         x = self.Op._rmatvec(y)
         self.neval += 1
-        self.store.append((xp.asarray(x, copy=True), xp.asarray(y, copy=True)))
+        self.store.append((array_copy(x), array_copy(y)))
         self._store_is_adjoint.append(True)
         return x

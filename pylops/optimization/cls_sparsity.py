@@ -25,7 +25,10 @@ from pylops.optimization.eigs import power_iteration
 from pylops.optimization.leastsquares import regularized_inversion
 from pylops.utils import deps
 from pylops.utils.backend import (
+    array_concat,
+    array_copy,
     array_namespace,
+    array_vector_norm,
     get_array_module,
     get_module_name,
     get_real_dtype,
@@ -518,7 +521,7 @@ class IRLS(Solver):
             # augment Op and y
             self.Op = VStack([self.Op, epsI * Identity(self.Op.shape[1])])
             self.epsI = 0.0  # as epsI is added to the augmented system already
-            self.y = self.ncp.concat(
+            self.y = array_concat(
                 [self.y, self.ncp.zeros(self.Op.shape[1], dtype=self.y.dtype)]
             )
         else:
@@ -534,7 +537,7 @@ class IRLS(Solver):
 
         # create variables to track the residual norm and iterations
         self.cost = [
-            float(self.ncp.linalg.vector_norm(self.y)),
+            float(array_vector_norm(self.y)),
         ]
         self.iiter = 0
 
@@ -717,7 +720,7 @@ class IRLS(Solver):
             self.r: NDArray = self.y - self.Op.matvec(x)
         else:
             self.ncp.subtract(self.y, self.Op.matvec(x), out=self.r)
-        self.rnorm = self.ncp.linalg.vector_norm(self.r)
+        self.rnorm = array_vector_norm(self.r)
 
         self.iiter += 1
         self.cost.append(float(self.rnorm))
@@ -770,15 +773,12 @@ class IRLS(Solver):
         """
         nouter = nouter if self.nouter is None else self.nouter
         if x is not None:
-            self.x0 = self.ncp.asarray(x, copy=True)
+            self.x0 = array_copy(x)
             self.y = self.y - self.Op.matvec(x)
 
         # choose xold to ensure tolerance test is passed initially
-        xold = self.ncp.asarray(x, copy=True) + np.inf
-        while (
-            self.iiter < nouter
-            and self.ncp.linalg.vector_norm(x - xold) >= self.tolIRLS
-        ):
+        xold = array_copy(x) + np.inf
+        while self.iiter < nouter and array_vector_norm(x - xold) >= self.tolIRLS:
             showstep = (
                 True
                 if show
@@ -789,7 +789,7 @@ class IRLS(Solver):
                 )
                 else False
             )
-            xold = self.ncp.asarray(x, copy=True)
+            xold = array_copy(x)
             x = self.step(x, engine, showstep, **kwargs_solver)
             self.callback(x)
             # check if any callback has raised a stop flag
@@ -1162,13 +1162,13 @@ class OMP(Solver):
             for icol in range(ncols):
                 unit = self.ncp.zeros(ncols, dtype=unit_dtype)
                 unit = inplace_set(self.ncp.asarray(1, dtype=unit_dtype), unit, icol)
-                norms.append(self.ncp.linalg.vector_norm(self.Opbasis.matvec(unit)))
+                norms.append(array_vector_norm(self.Opbasis.matvec(unit)))
             self.norms = self.ncp.asarray(norms)
 
         # create variables to track the residual norm and iterations
-        self.res = self.ncp.asarray(self.y, copy=True)
+        self.res = array_copy(self.y)
         self.cost = [
-            float(self.ncp.linalg.vector_norm(self.res)),
+            float(array_vector_norm(self.res)),
         ]
         self.iiter = 0
 
@@ -1303,7 +1303,7 @@ class OMP(Solver):
                 self.ncp.subtract(self.res, self.y, out=self.res)
 
         self.iiter += 1
-        self.cost.append(float(self.ncp.linalg.vector_norm(self.res)))
+        self.cost.append(float(array_vector_norm(self.res)))
         if show:
             self._print_step(x)
         return x, cols
@@ -1962,7 +1962,7 @@ class ISTA(Solver):
                 msg = "Operator and input vector have different shapes"
                 raise ValueError(msg)
             else:
-                x = self.ncp.asarray(x0, copy=True)
+                x = array_copy(x0)
 
         # initialize other internal variables
         if self.preallocate:
@@ -2048,7 +2048,7 @@ class ISTA(Solver):
         if self.preallocate:
             self.xold[:] = x[:]
         else:
-            xold = self.ncp.asarray(x, copy=True)
+            xold = array_copy(x)
 
         # compute residual
         if not self.preallocate:
@@ -2057,9 +2057,7 @@ class ISTA(Solver):
             self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
 
         if self.monitorres:
-            self.normres = self.ncp.linalg.vector_norm(
-                self.res if self.preallocate else res
-            )
+            self.normres = array_vector_norm(self.res if self.preallocate else res)
             if self.normres > self.normresold:
                 msg = (
                     f"ISTA stopped at iteration {self.iiter} due to "
@@ -2116,24 +2114,21 @@ class ISTA(Solver):
 
         # compute model update norm
         if not self.preallocate:
-            xupdate = self.ncp.linalg.vector_norm(x - xold)
+            xupdate = array_vector_norm(x - xold)
         else:
             self.ncp.subtract(
                 x,
                 self.xold,
                 out=self.xold,
             )
-            xupdate = self.ncp.linalg.vector_norm(self.xold)
+            xupdate = array_vector_norm(self.xold)
 
         # compute cost functions
         if not self.preallocate:
             res = self.y - self.Opmatvec(x)
         else:
             self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
-        costdata = (
-            0.5
-            * self.ncp.linalg.vector_norm(self.res if self.preallocate else res) ** 2
-        )
+        costdata = 0.5 * array_vector_norm(self.res if self.preallocate else res) ** 2
         costreg = self._regularization_cost(x_thresh)
         self.cost.append(float(costdata + costreg))
 
@@ -2526,7 +2521,7 @@ class FISTA(ISTA):
         if self.preallocate:
             self.xold[:] = x[:]
         else:
-            xold = self.ncp.asarray(x, copy=True)
+            xold = array_copy(x)
 
         # compute residual
         if not self.preallocate:
@@ -2535,9 +2530,7 @@ class FISTA(ISTA):
             self.ncp.subtract(self.y, self.Opmatvec(z), out=self.res)
 
         if self.monitorres:
-            self.normres = self.ncp.linalg.vector_norm(
-                self.res if self.preallocate else res
-            )
+            self.normres = array_vector_norm(self.res if self.preallocate else res)
             if self.normres > self.normresold:
                 msg = (
                     f"FISTA stopped at iteration {self.iiter} due to "
@@ -2606,21 +2599,18 @@ class FISTA(ISTA):
 
         # check model update
         if not self.preallocate:
-            xupdate = self.ncp.linalg.vector_norm(x - xold)
+            xupdate = array_vector_norm(x - xold)
         else:
             # note that x - xold has been already computed as part of the
             # intermediate calculation of x in model update step
-            xupdate = self.ncp.linalg.vector_norm(self.xold)
+            xupdate = array_vector_norm(self.xold)
 
         # cost functions
         if not self.preallocate:
             res = self.y - self.Opmatvec(x)
         else:
             self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
-        costdata = (
-            0.5
-            * self.ncp.linalg.vector_norm(self.res if self.preallocate else res) ** 2
-        )
+        costdata = 0.5 * array_vector_norm(self.res if self.preallocate else res) ** 2
         costreg = self._regularization_cost(x_thresh)
         self.cost.append(float(costdata + costreg))
 
@@ -2658,7 +2648,7 @@ class FISTA(ISTA):
             Estimated model of size :math:`[M \times 1]`
 
         """
-        z = self.ncp.asarray(x, copy=True)
+        z = array_copy(x)
         xupdate = np.inf
         niter = self.niter if niter is None else niter
         if niter is None:
@@ -3444,22 +3434,20 @@ class SplitBregman(Solver):
 
         # compute residual norms
         self.costdata = (
-            self.mu / 2.0 * self.ncp.linalg.vector_norm(self.y - self.Op.matvec(x)) ** 2
+            self.mu / 2.0 * array_vector_norm(self.y - self.Op.matvec(x)) ** 2
         )
         self.costregL2 = (
             0
             if self.RegsL2 is None
             else [
-                epsRL2
-                / 2.0
-                * self.ncp.linalg.vector_norm(dataregL2 - RegL2.matvec(x)) ** 2
+                epsRL2 / 2.0 * array_vector_norm(dataregL2 - RegL2.matvec(x)) ** 2
                 for epsRL2, RegL2, dataregL2 in zip(
                     self.epsRL2s, self.RegsL2, self.dataregsL2, strict=True
                 )
             ]
         )
         self.costregL1 = [
-            epsRL1**2 * self.ncp.linalg.vector_norm(RegL1.matvec(x), ord=1)
+            epsRL1**2 * array_vector_norm(RegL1.matvec(x), ord=1)
             for epsRL1, RegL1 in zip(self.epsRL1s, self.RegsL1, strict=True)
         ]
         reg_l2_sum = (
@@ -3519,7 +3507,7 @@ class SplitBregman(Solver):
         """
         xupdate = np.inf
         while xupdate > self.tol and self.iiter < self.niter_outer:
-            xold = self.ncp.asarray(x, copy=True)
+            xold = array_copy(x)
             showstep = (
                 True
                 if show
@@ -3531,7 +3519,7 @@ class SplitBregman(Solver):
                 else False
             )
             x = self.step(x, engine, showstep, show_inner, **kwargs_lsqr)
-            xupdate = self.ncp.linalg.vector_norm(x - xold)
+            xupdate = array_vector_norm(x - xold)
             self.callback(x)
             # check if any callback has raised a stop flag
             stop = _callback_stop(self.callbacks)

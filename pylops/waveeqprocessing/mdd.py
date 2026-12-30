@@ -15,6 +15,7 @@ from pylops.optimization.leastsquares import preconditioned_inversion
 from pylops.signalprocessing import FFT, Fredholm1
 from pylops.utils import dottest as Dottest
 from pylops.utils.backend import (
+    array_concat,
     get_array_module,
     get_fftconvolve,
     get_module_name,
@@ -436,8 +437,8 @@ def MDD(
 
     # Add negative part to data and model
     if twosided and add_negative:
-        G = ncp.concatenate((ncp.zeros((ns, nr, nt - 1), dtype=G.dtype), G), axis=-1)
-        d = ncp.concatenate(
+        G = array_concat((ncp.zeros((ns, nr, nt - 1), dtype=G.dtype), G), axis=-1)
+        d = array_concat(
             (ncp.zeros((*d.shape[:-1], nt - 1), dtype=d.dtype), d), axis=-1
         )
     # Bring kernel to frequency domain

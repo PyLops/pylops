@@ -5,7 +5,12 @@ import numpy as np
 
 from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils import deps
-from pylops.utils.backend import get_array_module, inplace_set, xp_capabilities
+from pylops.utils.backend import (
+    array_copy,
+    get_array_module,
+    inplace_set,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
@@ -198,7 +203,7 @@ class Identity(OrthogonalOperator):
     def _matvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         if not self.inplace:
-            x = ncp.asarray(x, copy=True)
+            x = array_copy(x)
         if self.mode == "same":
             y = x
         elif self.mode == "model":
@@ -213,7 +218,7 @@ class Identity(OrthogonalOperator):
     def _rmatvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         if not self.inplace:
-            x = ncp.asarray(x, copy=True)
+            x = array_copy(x)
         if self.mode == "same":
             y = x
         elif self.mode == "model":

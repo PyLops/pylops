@@ -16,6 +16,7 @@ from pylops import Block, BlockDiag, Diagonal, Identity, LinearOperator
 from pylops.signalprocessing import FFT2D, FFTND
 from pylops.utils import dottest as Dottest
 from pylops.utils.backend import (
+    array_concat,
     get_array_module,
     get_module,
     get_module_name,
@@ -888,7 +889,7 @@ def WavefieldDecomposition(
         pdown = (p + vz_obl) / 2
 
     elif kind == "inverse":
-        d = ncp.concatenate((p.ravel(), scaling * vz.ravel()))
+        d = array_concat((p.ravel(), scaling * vz.ravel()))
         UDop = composition(
             nt,
             nr,

@@ -9,6 +9,7 @@ import numpy.ma as np_ma
 from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import (
+    array_copy,
     get_array_module,
     get_module_name,
     get_normalize_axis_index,
@@ -171,7 +172,7 @@ class Restriction(OrthogonalOperator):
     def _matvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         if not self.inplace:
-            x = x.copy()
+            x = array_copy(x)
         x = ncp.reshape(x, self.dims)
         y = ncp.take(x, self.iava, axis=self.axis)
         y = y.ravel()
@@ -180,7 +181,7 @@ class Restriction(OrthogonalOperator):
     def _rmatvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         if not self.inplace:
-            x = x.copy()
+            x = array_copy(x)
         x = ncp.reshape(x, self.dimsd)
         indices = tuple(
             self.iava if ax == self.axis else slice(None) for ax in range(x.ndim)

@@ -9,6 +9,7 @@ from pylops import LinearOperator
 from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import (
+    array_copy,
     array_swapaxes,
     get_array_module,
     inplace_add,
@@ -121,10 +122,6 @@ class Symmetrize(LinearOperator):
     @reshaped(swapaxis=True)
     def _rmatvec(self, x: ArrayProtocol) -> Any:
         ncp = get_array_module(x)
-        y = ncp.asarray(x[..., self.nsym - 1 :], copy=True)  # type: ignore[index]
-        y = inplace_add(
-            ncp.flip(x[..., : self.nsym - 1], axis=-1),  # type: ignore[index]
-            y,
-            self._slice1,
-        )
+        y = array_copy(x[..., self.nsym - 1 :])
+        y = inplace_add(ncp.flip(x[..., : self.nsym - 1], axis=-1), y, self._slice1)
         return y

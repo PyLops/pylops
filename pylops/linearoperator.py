@@ -31,6 +31,7 @@ from pylops.optimization.eigs import power_iteration
 from pylops.utils import deps
 from pylops.utils._internal import _get_dtype
 from pylops.utils.backend import (
+    array_copy,
     array_namespace,
     get_array_module,
     get_eigsh,
@@ -1893,7 +1894,7 @@ class _PowerLinearOperator(LinearOperator):
         self.args = (A, p)
 
     def _power(self, fun: Callable, x: NDArray, **kwargs) -> ArrayProtocol:
-        res: ArrayProtocol = array_namespace(x).asarray(x, copy=True)
+        res: ArrayProtocol = array_copy(x)
         for _ in range(self.args[1]):
             res = fun(res, **kwargs)
         return res

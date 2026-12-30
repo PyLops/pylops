@@ -16,7 +16,12 @@ from pylops.basicoperators import Diagonal, VStack
 from pylops.optimization.basesolver import Solver, _units
 from pylops.optimization.basic import cg, cgls
 from pylops.utils import deps
-from pylops.utils.backend import get_array_module, xp_capabilities
+from pylops.utils.backend import (
+    array_concat,
+    array_copy,
+    get_array_module,
+    xp_capabilities,
+)
 from pylops.utils.typing import NDArray, Tmemunit, Tsolverengine
 
 if TYPE_CHECKING:
@@ -673,7 +678,7 @@ class RegularizedInversion(Solver):
                 self.RegOp = RegularizedOperator(self.Op, Regs, epsRs=self.epsRs)
 
         # augmented data
-        y_copy = self.ncp.asarray(self.y, copy=True)
+        y_copy = array_copy(self.y)
         if Weight is not None:
             self.datatot: NDArray = Weight.matvec(y_copy)
         else:
@@ -682,7 +687,7 @@ class RegularizedInversion(Solver):
         # augmented operator
         if self.epsRs is not None and self.dataregs is not None:
             for epsR, datareg in zip(self.epsRs, self.dataregs, strict=True):
-                self.datatot = self.ncp.concat((self.datatot, epsR * datareg))
+                self.datatot = array_concat((self.datatot, epsR * datareg))
 
         # print setup
         if show:
