@@ -77,6 +77,9 @@ Changelog
   correct ones.
 * Fixed `pylops.signalprocessing.NonStationaryFilters1D` to raise a `ValueError` when
   `inp` is not a 1d array
+* Fixed scaling of `pylops.signalprocessing.FFT2D` with `norm="none"` and `norm="1/n"`
+  for `engine="scipy"` and `engine="mkl_fft"`, and its adjoint for `engine="scipy"` when
+  `nffts` is smaller than `dims`
 
 # 2.9.0
 * Added `lambdaRL1s` and `kwargs_solver` to `pylops.optimization.cls_sparsity.SplitBregman`
