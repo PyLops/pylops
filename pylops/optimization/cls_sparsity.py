@@ -768,6 +768,8 @@ class IRLS(Solver):
         if x is not None:
             self.x0 = array_copy(x)
             self.y = self.y - self.Op.matvec(x)
+        else:
+            x = array_zeros(self.y, int(self.Op.shape[1]))
 
         # choose xold to ensure tolerance test is passed initially
         xold = array_copy(x) + np.inf

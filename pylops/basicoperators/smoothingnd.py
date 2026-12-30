@@ -87,12 +87,9 @@ class SmoothingND(ConvolveND):
         dtype: DTypeLike = "float64",
         name: str = "S",
     ):
-        nsmooth = list(nsmooth)
-        for i in range(len(nsmooth)):
-            if nsmooth[i] % 2 == 0:
-                nsmooth[i] += 1
-        h = np.ones(nsmooth, dtype=dtype) / float(np.prod(nsmooth))
-        offset = [(nsm - 1) // 2 for nsm in nsmooth]
+        nsmooth_list = [int(n) + (1 if int(n) % 2 == 0 else 0) for n in nsmooth]
+        h = np.ones(nsmooth_list, dtype=dtype) / float(np.prod(nsmooth_list))
+        offset = [(nsm - 1) // 2 for nsm in nsmooth_list]
         super().__init__(
             dims=dims, h=h, offset=offset, axes=axes, dtype=dtype, name=name
         )

@@ -192,11 +192,12 @@ class Identity(OrthogonalOperator):
         self.inplace = inplace
         # real identity is orthogonal, padding (N>M) is an isometry,
         # and truncation (N<M) is a coisometry
-        self.ortkind = {
-            "same": "full",
-            "data": "isometry",
-            "model": "coisometry",
-        }[self.mode]
+        if self.mode == "same":
+            self.ortkind = "full"
+        elif self.mode == "data":
+            self.ortkind = "isometry"
+        else:
+            self.ortkind = "coisometry"
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:

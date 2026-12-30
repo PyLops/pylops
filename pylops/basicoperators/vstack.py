@@ -1,6 +1,7 @@
 __all__ = ["VStack"]
 
 from collections.abc import Sequence
+from multiprocessing.pool import Pool
 
 import numpy as np
 from scipy.sparse.linalg._interface import (
@@ -235,6 +236,7 @@ class VStack(MultiOperator):
         return y
 
     def _matvec_multiproc(self, x: NDArray) -> NDArray:
+        assert isinstance(self.pool, Pool)
         ys = self.pool.starmap(
             _matvec_rmatvec_map,
             [(oper._matvec, x) for iop, oper in enumerate(self.ops)],
@@ -243,6 +245,7 @@ class VStack(MultiOperator):
         return y
 
     def _rmatvec_multiproc(self, x: NDArray) -> NDArray:
+        assert isinstance(self.pool, Pool)
         ys = self.pool.starmap(
             _matvec_rmatvec_map,
             [
@@ -254,6 +257,7 @@ class VStack(MultiOperator):
         return y
 
     def _matvec_multithread(self, x: NDArray) -> NDArray:
+        assert self.pool is not None
         ys = list(
             self.pool.map(
                 lambda args: _matvec_rmatvec_map(*args),
@@ -264,6 +268,7 @@ class VStack(MultiOperator):
         return y
 
     def _rmatvec_multithread(self, x: NDArray) -> NDArray:
+        assert self.pool is not None
         y = np.zeros(self.mops, dtype=self.dtype)
         list(
             self.pool.map(

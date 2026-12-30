@@ -141,7 +141,6 @@ class SecondDerivative(LinearOperator):
     @reshaped(swapaxis=True)
     def _matvec_forward(self, x: NDArray) -> NDArray:
         y = array_zeros(x, dtype=self.dtype)
-        # y[..., :-2] = x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2]
         y = inplace_set(
             x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2], y, self._slice[None][-2]
         )
@@ -150,25 +149,19 @@ class SecondDerivative(LinearOperator):
     @reshaped(swapaxis=True)
     def _rmatvec_forward(self, x: NDArray) -> NDArray:
         y = array_zeros(x, dtype=self.dtype)
-        # y[..., :-2] += x[..., :-2]
         y = inplace_add(x[..., :-2], y, self._slice[None][-2])
-        # y[..., 1:-1] -= 2 * x[..., :-2]
         y = inplace_add(-2 * x[..., :-2], y, self._slice[1][-1])
-        # y[..., 2:] += x[..., :-2]
         y = inplace_add(x[..., :-2], y, self._slice[2][None])
         return y / self.sampling**2
 
     @reshaped(swapaxis=True)
     def _matvec_centered(self, x: NDArray) -> NDArray:
         y = array_zeros(x, dtype=self.dtype)
-        # y[..., 1:-1] = x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2]
         y = inplace_set(
             x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2], y, self._slice[1][-1]
         )
         if self.edge:
-            # y[..., 0] = x[..., 0] - 2 * x[..., 1] + x[..., 2]
             y = inplace_set(x[..., 0] - 2 * x[..., 1] + x[..., 2], y, self._sample[0])
-            # y[..., -1] = x[..., -3] - 2 * x[..., -2] + x[..., -1]
             y = inplace_set(
                 x[..., -3] - 2 * x[..., -2] + x[..., -1], y, self._sample[-1]
             )
@@ -177,31 +170,21 @@ class SecondDerivative(LinearOperator):
     @reshaped(swapaxis=True)
     def _rmatvec_centered(self, x: NDArray) -> NDArray:
         y = array_zeros(x, dtype=self.dtype)
-        # y[..., :-2] += x[..., 1:-1]
         y = inplace_add(x[..., 1:-1], y, self._slice[None][-2])
-        # y[..., 1:-1] -= 2 * x[..., 1:-1]
         y = inplace_add(-2 * x[..., 1:-1], y, self._slice[1][-1])
-        # y[..., 2:] += x[..., 1:-1]
         y = inplace_add(x[..., 1:-1], y, self._slice[2][None])
         if self.edge:
-            # y[..., 0] += x[..., 0]
             y = inplace_add(x[..., 0], y, self._sample[0])
-            # y[..., 1] -= 2 * x[..., 0]
             y = inplace_add(-2 * x[..., 0], y, self._sample[1])
-            # y[..., 2] += x[..., 0]
             y = inplace_add(x[..., 0], y, self._sample[2])
-            # y[..., -3] += x[..., -1]
             y = inplace_add(x[..., -1], y, self._sample[-3])
-            # y[..., -2] -= 2 * x[..., -1]
             y = inplace_add(-2 * x[..., -1], y, self._sample[-2])
-            # y[..., -1] += x[..., -1]
             y = inplace_add(x[..., -1], y, self._sample[-1])
         return y / self.sampling**2
 
     @reshaped(swapaxis=True)
     def _matvec_backward(self, x: NDArray) -> NDArray:
         y = array_zeros(x, dtype=self.dtype)
-        # y[..., 2:] = x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2]
         y = inplace_set(
             x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2], y, self._slice[2][None]
         )
@@ -210,10 +193,7 @@ class SecondDerivative(LinearOperator):
     @reshaped(swapaxis=True)
     def _rmatvec_backward(self, x: NDArray) -> NDArray:
         y = array_zeros(x, dtype=self.dtype)
-        # y[..., :-2] += x[..., 2:]
         y = inplace_add(x[..., 2:], y, self._slice[None][-2])
-        # y[..., 1:-1] -= 2 * x[..., 2:]
         y = inplace_add(-2 * x[..., 2:], y, self._slice[1][-1])
-        # y[..., 2:] += x[..., 2:]
         y = inplace_add(x[..., 2:], y, self._slice[2][None])
         return y / self.sampling**2

@@ -2,6 +2,7 @@ __all__ = ["BlockDiag"]
 
 from collections.abc import Sequence
 from functools import reduce
+from multiprocessing.pool import Pool
 
 import numpy as np
 from scipy.sparse.linalg._interface import (
@@ -255,6 +256,7 @@ class BlockDiag(MultiOperator, OrthogonalOperator):
         return y
 
     def _matvec_multiproc(self, x: NDArray) -> NDArray:
+        assert isinstance(self.pool, Pool)
         ys = self.pool.starmap(
             _matvec_rmatvec_map,
             [
@@ -266,6 +268,7 @@ class BlockDiag(MultiOperator, OrthogonalOperator):
         return y
 
     def _rmatvec_multiproc(self, x: NDArray) -> NDArray:
+        assert isinstance(self.pool, Pool)
         ys = self.pool.starmap(
             _matvec_rmatvec_map,
             [
@@ -277,6 +280,7 @@ class BlockDiag(MultiOperator, OrthogonalOperator):
         return y
 
     def _matvec_multithread(self, x: NDArray) -> NDArray:
+        assert self.pool is not None
         ys = list(
             self.pool.map(
                 lambda args: _matvec_rmatvec_map(*args),
@@ -290,6 +294,7 @@ class BlockDiag(MultiOperator, OrthogonalOperator):
         return y
 
     def _rmatvec_multithread(self, x: NDArray) -> NDArray:
+        assert self.pool is not None
         ys = list(
             self.pool.map(
                 lambda args: _matvec_rmatvec_map(*args),
