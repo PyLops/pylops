@@ -487,6 +487,31 @@ for real in (False, True):
         xp=xp,
     )
 
+# Fredholm1, Shift, Bilinear, Interp
+from pylops.signalprocessing import Bilinear, Fredholm1, Interp, Shift
+
+G_np = np.arange(1, 2 * 3 * 4 + 1, dtype=np.float64).reshape(2, 3, 4)
+G_xp = xp.asarray(G_np)
+x_fr = xp.asarray(np.arange(1, 2 * 4 * 2 + 1, dtype=np.float64))
+for saveGt in (True, False):
+    Frop = Fredholm1(G_xp, nz=2, saveGt=saveGt, usematmul=True, dtype="float64")
+    y_fr = Frop @ x_fr
+    xpt.assert_close(
+        y_fr,
+        xp.asarray(Fredholm1(G_np, nz=2, saveGt=saveGt, usematmul=True) @ np.arange(1, 2 * 4 * 2 + 1, dtype=np.float64)),
+        xp=xp,
+    )
+    xpt.assert_close(
+        Frop.H @ y_fr,
+        xp.asarray(Fredholm1(G_np, nz=2, saveGt=saveGt, usematmul=True).H @ (Fredholm1(G_np, nz=2, saveGt=saveGt, usematmul=True) @ np.arange(1, 2 * 4 * 2 + 1, dtype=np.float64))),
+        xp=xp,
+    )
+
+assert Fredholm1.__xp_capabilities__["np_only"] is False
+assert Shift.__xp_capabilities__["np_only"] is False
+assert [b for b, _ in Bilinear.__xp_capabilities__["skip_backends"]] == ["array_api_strict"]
+assert [b for b, _ in Interp.__xp_capabilities__["skip_backends"]] == ["array_api_strict"]
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False

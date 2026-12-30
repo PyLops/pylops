@@ -3,11 +3,20 @@ __all__ = ["Fredholm1"]
 import numpy as np
 
 from pylops import LinearOperator
-from pylops.utils.backend import get_array_module, inplace_set
+from pylops.utils import deps
+from pylops.utils.backend import (
+    array_namespace,
+    get_array_module,
+    inplace_set,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, NDArray
+from pylops.utils.typing import ArrayProtocol, DTypeLike, NDArray
 
 
+@xp_capabilities(
+    reason="Array API supported with usematmul=True; usematmul=False uses a Python loop with inplace_set"
+)
 class Fredholm1(LinearOperator):
     r"""Fredholm integral of first kind.
 
@@ -117,46 +126,52 @@ class Fredholm1(LinearOperator):
 
         self.G = G
         if saveGt:
-            self.GT = G.transpose((0, 2, 1)).conj()
+            if deps.array_api_enabled:
+                xp = array_namespace(G)
+                self.GT = xp.conj(xp.permute_dims(G, (0, 2, 1)))
+            else:
+                self.GT = G.transpose((0, 2, 1)).conj()
         self.usematmul = usematmul
 
     @reshaped
-    def _matvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        x = x.squeeze()
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
+        xp = array_namespace(x)
         if self.usematmul:
-            if self.nz == 1:
-                x = x[..., ncp.newaxis]
-            y = ncp.matmul(self.G, x)
-        else:
-            y = ncp.squeeze(ncp.zeros((self.nsl, self.nx, self.nz), dtype=self.dtype))
-            for isl in range(self.nsl):
-                y = inplace_set(ncp.dot(self.G[isl], x[isl]), y, isl)
+            return xp.matmul(self.G, x)
+        ncp = get_array_module(x)
+        x_s = xp.reshape(x, (self.nsl, self.ny)) if self.nz == 1 else x
+        dtype = x.dtype if deps.array_api_enabled else self.dtype
+        out_shape = (
+            (self.nsl, self.nx) if self.nz == 1 else (self.nsl, self.nx, self.nz)
+        )
+        y = ncp.zeros(out_shape, dtype=dtype)
+        for isl in range(self.nsl):
+            y = inplace_set(xp.matmul(self.G[isl], x_s[isl]), y, isl)
         return y
 
     @reshaped
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        x = x.squeeze()
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+        xp = array_namespace(x)
         if self.usematmul:
-            if self.nz == 1:
-                x = x[..., ncp.newaxis]
             if hasattr(self, "GT"):
-                y = ncp.matmul(self.GT, x)
+                y = xp.matmul(self.GT, x)
             else:
-                y = (
-                    ncp.matmul(x.transpose(0, 2, 1).conj(), self.G)
-                    .transpose(0, 2, 1)
-                    .conj()
-                )
+                xh = xp.conj(xp.permute_dims(x, (0, 2, 1)))
+                y = xp.conj(xp.permute_dims(xp.matmul(xh, self.G), (0, 2, 1)))
+            return xp.reshape(y, (-1,))
+        ncp = get_array_module(x)
+        x_s = xp.reshape(x, (self.nsl, self.nx)) if self.nz == 1 else x
+        dtype = x.dtype if deps.array_api_enabled else self.dtype
+        out_shape = (
+            (self.nsl, self.ny) if self.nz == 1 else (self.nsl, self.ny, self.nz)
+        )
+        y = ncp.zeros(out_shape, dtype=dtype)
+        if hasattr(self, "GT"):
+            for isl in range(self.nsl):
+                y = inplace_set(xp.matmul(self.GT[isl], x_s[isl]), y, isl)
         else:
-            y = ncp.squeeze(ncp.zeros((self.nsl, self.ny, self.nz), dtype=self.dtype))
-            if hasattr(self, "GT"):
-                for isl in range(self.nsl):
-                    y = inplace_set(ncp.dot(self.GT[isl], x[isl]), y, isl)
-            else:
-                for isl in range(self.nsl):
-                    y = inplace_set(
-                        ncp.dot(x[isl].T.conj(), self.G[isl]).T.conj(), y, isl
-                    )
-        return y.ravel()
+            for isl in range(self.nsl):
+                y = inplace_set(
+                    xp.conj(xp.matmul(xp.conj(x_s[isl].T), self.G[isl]).T), y, isl
+                )
+        return xp.reshape(y, (-1,))

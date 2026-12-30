@@ -12,7 +12,7 @@ from pylops.signalprocessing._interp_utils import (
 )
 from pylops.signalprocessing.interpspline import InterpCubicSpline
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module, get_csr_matrix
+from pylops.utils.backend import get_array_module, get_csr_matrix, xp_capabilities
 from pylops.utils.typing import DTypeLike, InputDimsLike, IntNDArray, SamplingLike
 
 
@@ -106,6 +106,15 @@ def _sincinterp(
     return Op, dims, dimsd
 
 
+@xp_capabilities(
+    skip_backends=(
+        (
+            "array_api_strict",
+            "linear/nearest use Restriction scatter; sinc uses np.sinc/np.tile",
+        ),
+    ),
+    reason="delegates to Restriction/Diagonal/MatrixMult/InterpCubicSpline",
+)
 def Interp(
     dims: int | InputDimsLike,
     iava: SamplingLike,
