@@ -18,7 +18,7 @@ from pylops.utils.backend import (
 )
 from pylops.utils.typing import (
     ArrayNamespace,
-    ArrayProtocol,
+    ArrayT,
     DTypeLike,
     InputDimsLike,
     NDArray,
@@ -32,9 +32,7 @@ class _FFTNorms(Enum):
     ONE_OVER_N = auto()
 
 
-def _swapaxes(
-    xp: ArrayNamespace, x: ArrayProtocol, axis1: int, axis2: int
-) -> ArrayProtocol:
+def _swapaxes(xp: ArrayNamespace, x: ArrayT, axis1: int, axis2: int) -> ArrayT:
     """Swap two axes using Array API permute_dims."""
     ndim = x.ndim
     a1 = axis1 % ndim
@@ -46,7 +44,7 @@ def _swapaxes(
     return xp.permute_dims(x, tuple(perm))
 
 
-def _ensure_complex(xp: ArrayNamespace, x: ArrayProtocol) -> ArrayProtocol:
+def _ensure_complex(xp: ArrayNamespace, x: ArrayT) -> ArrayT:
     """Promote real floating arrays to matching complex dtype for Array API fft."""
     if not xp.isdtype(x.dtype, "complex floating"):
         cdtype = xp.complex64 if x.dtype == xp.float32 else xp.complex128

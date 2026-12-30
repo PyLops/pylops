@@ -1,6 +1,7 @@
 __all__ = ["Diagonal"]
 
 
+import math
 from typing import Any
 
 import numpy as np
@@ -10,7 +11,7 @@ from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import array_namespace, to_cupy_conditional, xp_capabilities
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
+from pylops.utils.typing import ArrayProtocol, ArrayT, DTypeLike, InputDimsLike
 
 
 @xp_capabilities()
@@ -95,7 +96,7 @@ class Diagonal(LinearOperator):
         dtype: DTypeLike = "float64",
         name: str = "D",
     ) -> None:
-        if diag.size == 1:
+        if math.prod(d for d in diag.shape if d is not None) == 1:
             msg = (
                 "diag must have more than one element; to scale an operator "
                 "by a scalar use scalar * Op (e.g., scalar * Identity(N))"
@@ -119,18 +120,20 @@ class Diagonal(LinearOperator):
             self.diag = xp.reshape(self.diag, tuple(diagdims))
 
     @reshaped
-    def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
+    def _matvec(self, x: ArrayT) -> ArrayT:
         if type(self.diag) is not type(x):
             self.diag = to_cupy_conditional(x, self.diag)
-        return array_namespace(self.diag, x).multiply(self.diag, x)
+        res: ArrayT = array_namespace(self.diag, x).multiply(self.diag, x)
+        return res
 
     @reshaped
-    def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
         if type(self.diag) is not type(x):
             self.diag = to_cupy_conditional(x, self.diag)
         xp = array_namespace(self.diag, x)
         diagadj = xp.conj(self.diag) if self.complex else self.diag
-        return xp.multiply(diagadj, x)
+        res: ArrayT = xp.multiply(diagadj, x)
+        return res
 
     def matrix(self) -> ArrayProtocol:
         """Return diagonal matrix as dense :obj:`numpy.ndarray`
@@ -142,7 +145,8 @@ class Diagonal(LinearOperator):
 
         """
         xp = array_namespace(self.diag)
-        return create_diagonal(xp.reshape(self.diag, (-1,)), xp=xp)
+        diag_flat: Any = xp.reshape(self.diag, (-1,))
+        return create_diagonal(diag_flat)
 
     def todense(self) -> ArrayProtocol:
         """Fast implementation of todense based on known structure of the
@@ -159,9 +163,8 @@ class Diagonal(LinearOperator):
             dims = list(self.dims)
             dims[self.axis] = 1
             xp = array_namespace(self.diag)
-            return create_diagonal(
-                xp.reshape(xp.tile(self.diag, tuple(dims)), (-1,)), xp=xp
-            )
+            diag_flat: Any = xp.reshape(xp.tile(self.diag, tuple(dims)), (-1,))
+            return create_diagonal(diag_flat)
 
     def lipschitz(
         self,

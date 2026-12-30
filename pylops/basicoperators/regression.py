@@ -98,7 +98,10 @@ class Regression(LinearOperator):
 
     def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
         xp = array_namespace(self.taxis, x)
-        return xp.stack([xp.sum((self.taxis**i) * x) for i in range(self.order + 1)])
+        cols: list[ArrayProtocol] = [
+            xp.sum((self.taxis**i) * x) for i in range(self.order + 1)
+        ]
+        return xp.stack(cols)
 
     def apply(self, t: ArrayProtocol, x: ArrayProtocol) -> ArrayProtocol:
         """Return values along y-axis given certain ``t`` location(s) along

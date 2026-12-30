@@ -1,6 +1,6 @@
 __all__ = ["CausalIntegration"]
 
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 from array_api_extra import pad as _xpx_pad
@@ -14,7 +14,7 @@ from pylops.utils.backend import (
     xp_capabilities,
 )
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
+from pylops.utils.typing import ArrayT, DTypeLike, InputDimsLike
 
 
 @xp_capabilities()
@@ -128,9 +128,9 @@ class CausalIntegration(LinearOperator):
         )
 
     @reshaped(swapaxis=True)
-    def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
+    def _matvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
-        y = xp.multiply(self.sampling, xp.cumulative_sum(x, axis=-1))
+        y: ArrayT = xp.multiply(self.sampling, xp.cumulative_sum(x, axis=-1))
         if self.kind in ("half", "trapezoidal"):
             y = xp.subtract(y, xp.divide(xp.multiply(self.sampling, x), 2.0))
         if self.kind == "trapezoidal":
@@ -142,11 +142,13 @@ class CausalIntegration(LinearOperator):
         return y
 
     @reshaped(swapaxis=True)
-    def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
         if self.removefirst:
             pad_width = [(0, 0)] * (x.ndim - 1) + [(1, 0)]
-            x = _xpx_pad(x, pad_width, mode="constant")
+            x_any: Any = x
+            padded: Any = _xpx_pad(x_any, pad_width, mode="constant")
+            x = padded
         xflip = xp.flip(x, axis=-1)
         if self.kind == "half":
             y = self.sampling * (xp.cumulative_sum(xflip, axis=-1) - xflip / 2.0)
@@ -159,4 +161,5 @@ class CausalIntegration(LinearOperator):
             )
         else:
             y = self.sampling * xp.cumulative_sum(xflip, axis=-1)
-        return xp.flip(y, axis=-1)
+        res: ArrayT = xp.flip(y, axis=-1)
+        return res

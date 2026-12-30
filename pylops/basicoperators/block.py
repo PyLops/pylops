@@ -6,7 +6,7 @@ from typing import Any
 from pylops import LinearOperator
 from pylops.basicoperators import HStack, VStack
 from pylops.utils.backend import xp_capabilities
-from pylops.utils.typing import ArrayProtocol, DTypeLike, NDArray, Tparallel_kind
+from pylops.utils.typing import ArrayT, DTypeLike, Tparallel_kind
 
 
 class _Block(LinearOperator):
@@ -43,11 +43,13 @@ class _Block(LinearOperator):
             name=name,
         )
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
-        return super()._matvec(x)
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = super()._matvec(x)
+        return res
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
-        return super()._rmatvec(x)
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = super()._rmatvec(x)
+        return res
 
 
 @xp_capabilities(

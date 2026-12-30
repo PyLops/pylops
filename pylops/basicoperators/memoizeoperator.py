@@ -64,7 +64,7 @@ class MemoizeOperator(LinearOperator):
         if len(self.store) + 1 > self.max_neval:
             del self.store[0]  # Delete oldest
             del self._store_is_adjoint[0]
-        y = self.Op._matvec(x)
+        y: ArrayProtocol = self.Op._matvec(x)
         self.neval += 1
         self.store.append((array_copy(x), array_copy(y)))
         self._store_is_adjoint.append(False)
@@ -80,7 +80,7 @@ class MemoizeOperator(LinearOperator):
         if len(self.store) + 1 > self.max_neval:
             del self.store[0]  # Delete oldest
             del self._store_is_adjoint[0]
-        x = self.Op._rmatvec(y)
+        x: ArrayProtocol = self.Op._rmatvec(y)
         self.neval += 1
         self.store.append((array_copy(x), array_copy(y)))
         self._store_is_adjoint.append(True)

@@ -3,6 +3,7 @@ __all__ = ["FFT"]
 import logging
 import math
 import warnings
+from typing import Any
 
 import numpy as np
 import scipy.fft
@@ -26,7 +27,7 @@ from pylops.utils.backend import (
 )
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import (
-    ArrayProtocol,
+    ArrayT,
     DTypeLike,
     InputDimsLike,
     NDArray,
@@ -89,14 +90,14 @@ class _FFT_numpy(_BaseFFT):
         self._kwargs_fft = kwargs_fft
 
     @staticmethod
-    def _get_fft_module(x: NDArray):
+    def _get_fft_module(x: Any):
         return get_array_module(x).fft
 
     def _apply_forward_transform(
-        self, x: NDArray, xp, fft_mod, axis: int, nfft: int
-    ) -> ArrayProtocol:
+        self, x: ArrayT, xp, fft_mod, axis: int, nfft: int
+    ) -> ArrayT:
         if self.real:
-            y = xp.asarray(
+            y: ArrayT = xp.asarray(
                 fft_mod.rfft(
                     x,
                     n=nfft,
@@ -110,7 +111,7 @@ class _FFT_numpy(_BaseFFT):
             y = inplace_multiply(math.sqrt(2), y, self.slice)
             return _swapaxes(xp, y, axis, -1)
         x_fft = _ensure_complex(xp, x) if deps.array_api_enabled else x
-        return xp.asarray(
+        res: ArrayT = xp.asarray(
             fft_mod.fft(
                 x_fft,
                 n=nfft,
@@ -119,25 +120,26 @@ class _FFT_numpy(_BaseFFT):
                 **self._kwargs_fft,
             )
         )
+        return res
 
-    def _fit_ifft_length(
-        self, xp, y: ArrayProtocol, axis: int, nfft: int
-    ) -> ArrayProtocol:
+    def _fit_ifft_length(self, xp, y: ArrayT, axis: int, nfft: int) -> ArrayT:
         if nfft > self.dims[axis]:
             sl = [slice(None)] * y.ndim
             sl[axis] = slice(0, int(self.dims[axis]))
-            return y[tuple(sl)]
+            out: ArrayT = y[tuple(sl)]
+            return out
         if nfft < self.dims[axis]:
             return array_pad(y, self.ifftpad)
         return y
 
-    def _cast_array(self, xp, y: ArrayProtocol, dtype) -> ArrayProtocol:
+    def _cast_array(self, xp, y: ArrayT, dtype) -> ArrayT:
         if self._cast_output and not deps.array_api_enabled:
-            return xp.astype(y, dtype)
+            res: ArrayT = xp.astype(y, dtype)
+            return res
         return y
 
     @reshaped
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
+    def _matvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
         fft_mod = self._get_fft_module(x)
         axis = int(self.axis)
@@ -154,7 +156,7 @@ class _FFT_numpy(_BaseFFT):
         return self._cast_array(xp, y, self.cdtype)
 
     @reshaped
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
         fft_mod = self._get_fft_module(x)
         axis = int(self.axis)
@@ -194,8 +196,10 @@ class _FFT_numpy(_BaseFFT):
         if not self.clinear:
             y = xp.real(y)
         if self.ifftshift_before:
-            y = xp.asarray(fft_mod.fftshift(y, axes=axis))
-        return self._cast_array(xp, y, self.rdtype)
+            y_shifted: ArrayT = xp.asarray(fft_mod.fftshift(y, axes=axis))
+            y = y_shifted
+        res: ArrayT = self._cast_array(xp, y, self.rdtype)
+        return res
 
 
 class _FFT_scipy(_FFT_numpy):

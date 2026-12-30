@@ -12,7 +12,7 @@ from pylops.utils.backend import (
     xp_capabilities,
 )
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import ArrayProtocol, DTypeLike, NDArray
+from pylops.utils.typing import ArrayT, DTypeLike, NDArray
 
 
 @xp_capabilities(
@@ -135,12 +135,13 @@ class Fredholm1(LinearOperator):
         self.usematmul = usematmul
 
     @reshaped
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
+    def _matvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
         if self.usematmul:
-            return xp.matmul(self.G, x)
+            res: ArrayT = xp.matmul(self.G, x)
+            return res
         if deps.array_api_enabled:
-            y = xp.zeros(
+            y: ArrayT = xp.zeros(
                 (self.nsl, self.nx, self.nz),
                 dtype=xp.result_type(self.G, x),
                 device=_array_device(x),
@@ -153,22 +154,23 @@ class Fredholm1(LinearOperator):
             y = inplace_set(xp.matmul(self.G[isl, ...], x[isl, ...]), y, (isl, ...))
         return y
 
-    def _rmatvec_matmul(self, xp, x: NDArray) -> ArrayProtocol:
+    def _rmatvec_matmul(self, xp, x: ArrayT) -> ArrayT:
         if hasattr(self, "GT"):
-            y = xp.matmul(self.GT, x)
+            y: ArrayT = xp.matmul(self.GT, x)
         else:
             xh = xp.conj(xp.permute_dims(x, (0, 2, 1)))
             y = xp.conj(xp.permute_dims(xp.matmul(xh, self.G), (0, 2, 1)))
-        return xp.reshape(y, (-1,))
+        res: ArrayT = xp.reshape(y, (-1,))
+        return res
 
-    def _rmatvec_loop(self, xp, x: NDArray) -> ArrayProtocol:
+    def _rmatvec_loop(self, xp, x: ArrayT) -> ArrayT:
         x_s = xp.reshape(x, (self.nsl, self.nx)) if self.nz == 1 else x
         ref = self.GT if hasattr(self, "GT") else self.G
         out_shape = (
             (self.nsl, self.ny) if self.nz == 1 else (self.nsl, self.ny, self.nz)
         )
         if deps.array_api_enabled:
-            y = xp.zeros(
+            y: ArrayT = xp.zeros(
                 out_shape,
                 dtype=xp.result_type(ref, x),
                 device=_array_device(x),
@@ -194,10 +196,11 @@ class Fredholm1(LinearOperator):
                     y,
                     (isl, ...),
                 )
-        return xp.reshape(y, (-1,))
+        res: ArrayT = xp.reshape(y, (-1,))
+        return res
 
     @reshaped
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
         if self.usematmul:
             return self._rmatvec_matmul(xp, x)

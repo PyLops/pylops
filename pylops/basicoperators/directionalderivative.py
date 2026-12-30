@@ -9,9 +9,9 @@ from pylops.basicoperators import Diagonal, Gradient, Sum
 from pylops.utils.backend import array_namespace, xp_capabilities
 from pylops.utils.typing import (
     ArrayProtocol,
+    ArrayT,
     DTypeLike,
     InputDimsLike,
-    NDArray,
     Tderivkind,
 )
 
@@ -107,11 +107,13 @@ class FirstDirectionalDerivative(LinearOperator):
         )
         super().__init__(Op=Op, name=name)
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
-        return super()._matvec(x)
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = super()._matvec(x)
+        return res
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
-        return super()._rmatvec(x)
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = super()._rmatvec(x)
+        return res
 
     @staticmethod
     def _calc_first_ddop(
@@ -213,11 +215,13 @@ class SecondDirectionalDerivative(LinearOperator):
         )
         super().__init__(Op=Op, name=name)
 
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
-        return super()._matvec(x)
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = super()._matvec(x)
+        return res
 
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
-        return super()._rmatvec(x)
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = super()._rmatvec(x)
+        return res
 
     @staticmethod
     def _calc_second_ddop(

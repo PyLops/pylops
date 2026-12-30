@@ -7,7 +7,7 @@ import numpy as np
 from pylops import MultiOperator
 from pylops.orthogonaloperator import OrthogonalOperator, _product_orthogonality
 from pylops.utils.backend import array_namespace, xp_capabilities
-from pylops.utils.typing import ArrayProtocol, DTypeLike, Tparallel_kind
+from pylops.utils.typing import ArrayT, DTypeLike, Tparallel_kind
 
 if TYPE_CHECKING:
     from pylops.linearoperator import LinearOperator
@@ -124,14 +124,16 @@ class Kronecker(MultiOperator, OrthogonalOperator):
         )
         super().__init__(dtype=np.dtype(dtype), shape=shape, name=name)
 
-    def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
+    def _matvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
         x_2d = xp.reshape(x, (self.Op1.shape[1], self.Op2.shape[1]))
-        y = self.Op2.matmat(x_2d.T, pool=self.pool).T
-        return xp.reshape(self.Op1.matmat(y, pool=self.pool), (-1,))
+        y: ArrayT = self.Op2.matmat(x_2d.T, pool=self.pool).T
+        z: ArrayT = self.Op1.matmat(y, pool=self.pool)
+        return xp.reshape(z, (-1,))
 
-    def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
         x_2d = xp.reshape(x, (self.Op1.shape[0], self.Op2.shape[0]))
-        y = self.Op2H.matmat(x_2d.T, pool=self.pool).T
-        return xp.reshape(self.Op1H.matmat(y, pool=self.pool), (-1,))
+        y: ArrayT = self.Op2H.matmat(x_2d.T, pool=self.pool).T
+        z: ArrayT = self.Op1H.matmat(y, pool=self.pool)
+        return xp.reshape(z, (-1,))

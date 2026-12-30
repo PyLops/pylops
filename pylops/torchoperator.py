@@ -148,7 +148,10 @@ class TorchOperator:
             Output array resulting from the application of the operator to ``x``.
 
         """
-        return self.Top(x, self.matvec, self.rmatvec, self.device, self.devicetorch)
+        res: TensorTypeLike = self.Top(
+            x, self.matvec, self.rmatvec, self.device, self.devicetorch
+        )
+        return res
 
     # alias for forward pass
     forward = apply
@@ -167,4 +170,7 @@ class TorchOperator:
             Output array resulting from the application of the adjoint operator to ``x``.
 
         """
-        return self.Top(x, self.rmatvec, self.matvec, self.device, self.devicetorch)
+        res: TensorTypeLike = self.Top(
+            x, self.rmatvec, self.matvec, self.device, self.devicetorch
+        )
+        return res
