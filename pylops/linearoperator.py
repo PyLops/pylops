@@ -171,7 +171,7 @@ class LinearOperator(_LinearOperator):
             )
             self.A: Any
             if explicit and hasattr(Op, "A"):
-                self.A = Op.A
+                self.A = getattr(Op, "A", None)
             forceflat = (
                 getattr(self.Op, "forceflat", None) if forceflat is None else forceflat
             )
@@ -986,10 +986,11 @@ class LinearOperator(_LinearOperator):
         if isinstance(y, (int, float, complex, np.number)):
             # A scalar divisor scales the operator, symmetric with ``Op * a``
             return self * (1 / y)
+        xest: Any
         if self.explicit is True:
             if sp.sparse.issparse(self.A):
                 # use scipy solver for sparse matrices
-                xest: NDArray = spsolve(self.A, y)
+                xest = spsolve(self.A, y)
             elif isinstance(self.A, np.ndarray):
                 # use scipy solvers for dense matrices (used for backward
                 # compatibility, could be switched to numpy equivalents)
@@ -999,7 +1000,9 @@ class LinearOperator(_LinearOperator):
                     else:
                         xest = np_solve(self.A, y)
                 else:
-                    xest = lstsq(self.A, y)[0]
+                    lstsq_res = lstsq(self.A, y)
+                    assert lstsq_res is not None
+                    xest = lstsq_res[0]
             else:
                 # use numpy/cupy solvers for dense matrices
                 ncp = get_array_module(y)
@@ -1020,7 +1023,8 @@ class LinearOperator(_LinearOperator):
                     x0=ncp.zeros(int(self.shape[1]), dtype=self.dtype),
                     niter=niter,
                 )[0]
-        return xest
+        res: NDArray = xest
+        return res
 
     def __truediv__(
         self,
@@ -1983,7 +1987,7 @@ class _RealImagLinearOperator(LinearOperator):
         self.real = real
         self.forw = forw
         self.adj = adj
-        self.dtype = np.array(0, dtype=self.Op.dtype).real.dtype
+        self.dtype = np.real(np.array(0, dtype=self.Op.dtype)).dtype
 
     def _matvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
