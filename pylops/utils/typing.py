@@ -2,6 +2,7 @@ __all__ = [
     "IntNDArray",
     "NDArray",
     "ArrayLike",
+    "ArrayProtocol",
     "InputDimsLike",
     "SamplingLike",
     "ShapeLike",
@@ -10,7 +11,7 @@ __all__ = [
 ]
 
 from collections.abc import Sequence
-from typing import Literal
+from typing import Any, Literal, Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -24,6 +25,31 @@ if torch_enabled:
 NDArray = npt.NDArray[np.number]
 ArrayLike = npt.ArrayLike
 IntNDArray = npt.NDArray[np.integer]
+
+
+class ArrayProtocol(Protocol):
+    """Minimal structural protocol for NumPy and Array API compatible arrays."""
+
+    @property
+    def dtype(self) -> Any: ...
+
+    @property
+    def shape(self) -> tuple[int, ...]: ...
+
+    @property
+    def ndim(self) -> int: ...
+
+    def __mul__(self, other: Any) -> Any: ...
+
+    def __rmul__(self, other: Any) -> Any: ...
+
+    def __add__(self, other: Any) -> Any: ...
+
+    def __sub__(self, other: Any) -> Any: ...
+
+    def __getitem__(self, key: Any) -> Any: ...
+
+
 FloatingNDArray = npt.NDArray[np.floating]
 InexactNDArray = npt.NDArray[np.inexact]  # float or complex
 
