@@ -4,8 +4,7 @@ __all__ = ["Zero"]
 import numpy as np
 
 from pylops import LinearOperator
-from pylops.utils import deps
-from pylops.utils.backend import get_array_module, xp_capabilities
+from pylops.utils.backend import array_zeros, xp_capabilities
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
@@ -99,11 +98,7 @@ class Zero(LinearOperator):
         )
 
     def _matvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        dtype = x.dtype if deps.array_api_enabled else self.dtype
-        return ncp.zeros(self.shape[0], dtype=dtype)
+        return array_zeros(x, self.shape[0], dtype=self.dtype)
 
     def _rmatvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        dtype = x.dtype if deps.array_api_enabled else self.dtype
-        return ncp.zeros(self.shape[1], dtype=dtype)
+        return array_zeros(x, self.shape[1], dtype=self.dtype)

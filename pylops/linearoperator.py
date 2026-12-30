@@ -33,6 +33,7 @@ from pylops.utils._internal import _get_dtype
 from pylops.utils.backend import (
     array_copy,
     array_namespace,
+    array_zeros,
     get_array_module,
     get_eigsh,
     get_eigvals,
@@ -1745,8 +1746,7 @@ class _ColumnLinearOperator(LinearOperator):
             if deps.array_api_enabled:
                 return array_namespace(x).matmul(self.Opcol, x)
             return self.Opcol @ x
-        dtype = x.dtype if deps.array_api_enabled else self.dtype
-        y = ncp.zeros(int(self.Op.shape[1]), dtype=dtype)
+        y = array_zeros(x, int(self.Op.shape[1]), dtype=self.dtype)
         y = inplace_set(x, y, ncp.asarray(self.cols))
         return self.Op._matvec(y)
 

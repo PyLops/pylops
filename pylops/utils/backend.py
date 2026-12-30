@@ -5,9 +5,11 @@ __all__ = [
     "array_namespace",
     "array_copy",
     "array_concat",
+    "array_pad",
     "array_swapaxes",
     "array_vdot",
     "array_vector_norm",
+    "array_zeros",
     "supports_preallocate",
     "xp_float_to_complex",
     "xp_capabilities",
@@ -54,12 +56,16 @@ from array_api_compat import (
     array_namespace as _compat_array_namespace,
 )
 from array_api_compat import (
+    device as _compat_device,
+)
+from array_api_compat import (
     is_cupy_namespace,
     is_jax_namespace,
     is_numpy_namespace,
     is_torch_namespace,
 )
 from array_api_extra import at as _xpx_at
+from array_api_extra import pad as _xpx_pad
 from scipy.linalg import block_diag, eigvals, lstsq, toeplitz
 from scipy.ndimage import gaussian_filter
 from scipy.signal import convolve, correlate, fftconvolve, oaconvolve
@@ -206,6 +212,36 @@ def array_vector_norm(x: ArrayProtocol, ord: int | float = 2) -> Any:
         return array_namespace(x).linalg.vector_norm(x, ord=ord)
     ncp = get_array_module(x)
     return ncp.linalg.norm(x) if ord == 2 else ncp.linalg.norm(x, ord=ord)
+
+
+def array_zeros(
+    x: ArrayProtocol,
+    shape: int | tuple[int, ...] | None = None,
+    dtype: DTypeLike | None = None,
+) -> Any:
+    """Allocate a zero array matching ``x``'s namespace and device.
+
+    When ``PYLOPS_ARRAY_API=1``, uses ``x.dtype`` and ``device(x)`` so
+    allocations stay on the same backend and device as ``x``.
+    When ``PYLOPS_ARRAY_API=0``, uses ``dtype`` if provided, otherwise
+    ``x.dtype``.
+    """
+    if deps.array_api_enabled:
+        xp = array_namespace(x)
+        if shape is None:
+            return xp.zeros_like(x)
+        return xp.zeros(shape, dtype=x.dtype, device=_compat_device(x))
+    return get_array_module(x).zeros(
+        x.shape if shape is None else shape,
+        dtype=x.dtype if dtype is None else dtype,
+    )
+
+
+def array_pad(x: ArrayProtocol, pad_width: Any) -> Any:
+    """Zero-pad ``x`` across NumPy, CuPy, JAX, and Array API backends."""
+    if deps.array_api_enabled:
+        return _xpx_pad(x, pad_width)
+    return get_array_module(x).pad(x, pad_width)
 
 
 def supports_preallocate(x: ArrayProtocol) -> bool:

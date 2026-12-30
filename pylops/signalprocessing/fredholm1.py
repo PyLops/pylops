@@ -1,6 +1,7 @@
 __all__ = ["Fredholm1"]
 
 import numpy as np
+from array_api_compat import device as _array_device
 
 from pylops import LinearOperator
 from pylops.utils import deps
@@ -138,9 +139,16 @@ class Fredholm1(LinearOperator):
         xp = array_namespace(x)
         if self.usematmul:
             return xp.matmul(self.G, x)
-        ncp = get_array_module(x)
-        dtype = xp.result_type(self.G, x) if deps.array_api_enabled else self.dtype
-        y = ncp.zeros((self.nsl, self.nx, self.nz), dtype=dtype)
+        if deps.array_api_enabled:
+            y = xp.zeros(
+                (self.nsl, self.nx, self.nz),
+                dtype=xp.result_type(self.G, x),
+                device=_array_device(x),
+            )
+        else:
+            y = get_array_module(x).zeros(
+                (self.nsl, self.nx, self.nz), dtype=self.dtype
+            )
         for isl in range(self.nsl):
             y = inplace_set(xp.matmul(self.G[isl, ...], x[isl, ...]), y, (isl, ...))
         return y
@@ -154,14 +162,19 @@ class Fredholm1(LinearOperator):
         return xp.reshape(y, (-1,))
 
     def _rmatvec_loop(self, xp, x: NDArray) -> ArrayProtocol:
-        ncp = get_array_module(x)
         x_s = xp.reshape(x, (self.nsl, self.nx)) if self.nz == 1 else x
         ref = self.GT if hasattr(self, "GT") else self.G
-        dtype = xp.result_type(ref, x) if deps.array_api_enabled else self.dtype
         out_shape = (
             (self.nsl, self.ny) if self.nz == 1 else (self.nsl, self.ny, self.nz)
         )
-        y = ncp.zeros(out_shape, dtype=dtype)
+        if deps.array_api_enabled:
+            y = xp.zeros(
+                out_shape,
+                dtype=xp.result_type(ref, x),
+                device=_array_device(x),
+            )
+        else:
+            y = get_array_module(x).zeros(out_shape, dtype=self.dtype)
         if hasattr(self, "GT"):
             for isl in range(self.nsl):
                 y = inplace_set(

@@ -6,11 +6,11 @@ from typing import Any
 import numpy as np
 
 from pylops import LinearOperator
-from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import (
     array_copy,
     array_swapaxes,
+    array_zeros,
     get_array_module,
     inplace_add,
     inplace_set,
@@ -112,8 +112,7 @@ class Symmetrize(LinearOperator):
     @reshaped(swapaxis=True)
     def _matvec(self, x: ArrayProtocol) -> Any:
         ncp = get_array_module(x)
-        dtype = x.dtype if deps.array_api_enabled else self.dtype
-        y = ncp.zeros(self.dimsd, dtype=dtype)
+        y = array_zeros(x, self.dimsd, dtype=self.dtype)
         y = array_swapaxes(y, self.axis, -1)
         y = inplace_set(x, y, self._slicensym_1)
         y = inplace_set(ncp.flip(x, axis=-1)[..., :-1], y, self._slice_nsym_1)

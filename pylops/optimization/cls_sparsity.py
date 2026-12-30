@@ -14,6 +14,7 @@ from math import sqrt
 from typing import Any, Optional
 
 import numpy as np
+from array_api_compat import device as _array_device
 from array_api_compat import is_numpy_namespace
 from scipy.sparse.linalg import lsqr
 
@@ -30,6 +31,7 @@ from pylops.utils.backend import (
     array_copy,
     array_namespace,
     array_vector_norm,
+    array_zeros,
     get_array_module,
     get_module_name,
     get_real_dtype,
@@ -522,9 +524,7 @@ class IRLS(Solver):
             # augment Op and y
             self.Op = VStack([self.Op, epsI * Identity(self.Op.shape[1])])
             self.epsI = 0.0  # as epsI is added to the augmented system already
-            self.y = array_concat(
-                [self.y, self.ncp.zeros(self.Op.shape[1], dtype=self.y.dtype)]
-            )
+            self.y = array_concat([self.y, array_zeros(self.y, int(self.Op.shape[1]))])
         else:
             msg = f"`kind` must be model, data or datamodel, got {kind}"
             raise NotImplementedError(msg)
@@ -627,14 +627,7 @@ class IRLS(Solver):
                     cgls(
                         self.Op @ self.Op.H + (self.epsI**2) * self.Iop,
                         self.y,
-                        self.ncp.zeros(
-                            int(self.Op.shape[0]),
-                            dtype=(
-                                self.y.dtype
-                                if deps.array_api_enabled
-                                else self.Op.dtype
-                            ),
-                        ),
+                        array_zeros(self.y, int(self.Op.shape[0]), dtype=self.Op.dtype),
                         **kwargs_solver,
                     )[0]
                 )
@@ -669,13 +662,8 @@ class IRLS(Solver):
                         cgls(
                             self.Op @ R @ self.Op.H + self.epsI**2 * self.Iop,
                             self.y,
-                            self.ncp.zeros(
-                                int(self.Op.shape[0]),
-                                dtype=(
-                                    self.y.dtype
-                                    if deps.array_api_enabled
-                                    else self.Op.dtype
-                                ),
+                            array_zeros(
+                                self.y, int(self.Op.shape[0]), dtype=self.Op.dtype
                             ),
                             **kwargs_solver,
                         )[0]
@@ -908,7 +896,7 @@ class IRLS(Solver):
             show=show,
         )
         if x0 is None:
-            x0 = self.ncp.zeros(self.Op.shape[1], dtype=self.y.dtype)
+            x0 = array_zeros(self.y, int(self.Op.shape[1]))
         x = self.run(
             x0,
             nouter=nouter,
@@ -1165,7 +1153,7 @@ class OMP(Solver):
             unit_dtype = y.dtype if deps.array_api_enabled else self.Opbasis.dtype
             norms = []
             for icol in range(ncols):
-                unit = self.ncp.zeros(ncols, dtype=unit_dtype)
+                unit = array_zeros(y, ncols, dtype=self.Opbasis.dtype)
                 unit = inplace_set(self.ncp.asarray(1, dtype=unit_dtype), unit, icol)
                 norms.append(array_vector_norm(self.Opbasis.matvec(unit)))
             self.norms = self.ncp.stack(norms)
@@ -1295,11 +1283,10 @@ class OMP(Solver):
             if engine == "scipy" and is_numpy_namespace(self.ncp):
                 x = lsqr(Opcol, self.y, iter_lim=self.niter_inner, **kwargs_solver)[0]
             elif engine == "pylops" or not is_numpy_namespace(self.ncp):
-                x0_dtype = self.y.dtype if deps.array_api_enabled else Opcol.dtype
                 x = cgls(
                     Opcol,
                     self.y,
-                    self.ncp.zeros(int(Opcol.shape[1]), dtype=x0_dtype),
+                    array_zeros(self.y, int(Opcol.shape[1]), dtype=Opcol.dtype),
                     niter=self.niter_inner,
                     **kwargs_solver,
                 )[0]
@@ -1397,8 +1384,7 @@ class OMP(Solver):
         self.cost = np.array(self.cost)
         self.nouter = self.iiter
 
-        x_dtype = self.y.dtype if deps.array_api_enabled else self.Op.dtype
-        xfin = self.ncp.zeros(int(self.Op.shape[1]), dtype=x_dtype)
+        xfin = array_zeros(self.y, int(self.Op.shape[1]), dtype=self.Op.dtype)
         x_arr = (
             self.ncp.stack(x)
             if isinstance(x, list) and len(x) > 0 and hasattr(x[0], "ndim")
@@ -1920,14 +1906,21 @@ class ISTA(Solver):
 
         # prepare decay (if not passed)
         if perc is None and decay is None:
-            decay_dtype = (
-                self.ncp.real(self.ncp.ones(1, dtype=y.dtype)).dtype
-                if deps.array_api_enabled
-                else get_real_dtype(self.Op.dtype)
-            )
-            self.decay = (
-                1.0 if niter is None else self.ncp.ones(niter, dtype=decay_dtype)
-            )
+            if deps.array_api_enabled:
+                y_dev = _array_device(y)
+                decay_dtype = self.ncp.real(
+                    self.ncp.ones(1, dtype=y.dtype, device=y_dev)
+                ).dtype
+                self.decay = (
+                    1.0
+                    if niter is None
+                    else self.ncp.ones(niter, dtype=decay_dtype, device=y_dev)
+                )
+            else:
+                decay_dtype = get_real_dtype(self.Op.dtype)
+                self.decay = (
+                    1.0 if niter is None else self.ncp.ones(niter, dtype=decay_dtype)
+                )
 
         # step size
         if alpha is not None:
@@ -1958,12 +1951,13 @@ class ISTA(Solver):
         self.thresh = eps * self.alpha * 0.5
 
         # initialize model and cost function
-        op_dtype = y.dtype if deps.array_api_enabled else self.Op.dtype
         if x0 is None:
             if y.ndim == 1:
-                x = self.ncp.zeros(int(self.Op.shape[1]), dtype=op_dtype)
+                x = array_zeros(y, int(self.Op.shape[1]), dtype=self.Op.dtype)
             else:
-                x = self.ncp.zeros((int(self.Op.shape[1]), y.shape[1]), dtype=op_dtype)
+                x = array_zeros(
+                    y, (int(self.Op.shape[1]), y.shape[1]), dtype=self.Op.dtype
+                )
         else:
             if y.ndim != x0.ndim:
                 # error for wrong dimensions
@@ -3309,7 +3303,6 @@ class SplitBregman(Solver):
         self._setpreallocate(preallocate)
 
         # L1 regularizations
-        op_dtype = y.dtype if deps.array_api_enabled else self.Op.dtype
         self.nregsL1 = len(RegsL1)
         if lambdaRL1s is not None:
             if len(self.lambdaRL1s) != self.nregsL1:
@@ -3325,8 +3318,12 @@ class SplitBregman(Solver):
             epsRL1 * (epsRL1 / lambdaRL1)
             for epsRL1, lambdaRL1 in zip(self.epsRL1s, self.lambdaRL1s, strict=True)
         ]
-        self.b = [self.ncp.zeros(RegL1.shape[0], dtype=op_dtype) for RegL1 in RegsL1]
-        self.d = [self.ncp.zeros(RegL1.shape[0], dtype=op_dtype) for RegL1 in RegsL1]
+        self.b = [
+            array_zeros(y, int(RegL1.shape[0]), dtype=self.Op.dtype) for RegL1 in RegsL1
+        ]
+        self.d = [
+            array_zeros(y, int(RegL1.shape[0]), dtype=self.Op.dtype) for RegL1 in RegsL1
+        ]
 
         # L2 regularizations
         self.nregsL2 = 0 if RegsL2 is None else len(RegsL2)
@@ -3334,7 +3331,8 @@ class SplitBregman(Solver):
             self.Regs = RegsL2 + RegsL1
             if dataregsL2 is None:
                 self.dataregsL2 = [
-                    self.ncp.zeros(Reg.shape[0], dtype=op_dtype) for Reg in RegsL2
+                    array_zeros(y, int(Reg.shape[0]), dtype=self.Op.dtype)
+                    for Reg in RegsL2
                 ]
         else:
             self.Regs = RegsL1
@@ -3351,7 +3349,11 @@ class SplitBregman(Solver):
         ]
 
         self.x0 = x0
-        x = self.ncp.zeros(self.Op.shape[1], dtype=op_dtype) if x0 is None else x0
+        x = (
+            array_zeros(y, int(self.Op.shape[1]), dtype=self.Op.dtype)
+            if x0 is None
+            else x0
+        )
 
         # create variables to track the residual norm and iterations
         self.cost: list[float] = []

@@ -5,7 +5,6 @@ import warnings
 from collections.abc import Sequence
 from typing import Literal
 
-import array_api_extra as xpx
 import numpy as np
 import scipy.fft
 
@@ -20,6 +19,7 @@ from pylops.utils import deps
 from pylops.utils.backend import (
     array_copy,
     array_namespace,
+    array_pad,
     get_array_module,
     get_sp_fft,
     inplace_divide,
@@ -132,13 +132,11 @@ class _FFTND_numpy(_BaseFFTND):
     ) -> ArrayProtocol:
         for ax, nfft in zip(axes, nffts, strict=True):
             if nfft > self.dims[ax]:
-                y = xp.take(y, xp.arange(int(self.dims[ax])), axis=ax)
+                sl = [slice(None)] * y.ndim
+                sl[ax] = slice(0, int(self.dims[ax]))
+                y = y[tuple(sl)]
         if self.doifftpad:
-            y = (
-                xpx.pad(y, self.ifftpad)
-                if deps.array_api_enabled
-                else get_array_module(y).pad(y, self.ifftpad)
-            )
+            y = array_pad(y, self.ifftpad)
         return y
 
     def _cast_array(self, xp, y: ArrayProtocol, dtype) -> ArrayProtocol:

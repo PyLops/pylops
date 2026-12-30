@@ -135,10 +135,10 @@ class CausalIntegration(LinearOperator):
             y = xp.subtract(y, xp.divide(xp.multiply(self.sampling, x), 2.0))
         if self.kind == "trapezoidal":
             sl = (Ellipsis, slice(1, None))
-            x0 = xp.take(x, xp.asarray([0], dtype=xp.int64), axis=-1)
+            x0 = x[..., :1]
             y = inplace_add(xp.divide(xp.multiply(-self.sampling, x0), 2.0), y, sl)
         if self.removefirst:
-            y = xp.take(y, xp.arange(1, y.shape[-1]), axis=-1)
+            y = y[..., 1:]
         return y
 
     @reshaped(swapaxis=True)
@@ -146,7 +146,7 @@ class CausalIntegration(LinearOperator):
         xp = array_namespace(x)
         if self.removefirst:
             pad_width = [(0, 0)] * (x.ndim - 1) + [(1, 0)]
-            x = _xpx_pad(x, pad_width, mode="constant", xp=xp)
+            x = _xpx_pad(x, pad_width, mode="constant")
         xflip = xp.flip(x, axis=-1)
         if self.kind == "half":
             y = self.sampling * (xp.cumulative_sum(xflip, axis=-1) - xflip / 2.0)

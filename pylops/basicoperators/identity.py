@@ -4,10 +4,9 @@ __all__ = ["Identity"]
 import numpy as np
 
 from pylops.orthogonaloperator import OrthogonalOperator
-from pylops.utils import deps
 from pylops.utils.backend import (
     array_copy,
-    get_array_module,
+    array_zeros,
     inplace_set,
     xp_capabilities,
 )
@@ -201,7 +200,6 @@ class Identity(OrthogonalOperator):
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
         if not self.inplace:
             x = array_copy(x)
         if self.mode == "same":
@@ -209,21 +207,18 @@ class Identity(OrthogonalOperator):
         elif self.mode == "model":
             y = x[self._sliceN]
         else:
-            dtype = x.dtype if deps.array_api_enabled else self.dtype
-            y = ncp.zeros(self.dimsd, dtype=dtype)
+            y = array_zeros(x, self.dimsd, dtype=self.dtype)
             y = inplace_set(x, y, self._sliceM)
         return y
 
     @reshaped
     def _rmatvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
         if not self.inplace:
             x = array_copy(x)
         if self.mode == "same":
             y = x
         elif self.mode == "model":
-            dtype = x.dtype if deps.array_api_enabled else self.dtype
-            y = ncp.zeros(self.dims, dtype=dtype)
+            y = array_zeros(x, self.dims, dtype=self.dtype)
             y = inplace_set(x, y, self._sliceN)
         else:
             y = x[self._sliceM]

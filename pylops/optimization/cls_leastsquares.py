@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Optional
 
 import numpy as np
+from array_api_compat import device as _array_device
 from array_api_compat import is_numpy_namespace
 from scipy.sparse.linalg import cg as sp_cg
 from scipy.sparse.linalg import lsqr as sp_lsqr
@@ -20,6 +21,7 @@ from pylops.utils import deps
 from pylops.utils.backend import (
     array_concat,
     array_copy,
+    array_zeros,
     get_array_module,
     xp_capabilities,
 )
@@ -227,11 +229,7 @@ class NormalEquationsInversion(Solver):
         # create dataregs and epsRs if not provided
         if dataregs is None and Regs is not None:
             self.dataregs = [
-                self.ncp.zeros(
-                    int(Reg.shape[0]),
-                    dtype=y.dtype if deps.array_api_enabled else Reg.dtype,
-                )
-                for Reg in Regs
+                array_zeros(y, int(Reg.shape[0]), dtype=Reg.dtype) for Reg in Regs
             ]
         if epsRs is None and Regs is not None:
             self.epsRs = [1] * len(Regs)
@@ -248,11 +246,13 @@ class NormalEquationsInversion(Solver):
 
         # add regularization terms
         if epsI > 0:
+            ones_diag = (
+                self.ncp.ones(self.Op.dims, dtype=y.dtype, device=_array_device(y))
+                if deps.array_api_enabled
+                else self.ncp.ones(self.Op.dims, dtype=self.Op.dtype)
+            )
             self.Op_normal += epsI**2 * Diagonal(
-                self.ncp.ones(
-                    self.Op.dims,
-                    dtype=y.dtype if deps.array_api_enabled else self.Op.dtype,
-                ),
+                ones_diag,
                 dtype=self.Op.dtype,
             )
 
@@ -653,11 +653,7 @@ class RegularizedInversion(Solver):
         # create regularization data
         if dataregs is None and Regs is not None:
             self.dataregs = [
-                self.ncp.zeros(
-                    int(Reg.shape[0]),
-                    dtype=y.dtype if deps.array_api_enabled else Reg.dtype,
-                )
-                for Reg in Regs
+                array_zeros(y, int(Reg.shape[0]), dtype=Reg.dtype) for Reg in Regs
             ]
 
         if self.epsRs is None and Regs is not None:

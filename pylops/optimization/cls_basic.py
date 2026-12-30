@@ -17,6 +17,7 @@ from pylops.utils.backend import (
     array_namespace,
     array_vdot,
     array_vector_norm,
+    array_zeros,
     get_array_module,
     supports_preallocate,
     xp_capabilities,
@@ -236,7 +237,7 @@ class CG(Solver):
 
         # initialize solver
         if x0 is None:
-            x = self.ncp.zeros(self.Op.shape[1], dtype=self.y.dtype)
+            x = array_zeros(self.y, int(self.Op.shape[1]))
             self.r = array_copy(self.y)
         else:
             x = array_copy(x0)
@@ -648,7 +649,7 @@ class CGLS(Solver):
 
         # initialize solver
         if x0 is None:
-            x = self.ncp.zeros(self.Op.shape[1], dtype=y.dtype)
+            x = array_zeros(y, int(self.Op.shape[1]))
             self.s = array_copy(self.y)
             self.c = self.Op.rmatvec(self.s)
         else:
@@ -1207,7 +1208,7 @@ class LSQR(Solver):
         # initialize solver
         self.var = None
         if self.calc_var:
-            self.var = self.ncp.zeros(n, dtype=y.dtype)
+            self.var = array_zeros(y, n)
 
         self.iiter = 0
         self.istop = 0
@@ -1228,7 +1229,7 @@ class LSQR(Solver):
         # initialize x0 and set up the first vectors u and v for the
         # bidiagonalization. These satisfy beta*u=b-Op(x0), alfa*v=Op'u
         if x0 is None:
-            x = self.ncp.zeros(self.Op.shape[1], dtype=y.dtype)
+            x = array_zeros(y, int(self.Op.shape[1]))
             self.u = array_copy(y)
         else:
             x = array_copy(x0)

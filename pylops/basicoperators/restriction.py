@@ -12,6 +12,7 @@ from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import (
     array_copy,
+    array_zeros,
     get_array_module,
     get_normalize_axis_index,
     inplace_add,
@@ -209,8 +210,7 @@ class Restriction(OrthogonalOperator):
             )
             y = y_real + 1j * y_imag
         else:
-            dtype = x.dtype if deps.array_api_enabled else self.dtype
-            y = ncp.zeros(self.dims, dtype=dtype)
+            y = array_zeros(x, self.dims, dtype=self.dtype)
             y = inplace_add(x, y, indices, accumulate=self.repeated)
         return ncp.reshape(y, (-1,))
 

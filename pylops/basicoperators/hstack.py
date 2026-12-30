@@ -14,6 +14,7 @@ from pylops.utils import deps
 from pylops.utils._internal import _get_dtype
 from pylops.utils.backend import (
     array_concat,
+    array_zeros,
     get_array_module,
     get_module,
     inplace_add,
@@ -196,7 +197,7 @@ class HStack(MultiOperator):
                     )
                     y = res if y is None else y + res
             if y is None:
-                return ncp.zeros(self.nops, dtype=x.dtype)
+                return array_zeros(x, self.nops, dtype=self.dtype)
             return y
         y = ncp.zeros(self.nops, dtype=self.dtype)
         for iop, oper in enumerate(self.ops):
@@ -218,7 +219,7 @@ class HStack(MultiOperator):
         )
         if deps.array_api_enabled:
             ys = [
-                ncp.zeros(int(oper.shape[1]), dtype=x.dtype)
+                array_zeros(x, int(oper.shape[1]), dtype=self.dtype)
                 if isinstance(oper, Zero)
                 else ncp.reshape(oper.rmatvec(x), (-1,))
                 for oper in self.ops

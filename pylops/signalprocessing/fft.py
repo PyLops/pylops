@@ -4,7 +4,6 @@ import logging
 import math
 import warnings
 
-import array_api_extra as xpx
 import numpy as np
 import scipy.fft
 
@@ -19,6 +18,7 @@ from pylops.utils import deps
 from pylops.utils.backend import (
     array_copy,
     array_namespace,
+    array_pad,
     get_array_module,
     inplace_divide,
     inplace_multiply,
@@ -124,13 +124,11 @@ class _FFT_numpy(_BaseFFT):
         self, xp, y: ArrayProtocol, axis: int, nfft: int
     ) -> ArrayProtocol:
         if nfft > self.dims[axis]:
-            return xp.take(y, xp.arange(int(self.dims[axis])), axis=axis)
+            sl = [slice(None)] * y.ndim
+            sl[axis] = slice(0, int(self.dims[axis]))
+            return y[tuple(sl)]
         if nfft < self.dims[axis]:
-            return (
-                xpx.pad(y, self.ifftpad)
-                if deps.array_api_enabled
-                else get_array_module(y).pad(y, self.ifftpad)
-            )
+            return array_pad(y, self.ifftpad)
         return y
 
     def _cast_array(self, xp, y: ArrayProtocol, dtype) -> ArrayProtocol:
