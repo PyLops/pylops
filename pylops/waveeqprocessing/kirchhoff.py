@@ -12,7 +12,7 @@ from pylops import LinearOperator
 from pylops.signalprocessing import Convolve1D
 from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_array
-from pylops.utils.backend import get_array_module
+from pylops.utils.backend import get_array_module, xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.tapers import taper
 from pylops.utils.typing import DTypeLike, NDArray, Tengine_nnc
@@ -37,6 +37,10 @@ else:
 logger = logging.getLogger(__name__)
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "uses Numba/CUDA and skfmm kernels"),),
+    reason="uses NumPy/Numba/CUDA kernels and skfmm",
+)
 class Kirchhoff(LinearOperator):
     r"""Kirchhoff demigration operator.
 

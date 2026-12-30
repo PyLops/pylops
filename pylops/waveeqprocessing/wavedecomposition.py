@@ -15,7 +15,12 @@ from scipy.sparse.linalg import lsqr
 from pylops import Block, BlockDiag, Diagonal, Identity, LinearOperator
 from pylops.signalprocessing import FFT2D, FFTND
 from pylops.utils import dottest as Dottest
-from pylops.utils.backend import get_array_module, get_module, get_module_name
+from pylops.utils.backend import (
+    get_array_module,
+    get_module,
+    get_module_name,
+    xp_capabilities,
+)
 from pylops.utils.typing import (
     DTypeLike,
     InputDimsLike,
@@ -237,6 +242,10 @@ def _obliquity3D(
     return FFTop, OBLop
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "uses filtfilt, get_module, and FFT2D/FFTND"),),
+    reason="composite wavefield decomposition operator",
+)
 def PressureToVelocity(
     nt: int,
     nr: int,
@@ -376,6 +385,10 @@ def PressureToVelocity(
     return Cop
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "uses filtfilt, get_module, and FFT2D"),),
+    reason="composite wavefield composition operator",
+)
 def UpDownComposition2D(
     nt: int,
     nr: int,
@@ -551,6 +564,10 @@ def UpDownComposition2D(
     return UDop
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "uses filtfilt, get_module, and FFTND"),),
+    reason="composite wavefield composition operator",
+)
 def UpDownComposition3D(
     nt: int,
     nr: int,
@@ -682,6 +699,12 @@ def UpDownComposition3D(
     return UDop
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=(("array_api_strict", "uses filtfilt, get_module, and scipy lsqr"),),
+    reason="eager wavefield decomposition inversion wrapper",
+)
 def WavefieldDecomposition(
     p: NDArray,
     vz: NDArray,

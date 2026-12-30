@@ -19,6 +19,7 @@ from pylops.utils.backend import (
     get_fftconvolve,
     get_module_name,
     to_cupy_conditional,
+    xp_capabilities,
 )
 from pylops.utils.typing import NDArray, Tfftengine_nsf
 
@@ -127,6 +128,12 @@ def _MDC(
     return MDCop
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "uses to_cupy_conditional and FFT/Fredholm1/Transpose"),
+    ),
+    reason="composite operator over Transpose, FFT, and Fredholm1",
+)
 def MDC(
     G: NDArray,
     nt: int,
@@ -261,6 +268,14 @@ def MDC(
     return MOp
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=(
+        ("array_api_strict", "uses filtfilt, get_fftconvolve, and scipy lsqr"),
+    ),
+    reason="eager inversion wrapper over MDC",
+)
 def MDD(
     G: NDArray,
     d: NDArray,

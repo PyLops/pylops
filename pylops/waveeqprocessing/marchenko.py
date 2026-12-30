@@ -11,7 +11,12 @@ from scipy.special import hankel2
 from pylops import Block, BlockDiag, Diagonal, Identity, Roll
 from pylops.optimization.basic import cgls
 from pylops.utils import dottest as Dottest
-from pylops.utils.backend import get_array_module, get_module_name, to_cupy_conditional
+from pylops.utils.backend import (
+    get_array_module,
+    get_module_name,
+    to_cupy_conditional,
+    xp_capabilities,
+)
 from pylops.utils.typing import DTypeLike, NDArray, Tfftengine_nsf
 from pylops.waveeqprocessing.mdd import MDC
 
@@ -109,6 +114,14 @@ def directwave(
     return direct
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=(
+        ("array_api_strict", "uses filtfilt, hankel2, lsqr, and to_cupy_conditional"),
+    ),
+    reason="eager inversion wrapper using scipy signal/special/lsqr",
+)
 class Marchenko:
     r"""Marchenko redatuming
 
