@@ -11,7 +11,7 @@ Required dependencies are limited to:
 
 * Python 3.11 or greater
 * `NumPy <http://www.numpy.org>`_
-* `SciPy <http://www.scipy.org/scipylib/index.html>`_
+* `SciPy <https://scipy.org/>`_
 
 We encourage using the `Anaconda Python distribution <https://www.anaconda.com/download>`_
 or its standalone package manager `Conda <https://docs.conda.io/en/latest/index.html>`_.
@@ -669,7 +669,7 @@ If interested to use Numba backend, install it via:
             >> uv add icc_rt # optional
 
 Note that it is also advised to install the additional package
-`icc_rt <https://numba.pydata.org/numba-doc/latest/user/performance-tips.html#intel-svml>`_ to use
+`icc_rt <https://numba.readthedocs.io/en/stable/user/performance-tips.html#intel-svml>`_ to use
 optimised transcendental functions as compiler intrinsics.
 
 However, it is important to note that ``icc_rt`` will only be identified by Numba if
@@ -691,7 +691,7 @@ To ensure that ``icc_rt`` is being recognized, run
    llvmlite Using SVML Patched LLVM              : True
    SVML Operational                              : True
 
-Numba also offers threading parallelism through a variety of `Threading Layers <https://numba.pydata.org/numba-doc/latest/user/threading-layer.html>`_.
+Numba also offers threading parallelism through a variety of `Threading Layers <https://numba.readthedocs.io/en/stable/user/threading-layer.html>`_.
 You may need to set the environment variable ``NUMBA_NUM_THREADS`` define how many threads to use out of the available ones (``numba -s | grep "CPU Count"``).
 It can also be checked dynamically with ``numba.config.NUMBA_DEFAULT_NUM_THREADS``.
 

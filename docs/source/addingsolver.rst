@@ -42,7 +42,7 @@ After that we define our new object:
 
     class CG(Solver):
 
-followed by a `numpydoc docstring <https://numpydoc.readthedocs.io/en/latest/format.html/>`__
+followed by a `numpydoc docstring <https://numpydoc.readthedocs.io/en/latest/format.html>`__
 (starting with ``r"""`` and ending with ``"""``) containing the documentation of the solver. Such docstring should
 contain at least a short description of the solver, a ``Parameters`` section with a description of the
 input parameters of the associated ``_init__`` method and a ``Notes`` section providing a reference to the original

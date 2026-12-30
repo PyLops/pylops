@@ -6,7 +6,7 @@ Linear operators and inverse problems are at the core of many of the most used
 algorithms in signal processing, image processing, and remote sensing.
 When dealing with small-scale problems, the Python numerical scientific
 libraries `numpy <http://www.numpy.org>`_
-and `scipy <http://www.scipy.org/scipylib/index.html>`_  allow to perform most
+and `scipy <https://scipy.org/>`_  allow to perform most
 of the underlying matrix operations (e.g., computation of matrix-vector
 products and manipulation of matrices) in a simple and expressive way.
 

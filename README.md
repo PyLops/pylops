@@ -55,7 +55,7 @@ See the docs ([Installation](https://pylops.readthedocs.io/en/stable/installatio
 
 ## Why PyLops?
 Linear operators and inverse problems are at the core of many of the most used algorithms in signal processing, image processing, and remote sensing.
-For small-scale problems, matrices can be explicitly computed and manipulated with Python numerical scientific libraries such as [NumPy](http://www.numpy.org) and [SciPy](https://www.scipy.org/scipylib/index.html).
+For small-scale problems, matrices can be explicitly computed and manipulated with Python numerical scientific libraries such as [NumPy](http://www.numpy.org) and [SciPy](https://scipy.org/).
 
 On the other hand, large-scale problems often feature matrices that are prohibitive in size—but whose operations can be described by simple functions.
 PyLops exploits this to represent linear operators not as array of numbers, but by *functions which describe matrix-vector products*.

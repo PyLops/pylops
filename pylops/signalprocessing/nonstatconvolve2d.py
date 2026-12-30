@@ -500,7 +500,7 @@ class NonStationaryFilters2D(LinearOperator):
         nhz: int,
     ) -> NDArray:
         # Currently a race condition seem to occur when updating parts of hs multiple times within
-        # the same loop (see https://numba.pydata.org/numba-doc/latest/user/parallel.html?highlight=njit).
+        # the same loop (see https://numba.readthedocs.io/en/stable/user/parallel.html).
         # Until atomic operations are provided we create a temporary filter array and store intermediate
         # results from each ix and reduce them at the end.
         # Note: the shape is written out explicitly as numba (with parallel=True)
