@@ -14,6 +14,7 @@ from pylops.utils.backend import (
     get_array_module,
     get_sliding_window_view,
     to_cupy_conditional,
+    xp_capabilities,
 )
 from pylops.utils.decorators import reshaped
 from pylops.utils.tapers import taper
@@ -87,6 +88,15 @@ def sliding1d_design(
     return nwins, dim, mwins_inends, dwins_inends
 
 
+@xp_capabilities(
+    skip_backends=(
+        (
+            "array_api_strict",
+            "uses sliding_window_view and in-place slice accumulation",
+        ),
+    ),
+    reason="uses get_sliding_window_view, to_cupy_conditional, and in-place slice updates",
+)
 class Sliding1D(LinearOperator):
     r"""1D Sliding transform operator.
 

@@ -512,6 +512,14 @@ assert Shift.__xp_capabilities__["np_only"] is False
 assert [b for b, _ in Bilinear.__xp_capabilities__["skip_backends"]] == ["array_api_strict"]
 assert [b for b, _ in Interp.__xp_capabilities__["skip_backends"]] == ["array_api_strict"]
 
+# Sliding1D/2D/3D and Patch2D/3D
+from pylops.signalprocessing import Patch2D, Patch3D, Sliding1D, Sliding2D, Sliding3D
+
+for win_cls in (Sliding1D, Sliding2D, Sliding3D, Patch2D, Patch3D):
+    assert [b for b, _ in win_cls.__xp_capabilities__["skip_backends"]] == [
+        "array_api_strict"
+    ]
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False
