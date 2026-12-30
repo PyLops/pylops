@@ -210,12 +210,12 @@ def array_concat(arrays: Sequence[ArrayT], axis: int = 0) -> ArrayT:
     return out
 
 
-def array_vector_norm(x: ArrayProtocol, ord: int | float = 2) -> Any:
+def array_vector_norm(x: ArrayProtocol, order: int | float = 2) -> Any:
     """Compute vector norm of ``x`` across NumPy, CuPy, JAX, and Array API backends."""
     if deps.array_api_enabled:
-        return array_namespace(x).linalg.vector_norm(x, ord=ord)
+        return array_namespace(x).linalg.vector_norm(x, ord=order)
     ncp = get_array_module(x)
-    return ncp.linalg.norm(x) if ord == 2 else ncp.linalg.norm(x, ord=ord)
+    return ncp.linalg.norm(x) if order == 2 else ncp.linalg.norm(x, ord=order)
 
 
 def array_zeros(

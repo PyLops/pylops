@@ -3470,7 +3470,7 @@ class SplitBregman(Solver):
             ]
         )
         self.costregL1 = [
-            epsRL1**2 * array_vector_norm(RegL1.matvec(x), ord=1)
+            epsRL1**2 * array_vector_norm(RegL1.matvec(x), order=1)
             for epsRL1, RegL1 in zip(self.epsRL1s, self.RegsL1, strict=True)
         ]
         reg_l2_sum = (
