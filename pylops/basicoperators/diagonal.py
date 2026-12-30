@@ -2,21 +2,13 @@ __all__ = ["Diagonal"]
 
 
 import numpy as np
+from array_api_extra import create_diagonal
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import (
-    array_conj,
-    array_diag,
-    array_is_complex,
-    array_namespace,
-    array_ravel,
-    array_reshape,
-    to_cupy_conditional,
-    xp_capabilities,
-)
+from pylops.utils.backend import array_namespace, to_cupy_conditional, xp_capabilities
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike, NDArray
 
 
 @xp_capabilities()
@@ -98,11 +90,12 @@ class Diagonal(LinearOperator):
         dims = self.diag.shape if dims is None else _value_or_sized_to_tuple(dims)
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dims, name=name)
 
-        self.complex = array_is_complex(self.diag)
+        xp = array_namespace(self.diag)
+        self.complex = bool(xp.isdtype(self.diag.dtype, "complex floating"))
         if origdims is not None:
             diagdims = [1] * len(self.dims)
             diagdims[axis] = self.dims[axis]
-            self.diag = array_reshape(self.diag, tuple(diagdims))
+            self.diag = xp.reshape(self.diag, tuple(diagdims))
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:
@@ -115,11 +108,13 @@ class Diagonal(LinearOperator):
     def _rmatvec(self, x: NDArray) -> NDArray:
         if type(self.diag) is not type(x):
             self.diag = to_cupy_conditional(x, self.diag)
-        diagadj = array_conj(self.diag) if self.complex else self.diag
+        diagadj = (
+            array_namespace(self.diag).conj(self.diag) if self.complex else self.diag
+        )
         y = diagadj * x
         return y
 
-    def matrix(self) -> NDArray:
+    def matrix(self) -> ArrayProtocol:
         """Return diagonal matrix as dense :obj:`numpy.ndarray`
 
         Returns
@@ -128,9 +123,10 @@ class Diagonal(LinearOperator):
             Dense matrix.
 
         """
-        return array_diag(self.diag)
+        xp = array_namespace(self.diag)
+        return create_diagonal(xp.reshape(self.diag, (-1,)), xp=xp)
 
-    def todense(self) -> NDArray:
+    def todense(self) -> ArrayProtocol:
         """Fast implementation of todense based on known structure of the
         operator
 
@@ -145,4 +141,6 @@ class Diagonal(LinearOperator):
             dims = list(self.dims)
             dims[self.axis] = 1
             xp = array_namespace(self.diag)
-            return array_diag(array_ravel(xp.tile(self.diag, tuple(dims))))
+            return create_diagonal(
+                xp.reshape(xp.tile(self.diag, tuple(dims)), (-1,)), xp=xp
+            )

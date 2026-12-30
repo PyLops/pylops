@@ -12,10 +12,8 @@ import numpy as np
 from pylops.optimization.basesolver import Solver, _units
 from pylops.optimization.callback import _callback_stop
 from pylops.utils.backend import (
-    array_copy,
-    array_is_complex,
+    array_namespace,
     array_vdot,
-    array_vector_norm,
     get_array_module,
     supports_preallocate,
     xp_capabilities,
@@ -101,7 +99,7 @@ class CG(Solver):
     def _print_step(self, x: NDArray) -> None:
         strx = (
             f"{complex(x[0]):1.2e}        "
-            if array_is_complex(x)
+            if array_namespace(x).isdtype(x.dtype, "complex floating")
             else f"{float(x[0]):11.4e}        "
         )
         msg = f"{self.iiter:6g}        " + strx + f"{self.cost[self.iiter]:11.4e}"
@@ -196,9 +194,9 @@ class CG(Solver):
         # initialize solver
         if x0 is None:
             x = self.ncp.zeros(self.Op.shape[1], dtype=self.y.dtype)
-            self.r = array_copy(self.y)
+            self.r = self.ncp.asarray(self.y, copy=True)
         else:
-            x = array_copy(x0)
+            x = self.ncp.asarray(x0, copy=True)
             if not self.preallocate:
                 self.r = self.y - self.Op.matvec(x)
             else:
@@ -210,7 +208,7 @@ class CG(Solver):
                     self.r = self.r - self.damp * x
                 else:
                     self.ncp.subtract(self.r, self.damp * x, out=self.r)
-        self.c = array_copy(self.r)
+        self.c = self.ncp.asarray(self.r, copy=True)
         self.kold = self.ncp.abs(array_vdot(self.r, self.r))
 
         # initialize other internal variabled
@@ -224,7 +222,7 @@ class CG(Solver):
 
         # print setup
         if show:
-            self._print_setup(array_is_complex(x))
+            self._print_setup(array_namespace(x).isdtype(x.dtype, "complex floating"))
         return x
 
     def step(self, x: NDArray, show: bool = False) -> NDArray:
@@ -494,7 +492,7 @@ class CGLS(Solver):
     def _print_step(self, x: NDArray) -> None:
         strx = (
             f"{complex(x[0]):1.2e}   "
-            if array_is_complex(x)
+            if array_namespace(x).isdtype(x.dtype, "complex floating")
             else f"{float(x[0]):11.4e}        "
         )
         msg = (
@@ -593,10 +591,10 @@ class CGLS(Solver):
         # initialize solver
         if x0 is None:
             x = self.ncp.zeros(self.Op.shape[1], dtype=y.dtype)
-            self.s = array_copy(self.y)
+            self.s = self.ncp.asarray(self.y, copy=True)
             self.c = self.Op.rmatvec(self.s)
         else:
-            x = array_copy(x0)
+            x = self.ncp.asarray(x0, copy=True)
             if not self.preallocate:
                 self.s = self.y - self.Op.matvec(x)
                 self.c = self.Op.rmatvec(self.s) - damp * x
@@ -619,7 +617,7 @@ class CGLS(Solver):
         # create variables to track the residual norm and iterations
         self.cost = []
         self.cost1 = []
-        self.cost.append(float(array_vector_norm(self.s)))
+        self.cost.append(float(self.ncp.linalg.vector_norm(self.s)))
         self.cost1.append(
             float(
                 self.ncp.sqrt(
@@ -631,7 +629,7 @@ class CGLS(Solver):
 
         # print setup
         if show:
-            self._print_setup(array_is_complex(x))
+            self._print_setup(array_namespace(x).isdtype(x.dtype, "complex floating"))
         return x
 
     def step(self, x: NDArray, show: bool = False) -> NDArray:
@@ -677,7 +675,7 @@ class CGLS(Solver):
         self.q = self.Op.matvec(self.c)
         self.kold = k
         self.iiter += 1
-        self.cost.append(float(array_vector_norm(self.s)))
+        self.cost.append(float(self.ncp.linalg.vector_norm(self.s)))
         self.cost1.append(
             float(
                 self.ncp.sqrt(
@@ -1004,7 +1002,7 @@ class LSQR(Solver):
         test2: float = self.alfa / self.beta
         strx: str = (
             f"{complex(x[0]):1.2e}   "
-            if array_is_complex(x)
+            if array_namespace(x).isdtype(x.dtype, "complex floating")
             else f"{float(x[0]):11.4e}"
         )
         str1: str = f"{0:6g} " + strx
@@ -1015,7 +1013,7 @@ class LSQR(Solver):
     def _print_step(self, x: NDArray) -> None:
         strx = (
             f"{complex(x[0]):1.2e}   "
-            if array_is_complex(x)
+            if array_namespace(x).isdtype(x.dtype, "complex floating")
             else f"{float(x[0]):11.4e}"
         )
         str1 = f"{self.iiter:6g} " + strx
@@ -1168,32 +1166,32 @@ class LSQR(Solver):
         # bidiagonalization. These satisfy beta*u=b-Op(x0), alfa*v=Op'u
         if x0 is None:
             x = self.ncp.zeros(self.Op.shape[1], dtype=y.dtype)
-            self.u = array_copy(y)
+            self.u = self.ncp.asarray(y, copy=True)
         else:
-            x = array_copy(x0)
+            x = self.ncp.asarray(x0, copy=True)
             if not self.preallocate:
                 self.u = self.y - self.Op.matvec(x0)
             else:
                 self.u = self.ncp.empty_like(self.y)
                 self.ncp.subtract(self.y, self.Op.matvec(x0), out=self.u)
         self.alfa = 0.0
-        self.beta = array_vector_norm(self.u)
+        self.beta = self.ncp.linalg.vector_norm(self.u)
         if self.beta > 0.0:
             if not self.preallocate:
                 self.u = self.u / self.beta
             else:
                 self.ncp.divide(self.u, self.beta, out=self.u)
             self.v = self.Op.rmatvec(self.u)
-            self.alfa = array_vector_norm(self.v)
+            self.alfa = self.ncp.linalg.vector_norm(self.v)
             if self.alfa > 0:
                 if not self.preallocate:
                     self.v = self.v / self.alfa
                 else:
                     self.ncp.divide(self.v, self.alfa, out=self.v)
         else:
-            self.v = array_copy(x)
+            self.v = self.ncp.asarray(x, copy=True)
             self.alfa = 0
-        self.w = array_copy(self.v)
+        self.w = self.ncp.asarray(self.v, copy=True)
 
         # check if solution is already found
         self.arnorm: float = self.alfa * self.beta
@@ -1218,7 +1216,9 @@ class LSQR(Solver):
 
         # print setup
         if show:
-            self._print_setup(x, array_is_complex(x))
+            self._print_setup(
+                x, array_namespace(x).isdtype(x.dtype, "complex floating")
+            )
         if self.arnorm == 0:
             print(" ")
             print("LSQR finished")
@@ -1250,7 +1250,7 @@ class LSQR(Solver):
         else:
             self.ncp.multiply(self.u, self.alfa, out=self.u)
             self.ncp.subtract(self.Op.matvec(self.v), self.u, out=self.u)
-        self.beta = array_vector_norm(self.u)
+        self.beta = self.ncp.linalg.vector_norm(self.u)
         if self.beta > 0:
             if not self.preallocate:
                 self.u = self.u / self.beta
@@ -1264,7 +1264,7 @@ class LSQR(Solver):
             else:
                 self.ncp.multiply(self.v, self.beta, out=self.v)
                 self.ncp.subtract(self.Op.rmatvec(self.u), self.v, out=self.v)
-            self.alfa = array_vector_norm(self.v)
+            self.alfa = self.ncp.linalg.vector_norm(self.v)
             if self.alfa > 0:
                 if not self.preallocate:
                     self.v = self.v / self.alfa
@@ -1303,7 +1303,7 @@ class LSQR(Solver):
             self.ncp.add(x, self.w1, out=x)
             self.ncp.multiply(self.w, self.t2, out=self.w)
             self.ncp.add(self.v, self.w, out=self.w)
-        self.ddnorm = self.ddnorm + array_vector_norm(self.dk) ** 2.0
+        self.ddnorm = self.ddnorm + self.ncp.linalg.vector_norm(self.dk) ** 2.0
         if self.calc_var:
             # accumulate the element-wise square of dk (one variance per unknown)
             self.var = self.var + self.ncp.square(self.dk)

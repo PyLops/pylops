@@ -25,8 +25,6 @@ from pylops import get_ndarray_multiplication
 from pylops.optimization.basic import cgls
 from pylops.utils.backend import (
     array_namespace,
-    array_ravel,
-    array_reshape,
     get_array_module,
     get_module,
     get_sparse_eye,
@@ -469,7 +467,7 @@ class LinearOperator(_LinearOperator):
                 [self.matvec(col.toarray().reshape(-1)) for col in X.T], axis=1
             )
         xp = array_namespace(X)
-        cols = [self.matvec(array_reshape(X[:, i], (-1,))) for i in range(X.shape[1])]
+        cols = [self.matvec(xp.reshape(X[:, i], (-1,))) for i in range(X.shape[1])]
         return xp.stack(cols, axis=1)
 
     def _rmatmat(self, X: NDArray) -> NDArray:
@@ -483,7 +481,7 @@ class LinearOperator(_LinearOperator):
                 [self.rmatvec(col.toarray().reshape(-1)) for col in X.T], axis=1
             )
         xp = array_namespace(X)
-        cols = [self.rmatvec(array_reshape(X[:, i], (-1,))) for i in range(X.shape[1])]
+        cols = [self.rmatvec(xp.reshape(X[:, i], (-1,))) for i in range(X.shape[1])]
         return xp.stack(cols, axis=1)
 
     def _adjoint(self) -> LinearOperator:
@@ -540,9 +538,9 @@ class LinearOperator(_LinearOperator):
         y = self._matvec(x)
 
         if x.ndim == 1:
-            y = array_reshape(y, (M,))
+            y = array_namespace(y).reshape(y, (M,))
         elif x.ndim == 2:
-            y = array_reshape(y, (M, 1))
+            y = array_namespace(y).reshape(y, (M, 1))
         else:
             msg = "Invalid shape returned by user-defined matvec()"
             raise ValueError(msg)
@@ -576,9 +574,9 @@ class LinearOperator(_LinearOperator):
         y = self._rmatvec(x)
 
         if x.ndim == 1:
-            y = array_reshape(y, (N,))
+            y = array_namespace(y).reshape(y, (N,))
         elif x.ndim == 2:
-            y = array_reshape(y, (N, 1))
+            y = array_namespace(y).reshape(y, (N, 1))
         else:
             msg = "Invalid shape returned by user-defined rmatvec()"
             raise ValueError(msg)
@@ -696,12 +694,13 @@ class LinearOperator(_LinearOperator):
                 raise ValueError(msg)
             is_dims_shaped = x.shape == self.dims
             is_dims_shaped_matrix = len(x.shape) > 1 and x.shape[:-1] == self.dims
+            xp = array_namespace(x)
             if is_dims_shaped:
                 # (dims1, ..., dimsK) => (dims1 * ... * dimsK,) == self.shape
-                x = array_ravel(x)
+                x = xp.reshape(x, (-1,))
             if is_dims_shaped_matrix and not self.forceflat:
                 # (dims1, ..., dimsK, P) => (dims1 * ... * dimsK, P)
-                x = array_reshape(x, (-1, x.shape[-1]))
+                x = xp.reshape(x, (-1, x.shape[-1]))
             if x.ndim == 1:
                 y = self.matvec(x)
                 if (
@@ -709,7 +708,7 @@ class LinearOperator(_LinearOperator):
                     and not self.forceflat
                     and get_ndarray_multiplication()
                 ):
-                    y = array_reshape(y, self.dimsd)
+                    y = xp.reshape(y, self.dimsd)
                 return y
             elif x.ndim == 2:
                 y = self.matmat(x)
@@ -718,7 +717,7 @@ class LinearOperator(_LinearOperator):
                     and not self.forceflat
                     and get_ndarray_multiplication()
                 ):
-                    y = array_reshape(y, (*self.dimsd, -1))
+                    y = xp.reshape(y, (*self.dimsd, -1))
                 return y
             else:
                 msg = (

@@ -11,12 +11,8 @@ import array_api_extra.testing as xpt
 import pylops
 from pylops.utils import deps
 from pylops.utils.backend import (
-    array_is_complex,
     array_namespace,
-    array_ravel,
-    array_reshape,
     array_swapaxes,
-    xp_device,
     xp_float_to_complex,
 )
 
@@ -28,8 +24,6 @@ x = xp.asarray([10.0, 20.0, 30.0, 40.0], dtype=xp.float64)
 D = pylops.Diagonal(d, dtype=np.float64)
 
 assert array_namespace(d) is xp
-assert array_is_complex(d) is False
-assert xp_device(d) == d.device
 assert xp_float_to_complex(xp.float32, xp) == xp.complex64
 
 y = D @ x
@@ -52,7 +46,6 @@ xpt.assert_close(D.todense(), expected_diag, xp=xp)
 dc = xp.asarray([1.0 + 2.0j, 3.0 - 4.0j], dtype=xp.complex128)
 xc = xp.asarray([2.0 - 1.0j, 1.0 + 1.0j], dtype=xp.complex128)
 Dc = pylops.Diagonal(dc, dtype=np.complex128)
-assert array_is_complex(dc) is True
 xpt.assert_close(Dc @ xc, dc * xc, xp=xp)
 xpt.assert_close(Dc.H @ xc, xp.conj(dc) * xc, xp=xp)
 
@@ -63,8 +56,6 @@ D2 = pylops.Diagonal(d2, dims=(2, 3), axis=1, dtype=np.float64)
 xpt.assert_close(D2 @ x2, x2 * d2[None, :], xp=xp)
 
 # Backend helpers
-assert array_reshape(x2, (3, 2)).shape == (3, 2)
-assert array_ravel(x2).shape == (6,)
 assert array_swapaxes(x2, 0, 1).shape == (3, 2)
 
 # Mixing mismatched array namespaces must raise TypeError (no silent transfer)
@@ -115,6 +106,26 @@ for solver_cls in (CG, CGLS, LSQR):
     assert solver_cls.__xp_capabilities__["np_only"] is False
     assert solver_cls.__xp_capabilities__["jax_jit"] is False
     assert solver_cls.__xp_capabilities__["allow_dask_compute"] is False
+
+# inplace_* helpers via array_api_extra.at
+from pylops.utils.backend import (
+    inplace_add,
+    inplace_divide,
+    inplace_multiply,
+    inplace_set,
+)
+
+y_ip = xp.zeros((3, 4), dtype=xp.float64)
+sl = (slice(0, 2), slice(None))
+y_ip = inplace_set(xp.ones((2, 4), dtype=xp.float64), y_ip, sl)
+y_ip = inplace_add(xp.ones((2, 4), dtype=xp.float64), y_ip, sl)
+y_ip = inplace_multiply(3.0, y_ip, sl)
+y_ip = inplace_divide(2.0, y_ip, sl)
+expected_ip = xp.asarray(
+    [[3.0, 3.0, 3.0, 3.0], [3.0, 3.0, 3.0, 3.0], [0.0, 0.0, 0.0, 0.0]],
+    dtype=xp.float64,
+)
+xpt.assert_close(y_ip, expected_ip, xp=xp)
 
 print("OK")
 """
