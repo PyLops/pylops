@@ -520,6 +520,16 @@ for win_cls in (Sliding1D, Sliding2D, Sliding3D, Patch2D, Patch3D):
         "array_api_strict"
     ]
 
+# DCT, DWT, DWT2D, DWTND, DTCWT
+from pylops.signalprocessing import DCT, DTCWT, DWT, DWT2D, DWTND
+
+DctOp = DCT(dims=(3, 4), type=2, dtype="float64")
+x_dct = xp.reshape(x_fft2, (-1,))
+xpt.assert_close(DctOp.H @ (DctOp @ x_dct), x_dct, atol=1e-12, xp=xp)
+assert DCT.__xp_capabilities__["np_only"] is False
+for wt_cls in (DWT, DWT2D, DWTND, DTCWT):
+    assert wt_cls.__xp_capabilities__["np_only"] is True
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False

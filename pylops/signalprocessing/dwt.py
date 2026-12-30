@@ -8,6 +8,7 @@ from pylops import LinearOperator
 from pylops.basicoperators import Pad
 from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 pywt_message = deps.pywt_import("the dwt module")
@@ -34,6 +35,10 @@ def _adjointwavelet(wavelet: str) -> str:
     return waveletadj
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="delegates to external pywt library",
+)
 class DWT(LinearOperator):
     """One dimensional Wavelet operator.
 
@@ -128,7 +133,9 @@ class DWT(LinearOperator):
         self.axis = axis
         dimsd = list(dims)
         dimsd[self.axis] = ndimpow2
-        super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
+        super().__init__(
+            dtype=np.dtype(dtype), dims=dims, dimsd=tuple(dimsd), name=name
+        )
 
         # apply transform to find out slices
         _, self.sl = pywt.coeffs_to_array(
