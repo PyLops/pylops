@@ -3,9 +3,11 @@ __all__ = ["Kronecker"]
 import numpy as np
 
 from pylops import LinearOperator
-from pylops.utils.typing import DTypeLike, NDArray
+from pylops.utils.backend import array_namespace, xp_capabilities
+from pylops.utils.typing import ArrayProtocol, DTypeLike
 
 
+@xp_capabilities()
 class Kronecker(LinearOperator):
     r"""Kronecker operator.
 
@@ -80,14 +82,14 @@ class Kronecker(LinearOperator):
         )
         super().__init__(dtype=np.dtype(dtype), shape=shape, name=name)
 
-    def _matvec(self, x: NDArray) -> NDArray:
-        x = x.reshape(self.Op1.shape[1], self.Op2.shape[1])
-        y = self.Op2.matmat(x.T).T
-        y = self.Op1.matmat(y).ravel()
-        return y
+    def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        xp = array_namespace(x)
+        x_2d = xp.reshape(x, (self.Op1.shape[1], self.Op2.shape[1]))
+        y = self.Op2.matmat(x_2d.T).T
+        return xp.reshape(self.Op1.matmat(y), (-1,))
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        x = x.reshape(self.Op1.shape[0], self.Op2.shape[0])
-        y = self.Op2H.matmat(x.T).T
-        y = self.Op1H.matmat(y).ravel()
-        return y
+    def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        xp = array_namespace(x)
+        x_2d = xp.reshape(x, (self.Op1.shape[0], self.Op2.shape[0]))
+        y = self.Op2H.matmat(x_2d.T).T
+        return xp.reshape(self.Op1H.matmat(y), (-1,))

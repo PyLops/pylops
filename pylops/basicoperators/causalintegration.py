@@ -3,13 +3,21 @@ __all__ = ["CausalIntegration"]
 from typing import Literal
 
 import numpy as np
+from array_api_extra import pad as _xpx_pad
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
+from pylops.utils.backend import (
+    array_namespace,
+    inplace_add,
+    inplace_set,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
+@xp_capabilities()
 class CausalIntegration(LinearOperator):
     r"""Causal integration.
 
@@ -115,30 +123,40 @@ class CausalIntegration(LinearOperator):
         dimsd = list(dims)
         if self.removefirst:
             dimsd[self.axis] -= 1
-        super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
+        super().__init__(
+            dtype=np.dtype(dtype), dims=dims, dimsd=tuple(dimsd), name=name
+        )
 
     @reshaped(swapaxis=True)
-    def _matvec(self, x: NDArray) -> NDArray:
-        y = self.sampling * np.cumsum(x, axis=-1)
+    def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        xp = array_namespace(x)
+        y = xp.multiply(self.sampling, xp.cumulative_sum(x, axis=-1))
         if self.kind in ("half", "trapezoidal"):
-            y -= self.sampling * x / 2.0
+            y = xp.subtract(y, xp.divide(xp.multiply(self.sampling, x), 2.0))
         if self.kind == "trapezoidal":
-            y[..., 1:] -= self.sampling * x[..., 0:1] / 2.0
+            sl = (Ellipsis, slice(1, None))
+            x0 = xp.take(x, xp.asarray([0], dtype=xp.int64), axis=-1)
+            y = inplace_add(xp.divide(xp.multiply(-self.sampling, x0), 2.0), y, sl)
         if self.removefirst:
-            y = y[..., 1:]
+            y = xp.take(y, xp.arange(1, y.shape[-1]), axis=-1)
         return y
 
     @reshaped(swapaxis=True)
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        xp = array_namespace(x)
         if self.removefirst:
-            x = np.insert(x, 0, 0, axis=-1)
-        xflip = np.flip(x, axis=-1)
+            pad_width = [(0, 0)] * (x.ndim - 1) + [(1, 0)]
+            x = _xpx_pad(x, pad_width, mode="constant", xp=xp)
+        xflip = xp.flip(x, axis=-1)
         if self.kind == "half":
-            y = self.sampling * (np.cumsum(xflip, axis=-1) - xflip / 2.0)
+            y = self.sampling * (xp.cumulative_sum(xflip, axis=-1) - xflip / 2.0)
         elif self.kind == "trapezoidal":
-            y = self.sampling * (np.cumsum(xflip, axis=-1) - xflip / 2.0)
-            y[..., -1] = self.sampling * np.sum(xflip, axis=-1) / 2.0
+            y = self.sampling * (xp.cumulative_sum(xflip, axis=-1) - xflip / 2.0)
+            y = inplace_set(
+                self.sampling * xp.sum(xflip, axis=-1) / 2.0,
+                y,
+                (Ellipsis, -1),
+            )
         else:
-            y = self.sampling * np.cumsum(xflip, axis=-1)
-        y = np.flip(y, axis=-1)
-        return y
+            y = self.sampling * xp.cumulative_sum(xflip, axis=-1)
+        return xp.flip(y, axis=-1)

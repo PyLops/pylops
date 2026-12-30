@@ -289,6 +289,60 @@ xpt.assert_close(xp.sum(y_l * x_gl), xp.sum(x_gl * (L_op.H @ x_gl)), atol=1e-12,
 for op_cls in (Conj, Real, Imag, Block, Gradient, Laplacian):
     assert op_cls.__xp_capabilities__["np_only"] is False
 
+# Remaining pure-array basicoperators: Kronecker, CausalIntegration, Regression, LinearRegression, DirectionalDerivative
+from pylops.basicoperators import (
+    CausalIntegration,
+    FirstDirectionalDerivative,
+    Kronecker,
+    LinearRegression,
+    Regression,
+    SecondDirectionalDerivative,
+)
+
+K_op = Kronecker(D, Identity(2, dtype=np.float64), dtype=np.float64)
+xk = xp.arange(8, dtype=xp.float64)
+yk = K_op @ xk
+assert yk.shape == (8,)
+xpt.assert_close(xp.sum(yk * yk), xp.sum(xk * (K_op.H @ yk)), atol=1e-12, xp=xp)
+
+for ci_kind in ("full", "half", "trapezoidal"):
+    CI = CausalIntegration(dims=(5,), kind=ci_kind, dtype=np.float64)
+    xci = xp.asarray([1.0, 2.0, 3.0, 4.0, 5.0], dtype=xp.float64)
+    yci = xp.asarray([2.0, -1.0, 3.0, 0.5, -2.0], dtype=xp.float64)
+    xpt.assert_close(
+        xp.sum((CI @ xci) * yci), xp.sum(xci * (CI.H @ yci)), atol=1e-12, xp=xp
+    )
+
+t_reg = xp.asarray([0.0, 1.0, 2.0, 3.0], dtype=xp.float64)
+Reg = Regression(t_reg, order=2, dtype=np.float64)
+x_reg = xp.asarray([1.0, 2.0, 0.5], dtype=xp.float64)
+y_reg = Reg @ x_reg
+xpt.assert_close(y_reg, 1.0 + 2.0 * t_reg + 0.5 * t_reg**2, xp=xp)
+xpt.assert_close(
+    xp.sum(y_reg * y_reg), xp.sum(x_reg * (Reg.H @ y_reg)), atol=1e-12, xp=xp
+)
+LReg = LinearRegression(t_reg, dtype=np.float64)
+x_lreg = xp.asarray([1.0, 2.0], dtype=xp.float64)
+xpt.assert_close(LReg @ x_lreg, 1.0 + 2.0 * t_reg, xp=xp)
+
+v_dir = xp.asarray([1.0, 0.0], dtype=xp.float64)
+DD1 = FirstDirectionalDerivative(dims=(3, 4), v=v_dir, dtype=np.float64)
+y_dd1 = DD1 @ x_gl
+assert y_dd1.shape == (3, 4)
+DD2 = SecondDirectionalDerivative(dims=(3, 4), v=v_dir, dtype=np.float64)
+y_dd2 = DD2 @ x_gl
+assert y_dd2.shape == (3, 4)
+
+for op_cls in (
+    Kronecker,
+    CausalIntegration,
+    Regression,
+    LinearRegression,
+    FirstDirectionalDerivative,
+    SecondDirectionalDerivative,
+):
+    assert op_cls.__xp_capabilities__["np_only"] is False
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False
