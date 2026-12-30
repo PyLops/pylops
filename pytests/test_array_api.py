@@ -426,6 +426,15 @@ for sp_cls in (IRLS, SplitBregman):
     assert sp_cls.__xp_capabilities__["jax_jit"] is False
     assert sp_cls.__xp_capabilities__["allow_dask_compute"] is False
 
+# OMP and SPGL1
+from pylops.optimization.cls_sparsity import OMP, SPGL1
+
+assert OMP.__xp_capabilities__["np_only"] is False
+assert OMP.__xp_capabilities__["jax_jit"] is False
+assert OMP.__xp_capabilities__["allow_dask_compute"] is False
+assert OMP.__xp_capabilities__["skip_backends"] == ("array_api_strict",)
+assert SPGL1.__xp_capabilities__["np_only"] is True
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False

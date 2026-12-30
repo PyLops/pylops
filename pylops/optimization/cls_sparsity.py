@@ -899,6 +899,12 @@ class IRLS(Solver):
         return x, self.nouter
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=("array_api_strict",),
+    reason="eager Python control flow with data-dependent column selection and fancy-index scatter (unsupported by array_api_strict)",
+)
 class OMP(Solver):
     r"""Orthogonal Matching Pursuit (OMP).
 
@@ -1012,9 +1018,10 @@ class OMP(Solver):
         print(head1)
 
     def _print_step(self, x: NDArray) -> None:
-        strx = f"{x[0]:1.2e}   " if np.iscomplexobj(x) else f"{x[0]:11.4e}"
+        is_c = array_namespace(x).isdtype(x.dtype, "complex floating")
+        strx = f"{complex(x[0]):1.2e}   " if is_c else f"{float(x[0]):11.4e}"
         str1 = f"{self.iiter:6g}        " + strx
-        str2 = f"         {self.cost[-1]:10.3e}"
+        str2 = f"         {float(self.cost[-1]):10.3e}"
         print(str1 + str2)
 
     def memory_usage(
@@ -1115,17 +1122,19 @@ class OMP(Solver):
 
         # find normalization factor for each column
         if self.normalizecols:
-            ncols = self.Opbasis.shape[1]
-            self.norms = self.ncp.zeros(ncols)
+            ncols = int(self.Opbasis.shape[1])
+            unit_dtype = y.dtype if deps.array_api_enabled else self.Opbasis.dtype
+            norms = []
             for icol in range(ncols):
-                unit = self.ncp.zeros(ncols, dtype=self.Opbasis.dtype)
-                unit[icol] = 1
-                self.norms[icol] = self.ncp.linalg.norm(self.Opbasis.matvec(unit))
+                unit = self.ncp.zeros(ncols, dtype=unit_dtype)
+                unit = inplace_set(self.ncp.asarray(1, dtype=unit_dtype), unit, icol)
+                norms.append(self.ncp.linalg.vector_norm(self.Opbasis.matvec(unit)))
+            self.norms = self.ncp.asarray(norms)
 
         # create variables to track the residual norm and iterations
-        self.res = self.y.copy()
+        self.res = self.ncp.asarray(self.y, copy=True)
         self.cost = [
-            float(np.linalg.norm(self.res)),
+            float(self.ncp.linalg.vector_norm(self.res)),
         ]
         self.iiter = 0
 
@@ -1180,66 +1189,76 @@ class OMP(Solver):
         cres_abs = self.ncp.abs(cres)
         # choose column with max cres
         cres_max = self.ncp.max(cres_abs)
-        imax = self.ncp.argwhere(cres_abs == cres_max).ravel()
-        nimax = len(imax)
-        if nimax > 0:
-            imax = imax[np.random.permutation(nimax)[0]]
+        imax = self.ncp.nonzero(cres_abs == cres_max)[0]
+        nimax = imax.shape[0]
+        if nimax > 1:
+            imax = imax[int(np.random.permutation(nimax)[0])]
         else:
             imax = imax[0]
+        imax_int = int(imax)
         # update active set
-        if imax not in cols:
+        if imax_int not in cols:
             addnew = True
-            cols.append(int(imax))
+            cols.append(imax_int)
         else:
             addnew = False
-            imax_in_cols = cols.index(imax)
+            imax_in_cols = cols.index(imax_int)
 
         # estimate model for current set of columns
         if self.niter_inner == 0:
             # MP update
             Opcol = self.Op.apply_columns(
                 [
-                    int(imax),
+                    imax_int,
                 ]
             )
             if not self.optimal_coeff:
                 # update with coefficient that maximizes the inner product
+                coeff = cres[imax_int]
                 if not self.preallocate:
-                    self.res -= Opcol.matvec(cres[imax] * self.ncp.ones(1))
+                    self.res = self.res - Opcol.matvec(
+                        coeff * self.ncp.ones(1, dtype=self.res.dtype)
+                    )
                 else:
                     self.ncp.subtract(
                         self.res,
-                        Opcol.matvec(cres[imax] * self.ncp.ones(1)),
+                        Opcol.matvec(coeff * self.ncp.ones(1, dtype=self.res.dtype)),
                         out=self.res,
                     )
                 if addnew:
-                    x.append(cres[imax])
+                    x.append(coeff)
                 else:
-                    x[imax_in_cols] += cres[imax]
+                    x[imax_in_cols] = x[imax_in_cols] + coeff
             else:
                 # find optimal coefficient that minimizes the residual (r - cres * col)
-                col = Opcol.matvec(self.ncp.ones(1, dtype=Opcol.dtype))
+                col_dtype = self.y.dtype if deps.array_api_enabled else Opcol.dtype
+                col = Opcol.matvec(self.ncp.ones(1, dtype=col_dtype))
                 cresopt = (Opcol.rmatvec(self.res) / Opcol.rmatvec(col))[0]
                 if not self.preallocate:
-                    self.res -= Opcol.matvec(cresopt * self.ncp.ones(1))
+                    self.res = self.res - Opcol.matvec(
+                        cresopt * self.ncp.ones(1, dtype=self.res.dtype)
+                    )
                 else:
                     self.ncp.subtract(
-                        self.res, Opcol.matvec(cresopt * self.ncp.ones(1)), out=self.res
+                        self.res,
+                        Opcol.matvec(cresopt * self.ncp.ones(1, dtype=self.res.dtype)),
+                        out=self.res,
                     )
                 if addnew:
                     x.append(cresopt)
                 else:
-                    x[imax_in_cols] += cresopt
+                    x[imax_in_cols] = x[imax_in_cols] + cresopt
         else:
             # OMP update
             Opcol = self.Op.apply_columns(cols)
             if engine == "scipy" and self.ncp == np:
                 x = lsqr(Opcol, self.y, iter_lim=self.niter_inner, **kwargs_solver)[0]
             elif engine == "pylops" or self.ncp != np:
+                x0_dtype = self.y.dtype if deps.array_api_enabled else Opcol.dtype
                 x = cgls(
                     Opcol,
                     self.y,
-                    self.ncp.zeros(int(Opcol.shape[1]), dtype=Opcol.dtype),
+                    self.ncp.zeros(int(Opcol.shape[1]), dtype=x0_dtype),
                     niter=self.niter_inner,
                     **kwargs_solver,
                 )[0]
@@ -1250,7 +1269,7 @@ class OMP(Solver):
                 self.ncp.subtract(self.res, self.y, out=self.res)
 
         self.iiter += 1
-        self.cost.append(float(self.ncp.linalg.norm(self.res)))
+        self.cost.append(float(self.ncp.linalg.vector_norm(self.res)))
         if show:
             self._print_step(x)
         return x, cols
@@ -1337,8 +1356,9 @@ class OMP(Solver):
         self.cost = np.array(self.cost)
         self.nouter = self.iiter
 
-        xfin = self.ncp.zeros(int(self.Op.shape[1]), dtype=self.Op.dtype)
-        xfin = inplace_set(self.ncp.array(x), xfin, self.ncp.array(cols))
+        x_dtype = self.y.dtype if deps.array_api_enabled else self.Op.dtype
+        xfin = self.ncp.zeros(int(self.Op.shape[1]), dtype=x_dtype)
+        xfin = inplace_set(self.ncp.asarray(x), xfin, self.ncp.asarray(cols))
 
         if show:
             self._print_finalize(nbar=55)
@@ -2496,6 +2516,10 @@ class FISTA(ISTA):
         return x
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="delegates to external spgl1.spgl1 solver",
+)
 class SPGL1(Solver):
     r"""Spectral Projected-Gradient for L1 norm.
 

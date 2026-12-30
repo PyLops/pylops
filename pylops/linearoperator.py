@@ -23,11 +23,13 @@ from scipy.sparse.linalg import lsqr, spsolve
 
 from pylops import get_ndarray_multiplication
 from pylops.optimization.basic import cgls
+from pylops.utils import deps
 from pylops.utils.backend import (
     array_namespace,
     get_array_module,
     get_module,
     get_sparse_eye,
+    inplace_set,
     xp_capabilities,
 )
 from pylops.utils.decorators import count
@@ -1393,24 +1395,37 @@ class _ColumnLinearOperator(LinearOperator):
         self._shape = (Op.shape[0], len(cols))
         self._dims = len(cols)
         if self.explicit:
-            self.Opcol = Op.A[:, cols]
+            if deps.array_api_enabled:
+                xp = array_namespace(Op.A)
+                self.Opcol = xp.take(Op.A, xp.asarray(cols), axis=1)
+            else:
+                self.Opcol = Op.A[:, cols]
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
         ncp = get_array_module(x)
         if self.explicit:
             y = self.Opcol @ x
         else:
-            y = ncp.zeros(int(self.Op.shape[1]), dtype=self.dtype)
-            y[self.cols] = x
+            dtype = x.dtype if deps.array_api_enabled else self.dtype
+            y = ncp.zeros(int(self.Op.shape[1]), dtype=dtype)
+            y = inplace_set(x, y, ncp.asarray(self.cols))
             y = self.Op._matvec(y)
         return y
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         if self.explicit:
-            y = self.Opcol.T.conj() @ x
+            if deps.array_api_enabled:
+                xp = array_namespace(x)
+                y = xp.conj(self.Opcol.T) @ x
+            else:
+                y = self.Opcol.T.conj() @ x
         else:
             y = self.Op._rmatvec(x)
-            y = y[self.cols]
+            if deps.array_api_enabled:
+                xp = array_namespace(y)
+                y = xp.take(y, xp.asarray(self.cols), axis=0)
+            else:
+                y = y[self.cols]
         return y
 
 
