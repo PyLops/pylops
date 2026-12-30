@@ -18,6 +18,7 @@ from pylops.signalprocessing._baseffts import (
 )
 from pylops.utils import deps
 from pylops.utils.backend import (
+    array_copy,
     array_namespace,
     get_array_module,
     get_sp_fft,
@@ -136,7 +137,7 @@ class _FFTND_numpy(_BaseFFTND):
             y = (
                 xpx.pad(y, self.ifftpad)
                 if deps.array_api_enabled
-                else np.pad(y, self.ifftpad)
+                else get_array_module(y).pad(y, self.ifftpad)
             )
         return y
 
@@ -173,7 +174,7 @@ class _FFTND_numpy(_BaseFFTND):
             x = fft_mod.ifftshift(x, axes=self._fftshift_after_axes)
         if self.real:
             # Apply scaling to obtain a correct adjoint for this operator
-            x_scaled = xp.asarray(x, copy=True)
+            x_scaled = array_copy(x)
             x_scaled = _swapaxes(xp, x_scaled, -1, axes[-1])
             x_scaled = inplace_divide(math.sqrt(2), x_scaled, self.slice)
             x_scaled = _swapaxes(xp, x_scaled, axes[-1], -1)
