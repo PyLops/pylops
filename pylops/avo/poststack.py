@@ -383,7 +383,7 @@ def PoststackInversion(
         # inversion without spatial regularization
         if explicit:
             if epsI is None and not simultaneous:
-                # solve unregularized equations indipendently trace-by-trace
+                # solve unregularized equations independently trace-by-trace
                 minv = get_lstsq(data)(
                     PPop.A, datar.reshape(nt0, nspatprod).squeeze(), **kwargs_solver
                 )[0]
@@ -503,7 +503,8 @@ def PoststackInversion(
 
     # compute residual
     if epsR is None:
-        datar -= PPop * minv.ravel()
+        # not in-place to avoid overwriting data
+        datar = datar - PPop * minv.ravel()
     else:
         datar = data.ravel() - PPop * minv.ravel()
 

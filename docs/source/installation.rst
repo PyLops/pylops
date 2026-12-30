@@ -9,7 +9,7 @@ The PyLops project strives to create a library that is easy to install in
 any environment and has a very limited number of dependencies.
 Required dependencies are limited to:
 
-* Python 3.10 or greater
+* Python 3.11 or greater
 * `NumPy <http://www.numpy.org>`_
 * `SciPy <http://www.scipy.org/scipylib/index.html>`_
 
@@ -433,12 +433,16 @@ them as part of the installation process of PyLops provided in the table below.
      - :py:class:`pylops.medical.CT2D`
      - |:white_check_mark:|
      - `pip install pylops[advanced]` / `uv add "pylops[advanced]"`
-   * - dtcwt
-     - :py:class:`pylops.signalprocessing.DTCWT`
+   * - Curvelets
+     - :py:class:`pylops.signalprocessing.UDCT`
      - |:white_check_mark:|
      - `pip install pylops[advanced]` / `uv add "pylops[advanced]"`
    * - Devito
      - :py:class:`pylops.waveeqprocessing.AcousticWave2D`
+     - |:white_check_mark:|
+     - `pip install pylops[advanced]` / `uv add "pylops[advanced]"`
+   * - dtcwt
+     - :py:class:`pylops.signalprocessing.DTCWT`
      - |:white_check_mark:|
      - `pip install pylops[advanced]` / `uv add "pylops[advanced]"`
    * - FFTW
@@ -457,7 +461,7 @@ them as part of the installation process of PyLops provided in the table below.
        :py:class:`pylops.signalprocessing.Radon3D`, :py:class:`pylops.signalprocessing.NonStationaryConvolve2D`,
        :py:class:`pylops.signalprocessing.NonStationaryFilters2D`, :py:class:`pylops.signalprocessing.NonStationaryConvolve3D`,
        :py:class:`pylops.signalprocessing.PWSprayer2D`, :py:class:`pylops.signalprocessing.PWSmoother2D`,
-       :py:class:`pylops.waveeqprocessing.Kirchhoff`
+       :py:class:`pylops.waveeqprocessing.Kirchhoff`, :py:class:`pylops.waveeqprocessing.Gravity`
      - |:red_circle:|
      - `pip install pylops[advanced]` / `uv add "pylops[advanced]"`
    * - PyMC and PyTensor
@@ -490,7 +494,7 @@ them as part of the installation process of PyLops provided in the table below.
      - |:red_circle:|
      - `pip install pylops[gpu-cu12]` / `uv add "pylops[gpu-cu12]"`
    * - JAX
-     - :py:class:`pylops.JAXOperator`
+     - :py:class:`pylops.JaxOperator`
      - |:red_circle:|
      - `pip install pylops[deep]` / `uv add "pylops[deep]"` (or GPU equivalents)
 

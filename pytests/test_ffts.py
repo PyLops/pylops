@@ -284,8 +284,6 @@ par5t = {
     "kwargs": {},
 }  # nfft<nt, complex input, mkl-fft engine
 
-np.random.seed(5)
-
 
 @pytest.mark.parametrize("par", [par1])
 def test_unknown_engine(par):
@@ -318,6 +316,34 @@ def test_unknown_engine(par):
         )
 
 
+@pytest.mark.parametrize("engine", ["numpy", "scipy", "fftw", "mkl_fft"])
+@pytest.mark.parametrize("opname", ["FFT", "FFT2D", "FFTND"])
+@pytest.mark.parametrize("scalar", [2, 2.0])
+def test_scalar_division(engine, opname, scalar, skip_fftw_with_mkl):
+    """Check that dividing by a scalar scales the operator, like ``Op * (1 / a)``,
+    instead of applying its inverse to the scalar
+    """
+    if engine == "mkl_fft" and not mkl_fft_enabled:
+        pytest.skip("mkl_fft is not installed")
+    if engine == "fftw" and backend == "cupy":
+        pytest.skip("fftw does not work with CuPy arrays")
+    if engine == "scipy" and backend == "cupy":
+        pytest.skip("scipy does not work with CuPy arrays")
+    if engine == "fftw" and opname != "FFT":
+        pytest.skip("FFT2D and FFTND have no fftw engine")
+    skip_fftw_with_mkl(engine)
+    if opname == "FFT":
+        Op = FFT(dims=(8,), nfft=8, engine=engine)
+    elif opname == "FFT2D":
+        Op = FFT2D(dims=(4, 6), engine=engine)
+    else:
+        Op = FFTND(dims=(2, 4, 6), engine=engine)
+    x = np.arange(Op.shape[1], dtype=np.float64)
+    Sop = Op / scalar
+    assert Sop.shape == Op.shape
+    assert_array_almost_equal(Sop @ x, (Op @ x) / 2, decimal=10)
+
+
 dtype_precision = [
     (np.float16, 1),
     (np.float32, 4),
@@ -340,10 +366,10 @@ pars_fft_small_real = [
 
 
 @pytest.mark.parametrize("par", pars_fft_small_real)
-def test_FFT_small_real(par):
+def test_FFT_small_real(par, skip_fftw_with_mkl):
+    skip_fftw_with_mkl(par["engine"])
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
 
     if backend == "numpy" or (backend == "cupy" and par["engine"] == "numpy"):
         dtype, decimal = par["dtype_precision"]
@@ -419,10 +445,10 @@ pars_fft_random_real = [
     reason="Dot-test failure with CuPy enabled when running entire test suite",
 )
 @pytest.mark.parametrize("par", pars_fft_random_real)
-def test_FFT_random_real(par):
+def test_FFT_random_real(par, skip_fftw_with_mkl):
+    skip_fftw_with_mkl(par["engine"])
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
 
     shape = par["shape"]
     dtype, decimal = par["dtype_precision"]
@@ -477,10 +503,10 @@ pars_fft_small_cpx = [
 
 
 @pytest.mark.parametrize("par", pars_fft_small_cpx)
-def test_FFT_small_complex(par):
+def test_FFT_small_complex(par, skip_fftw_with_mkl):
+    skip_fftw_with_mkl(par["engine"])
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
     dtype, decimal = par["dtype_precision"]
     norm = par["norm"]
     ifftshift_before = par["ifftshift_before"]
@@ -551,10 +577,10 @@ pars_fft_random_cpx = [
 
 
 @pytest.mark.parametrize("par", pars_fft_random_cpx)
-def test_FFT_random_complex(par):
+def test_FFT_random_complex(par, skip_fftw_with_mkl):
+    skip_fftw_with_mkl(par["engine"])
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
     if backend == "numpy" or (backend == "cupy" and par["engine"] == "numpy"):
         shape = par["shape"]
         dtype, decimal = par["dtype_precision"]
@@ -643,7 +669,6 @@ pars_fft2d_random_real = [
 def test_FFT2D_random_real(par):
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
     if backend == "numpy" or (backend == "cupy" and par["engine"] == "numpy"):
         shape = par["shape"]
         dtype, decimal = par["dtype_precision"]
@@ -706,7 +731,6 @@ pars_fft2d_random_cpx = [
 def test_FFT2D_random_complex(par):
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
     if backend == "numpy" or (backend == "cupy" and par["engine"] == "numpy"):
         shape = par["shape"]
         dtype, decimal = par["dtype_precision"]
@@ -754,20 +778,46 @@ def test_FFT2D_random_complex(par):
         assert_array_almost_equal(x, xadj, decimal=decimal)
         assert_array_almost_equal(x, xinv, decimal=decimal)
 
-        # Dot tests
+        # Dot tests (in low precision the relative tolerance alone is too tight
+        # when the inner product happens to be small)
+        atol = 1e-3 if decimal <= 4 else 1e-6
         nr, nc = FFTop.shape
         assert dottest(
-            FFTop, nr, nc, complexflag=0, rtol=10 ** (-decimal), backend=backend
+            FFTop,
+            nr,
+            nc,
+            complexflag=0,
+            rtol=10 ** (-decimal),
+            atol=atol,
+            backend=backend,
         )
         assert dottest(
-            FFTop, nr, nc, complexflag=2, rtol=10 ** (-decimal), backend=backend
+            FFTop,
+            nr,
+            nc,
+            complexflag=2,
+            rtol=10 ** (-decimal),
+            atol=atol,
+            backend=backend,
         )
         if np.issubdtype(dtype, np.complexfloating):
             assert dottest(
-                FFTop, nr, nc, complexflag=1, rtol=10 ** (-decimal), backend=backend
+                FFTop,
+                nr,
+                nc,
+                complexflag=1,
+                rtol=10 ** (-decimal),
+                atol=atol,
+                backend=backend,
             )
             assert dottest(
-                FFTop, nr, nc, complexflag=3, rtol=10 ** (-decimal), backend=backend
+                FFTop,
+                nr,
+                nc,
+                complexflag=3,
+                rtol=10 ** (-decimal),
+                atol=atol,
+                backend=backend,
             )
 
 
@@ -789,7 +839,6 @@ pars_fftnd_random_real = [
 def test_FFTND_random_real(par):
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
     if backend == "numpy" or (backend == "cupy" and par["engine"] == "numpy"):
         shape = par["shape"]
         dtype, decimal = par["dtype_precision"]
@@ -803,7 +852,7 @@ def test_FFTND_random_real(par):
         n_choices = npp.random.randint(3, x.ndim + 1)
         axes = _choose_random_axes(x.ndim, n_choices=n_choices)
 
-        # Trying out all posibilities is very cumbersome, let's select some shifts randomly
+        # Trying out all possibilities is very cumbersome, let's select some shifts randomly
         ifftshift_before = npp.random.choice([False, True], size=n_choices)
 
         FFTop = FFTND(
@@ -852,7 +901,6 @@ pars_fftnd_random_cpx = [
 def test_FFTND_random_complex(par):
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
     shape = par["shape"]
     dtype, decimal = par["dtype_precision"]
     engine = par["engine"]
@@ -867,7 +915,7 @@ def test_FFTND_random_complex(par):
     n_choices = npp.random.randint(3, x.ndim + 1)
     axes = _choose_random_axes(x.ndim, n_choices=n_choices)
 
-    # Trying out all posibilities is very cumbersome, let's select some shifts randomly
+    # Trying out all possibilities is very cumbersome, let's select some shifts randomly
     ifftshift_before = npp.random.choice([False, True], size=n_choices)
     fftshift_after = npp.random.choice([True, False], size=n_choices)
 
@@ -932,7 +980,6 @@ def test_FFT2D_small_complex(par):
         pytest.skip("mkl_fft is not installed")
     if par["engine"] != "numpy" and backend == "cupy":
         pytest.skip(f"{par['engine']} does not work with CuPy arrays")
-    np.random.seed(5)
     dtype, decimal = par["dtype_precision"]
     norm = par["norm"]
 
@@ -1048,7 +1095,6 @@ def test_FFT2D_norm_nffts(par):
 def test_FFTND_small_complex(par):
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
     dtype, decimal = par["dtype_precision"]
     norm = par["norm"]
 
@@ -1122,12 +1168,12 @@ def test_FFTND_small_complex(par):
         (par5t),
     ],
 )
-def test_FFT_1dsignal(par):
+def test_FFT_1dsignal(par, skip_fftw_with_mkl):
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
     if par["engine"] == "fftw" and backend == "cupy":
         pytest.skip("fftw does not work with CuPy arrays")
-    np.random.seed(5)
+    skip_fftw_with_mkl(par["engine"])
     """Dot-test and inversion for FFT operator for 1d signal"""
     decimal = 3 if np.real(np.ones(1, par["dtype"])).dtype == np.float32 else 8
 
@@ -1240,7 +1286,7 @@ def test_FFT_1dsignal(par):
         (par5t),
     ],
 )
-def test_FFT_2dsignal(par):
+def test_FFT_2dsignal(par, skip_fftw_with_mkl):
     """Dot-test and inversion for fft operator for 2d signal
     (fft on single dimension)
     """
@@ -1248,7 +1294,7 @@ def test_FFT_2dsignal(par):
         pytest.skip("mkl_fft is not installed")
     if par["engine"] == "fftw" and backend == "cupy":
         pytest.skip("fftw does not work with CuPy arrays")
-    np.random.seed(5)
+    skip_fftw_with_mkl(par["engine"])
     decimal = 3 if np.real(np.ones(1, par["dtype"])).dtype == np.float32 else 8
 
     dt = 0.005
@@ -1459,7 +1505,7 @@ def test_FFT_2dsignal(par):
         (par5t),
     ],
 )
-def test_FFT_3dsignal(par):
+def test_FFT_3dsignal(par, skip_fftw_with_mkl):
     """Dot-test and inversion for fft operator for 3d signal
     (fft on single dimension)
     """
@@ -1467,7 +1513,7 @@ def test_FFT_3dsignal(par):
         pytest.skip("mkl_fft is not installed")
     if par["engine"] == "fftw" and backend == "cupy":
         pytest.skip("fftw does not work with CuPy arrays")
-    np.random.seed(5)
+    skip_fftw_with_mkl(par["engine"])
     decimal = 3 if np.real(np.ones(1, par["dtype"])).dtype == np.float32 else 8
 
     dt = 0.005
@@ -1695,7 +1741,6 @@ def test_FFT2D(par):
     """Dot-test and inversion for FFT2D operator for 2d signal"""
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
     decimal = 3 if np.real(np.ones(1, par["dtype"])).dtype == np.float32 else 8
 
     dt, dx = 0.005, 5
@@ -1832,7 +1877,6 @@ def test_FFT3D(par):
     """Dot-test and inversion for FFTND operator for 3d signal"""
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
-    np.random.seed(5)
     decimal = 3 if np.real(np.ones(1, par["dtype"])).dtype == np.float32 else 8
 
     dt, dx, dy = 0.005, 5, 2

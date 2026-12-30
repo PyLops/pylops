@@ -48,7 +48,7 @@ np.random.seed(0)
 
 ###############################################################################
 # To start we create a simple model with 2 interfaces (the same we used in
-# the LSM tutorial) and our PSF model with regularly spaced scatteres
+# the LSM tutorial) and our PSF model with regularly spaced scatterers
 
 # Velocity Model
 nx, nz = 81, 60

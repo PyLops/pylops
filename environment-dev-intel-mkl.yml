@@ -5,7 +5,7 @@ channels:
   - defaults
   - numba
 dependencies:
-  - python>=3.10.0
+  - python>=3.11.0
   - pip
   - numpy>=2.0.0
   - scipy>=1.13.0
@@ -23,10 +23,12 @@ dependencies:
   - numba
   - icc_rt
   - pre-commit
+  - cspell
   - autopep8
   - mkl_fft
   - pip:
     - torch
+    - curvelets>=1.2
     - devito
     # - dtcwt (until numpy>=2.0.0 is supported)
     - scikit-fmm

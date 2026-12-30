@@ -12,6 +12,7 @@ As explained in the :ref:`sphx_glr_tutorials_solvers.py` tutorial, such
 operators can be used as forward model in an inverse problem aimed at
 interpolate irregularly sampled 1d or 2d signals onto a regular grid.
 """
+
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -91,7 +92,15 @@ plt.plot(isample, ymask, ".g", ms=35, label="available samples")
 plt.plot(iavann, ynn, ".r", ms=25, label="NN interp samples")
 plt.plot(iavali, yli, ".m", ms=20, label="Linear interp samples")
 plt.plot(iavasi, ysi, ".y", ms=15, label="Sinc interp samples")
-plt.plot(iavasi, ysi, "cyan", linestyle="none", marker="D", ms=4, label="Cubic Spline interp samples")
+plt.plot(
+    iavasi,
+    ysi,
+    "cyan",
+    linestyle="none",
+    marker="D",
+    ms=4,
+    label="Cubic Spline interp samples",
+)
 plt.legend(loc="right")
 plt.title("Data restriction")
 
@@ -107,9 +116,11 @@ subax.set_ylim([-0.5, 0.5])
 plt.tight_layout()
 
 ###############################################################################
-# Finally we show how the :py:class:`pylops.Restriction` is not limited to
-# one dimensional signals but can be applied to sample locations of a specific
+# Finally we show how the :py:class:`pylops.Restriction` and
+# :py:class:`pylops.Interp` operators are not limited to one dimensional
+# signals, but can be applied to sample locations of a specific
 # axis of a multi-dimensional array.
+
 # subsampling locations
 nx, nt = 100, 50
 
@@ -120,17 +131,26 @@ nxsub = int(np.round(nx * perc_subsampling))
 iava = np.sort(np.random.permutation(np.arange(nx))[:nxsub])
 
 Rop = pylops.Restriction((nx, nt), iava, axis=0, dtype="float64")
-y = Rop * x
-ymask = Rop.mask(x)
+Sop = pylops.signalprocessing.Interp(
+    (nx, nt), iava + 0.4, axis=0, kind="sinc", dtype="float64"
+)[0]
 
-fig, axs = plt.subplots(1, 3, figsize=(10, 5), sharey=True)
+yr = Rop * x
+ys = Sop * x
+ymaskr = Rop.H * ys
+ymasks = Sop.H * ys
+
+fig, axs = plt.subplots(1, 4, figsize=(14, 4), sharey=True)
 axs[0].imshow(x.T, cmap="gray")
 axs[0].set_title("Model")
 axs[0].axis("tight")
-axs[1].imshow(y.T, cmap="gray")
+axs[1].imshow(yr.T, cmap="gray")
 axs[1].set_title("Data")
 axs[1].axis("tight")
-axs[2].imshow(ymask.T, cmap="gray")
-axs[2].set_title("Masked model")
+axs[2].imshow(ymaskr.T, cmap="gray")
+axs[2].set_title("Masked model (restr.)")
 axs[2].axis("tight")
-plt.tight_layout()
+axs[3].imshow(ymasks.T, cmap="gray")
+axs[3].set_title("Masked model (sinc)")
+axs[3].axis("tight")
+fig.tight_layout()

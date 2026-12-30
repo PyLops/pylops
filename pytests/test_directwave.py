@@ -7,6 +7,10 @@ from scipy.signal import convolve
 
 from pylops.waveeqprocessing.marchenko import directwave
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
+
 # Test data
 inputfile2d = "testdata/marchenko/input.npz"
 inputfile3d = "testdata/marchenko/direct3D.npz"
@@ -15,9 +19,6 @@ inputfile3d = "testdata/marchenko/direct3D.npz"
 vel = 2400.0  # velocity
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 def test_direct2D():
     """Check consistency of analytical 2D Green's function with FD modelling"""
     inputdata = np.load(inputfile2d)
@@ -54,9 +55,6 @@ def test_direct2D():
     )
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 def test_direct3D():
     """Check consistency of analytical 3D Green's function with FD modelling"""
     inputdata = np.load(inputfile3d)

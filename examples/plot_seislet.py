@@ -119,7 +119,7 @@ fig.tight_layout()
 
 ############################################
 # As a comparison we also compute the Seislet transform fixing slopes to zero.
-# This way we turn the Seislet tranform into a basic 1D Wavelet transform
+# This way we turn the Seislet transform into a basic 1D Wavelet transform
 # performed over the spatial axis.
 Wop = pylops.signalprocessing.Seislet(np.zeros_like(slope), sampling=(dx, dt))
 dwt = Wop * d

@@ -2,8 +2,9 @@ r"""
 Slope estimation via Structure Tensor algorithm
 ===============================================
 
-This example shows how to estimate local slopes or local dips of a two-dimensional
-array using :py:func:`pylops.utils.signalprocessing.slope_estimate` and
+This example shows how to estimate local slopes or local dips of two-
+or three-dimensional arrays using
+:py:func:`pylops.utils.signalprocessing.slope_estimate` and
 :py:func:`pylops.utils.signalprocessing.dip_estimate`.
 
 Knowing the local slopes of an image (or a seismic data) can be useful for
@@ -33,6 +34,14 @@ from pylops.utils.signalprocessing import dip_estimate, slope_estimate
 
 plt.close("all")
 np.random.seed(10)
+
+
+def create_colorbar(fig, ax, im):
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("right", size="5%", pad=0.1)
+    cb = fig.colorbar(im, cax=cax, orientation="vertical")
+    return cax, cb
+
 
 ###############################################################################
 # Python logo
@@ -214,7 +223,7 @@ fig.tight_layout()
 
 ###############################################################################
 # Core samples
-# ------------------
+# ------------
 # The original paper by van Vliet and Verbeek [1]_ also has an example with images
 # of core samples. Since the original paper does not have a scale with which to
 # plot the angles, we have chosen ours it to match their image as closely as

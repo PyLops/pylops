@@ -12,6 +12,8 @@ __all__ = [
 ]
 
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from multiprocessing.pool import Pool
 from typing import Any, Literal, Protocol, TypeAlias
 
 import numpy as np
@@ -169,6 +171,7 @@ Ttaper = Literal["hanning", "cosine", "cosine_square"]
 Tbackend = Literal["numpy", "cupy"]
 Tirlskind = Literal["data", "model", "datamodel"]
 Tmemunit = Literal["B", "KB", "MB", "GB"]
+Torthogonality = Literal["full", "isometry", "coisometry"]
 Tsolverengine = Literal["scipy", "pylops"]
 Tthreshkind = Literal[
     "hard",
@@ -182,3 +185,5 @@ Tthreshkind = Literal[
 Tpwdsmoothing = Literal["triangle", "boxcar"]
 Tsampler = Literal["gaussian", "rayleigh", "rademacher", "unitvector"]
 Tsampler2 = Literal["gaussian", "rayleigh", "rademacher"]
+
+Tpool = Pool | ThreadPoolExecutor

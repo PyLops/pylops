@@ -46,8 +46,8 @@ class DTCWT(LinearOperator):
     ----------
     dims : :obj:`int` or :obj:`tuple`
         Number of samples for each dimension.
-    birot : :obj:`str`, optional
-        Level 1 wavelets to use. See :py:func:`dtcwt.coeffs.birot`. Default is `"near_sym_a"`.
+    biort : :obj:`str`, optional
+        Level 1 wavelets to use. See :py:func:`dtcwt.coeffs.biort`. Default is `"near_sym_a"`.
     qshift : :obj:`str`, optional
         Level >= 2 wavelets to use. See :py:func:`dtcwt.coeffs.qshift`. Default is `"qshift_a"`
     level : :obj:`int`, optional
@@ -118,10 +118,9 @@ class DTCWT(LinearOperator):
         if dtcwt_message is not None:
             raise NotImplementedError(dtcwt_message)
 
-        dims = _value_or_sized_to_tuple(dims)
-        self.ndim = len(dims)
         self.axis = axis
 
+        dims = _value_or_sized_to_tuple(dims)
         self.otherdims = int(np.prod(dims) / dims[self.axis])
         self.dims_swapped = list(dims)
         self.dims_swapped[0], self.dims_swapped[self.axis] = (

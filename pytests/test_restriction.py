@@ -68,10 +68,18 @@ par2j = {
 perc_subsampling = 0.4
 
 
+@pytest.mark.parametrize("par", [(par1), (par1j)])
+def test_Restriction_iava_out_of_bounds(par):
+    """Check error is raised when iava contains out of bounds indices"""
+    with pytest.raises(IndexError, match="out of bounds"):
+        Restriction(par["nx"], np.array([0, par["nx"]]), dtype=par["dtype"])
+    with pytest.raises(IndexError, match="out of bounds"):
+        Restriction(par["nx"], np.array([-par["nx"] - 1, 0]), dtype=par["dtype"])
+
+
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j), (par2), (par2s), (par2j)])
 def test_Restriction_1dsignal(par):
     """Dot-test, forward and adjoint for Restriction operator for 1d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     Nsub = int(np.round(par["nx"] * perc_subsampling))
@@ -99,10 +107,36 @@ def test_Restriction_1dsignal(par):
 
 
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j), (par2), (par2s), (par2j)])
-def test_Restriction_1dsignal_repeated(par):
+def test_Restriction_1dsignal_negative(par):
+    """Forward and adjoint for Restriction operator for 1d signal with negative
+    indices must match those of the equivalent positive indices"""
+    dtype = np.empty(0, dtype=par["dtype"]).real.dtype
+
+    Nsub = int(np.round(par["nx"] * perc_subsampling))
+    iava = np.sort(np.random.permutation(np.arange(par["nx"]))[:Nsub])
+    iavan = iava - par["nx"]  # negative equivalent of every index
+
+    Rop = Restriction(par["nx"], iava, inplace=par["inplace"], dtype=par["dtype"])
+    Ropn = Restriction(par["nx"], iavan, inplace=par["inplace"], dtype=par["dtype"])
+
+    x = np.random.normal(0, 1, par["nx"]).astype(dtype) + par[
+        "imag"
+    ] * np.random.normal(0, 1, par["nx"]).astype(dtype)
+    y = np.random.normal(0, 1, Nsub).astype(dtype) + par["imag"] * np.random.normal(
+        0, 1, Nsub
+    ).astype(dtype)
+
+    assert_array_almost_equal(Rop * x, Ropn * x)
+    assert_array_almost_equal(Rop.H * y, Ropn.H * y)
+    assert_array_almost_equal(Rop * x, x[iava])
+
+
+@pytest.mark.parametrize("par", [(par1), (par1s), (par1j), (par2), (par2s), (par2j)])
+@pytest.mark.parametrize("negative", [False, True])
+def test_Restriction_1dsignal_repeated(par, negative):
     """Dot-test, forward and adjoint for Restriction operator for 1d signal
-    with repeated incides (adjoint must sum over them)"""
-    np.random.seed(10)
+    with repeated indices, also expressed as negative equivalents
+    (adjoint must sum over them)"""
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     Nsub = int(np.round(par["nx"] * perc_subsampling))
@@ -111,8 +145,13 @@ def test_Restriction_1dsignal_repeated(par):
     # Force 2 repetitions
     iava[1] = iava[0]
     iava[-1] = iava[-2]
+    if negative:
+        # repetitions expressed with the equivalent negative index
+        iava[1] -= par["nx"]
+        iava[-1] -= par["nx"]
 
     Rop = Restriction(par["nx"], iava, inplace=par["inplace"], dtype=par["dtype"])
+    assert Rop.repeated
     assert dottest(
         Rop,
         Nsub,
@@ -141,7 +180,6 @@ def test_Restriction_1dsignal_repeated(par):
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j), (par2), (par2s), (par2j)])
 def test_Restriction_2dsignal(par):
     """Dot-test, forward and adjoint for Restriction operator for 2d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = np.ones((par["nx"], par["nt"]), dtype=dtype) + par["imag"] * np.ones(
@@ -206,7 +244,6 @@ def test_Restriction_2dsignal(par):
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j), (par2), (par2s), (par2j)])
 def test_Restriction_3dsignal(par):
     """Dot-test, forward and adjoint for Restriction operator for 3d signal"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     x = np.ones((par["ny"], par["nx"], par["nt"]), dtype=dtype) + par["imag"] * np.ones(

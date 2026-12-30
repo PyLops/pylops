@@ -58,8 +58,8 @@ class NormalEquationsInversion(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     OpH : :obj:`pylops.LinearOperator`
         Adjoint of ``Op``.
     y_normal : :obj:`numpy.ndarray`
@@ -116,6 +116,11 @@ class NormalEquationsInversion(Solver):
     ) -> float:
         """Compute memory usage of the solver
 
+        .. note:: The memory usage is computed assuming that
+        ``engine="pylops"`` is used. When ``engine="scipy"`` is
+        used instead, :func:`scipy.sparse.linalg.cg` may consume
+        more memory.
+
         Parameters
         ----------
         nopRegs : :obj:`tuple`, optional
@@ -128,8 +133,8 @@ class NormalEquationsInversion(Solver):
 
         Returns
         -------
-        memuse :obj:`float`
-            Memory usage in Bytes
+        memuse : :obj:`float`
+            Memory usage in bytes
 
         """
         # Convert nopRegs if None
@@ -141,11 +146,12 @@ class NormalEquationsInversion(Solver):
 
         # Setup: y_normal, data_regs (temporary as these are
         # later projected and summed to y_normal)
-        memuse = (self.Op.shape[1] + np.prod(nopRegs)) * nbytes
+        memuse = (self.Op.shape[1] + np.sum(nopRegs)) * nbytes
 
-        # Run (additional variables to those in setup): Setup and Step
-        # of CG solver on normal equations
-        memuse += (self.Op.shape[1] + 3 * self.Op.shape[1]) * nbytes
+        # Run (additional variables to those in setup): setup and step
+        # of CG solver on normal equations (y_normal is the data of the
+        # CG solver and is already counted in the setup)
+        memuse += (3 * self.Op.shape[1]) * nbytes
         memuse += (2 * self.Op.shape[1]) * nbytes
 
         if show:
@@ -442,7 +448,7 @@ def RegularizedOperator(
 
     Notes
     -----
-    Create a regularized operator by augumenting the problem operator
+    Create a regularized operator by augmenting the problem operator
     :math:`\mathbf{Op}`, by a set of regularization terms :math:`\mathbf{R_i}`
     and their damping factors and :math:`\epsilon_{{R}_i}`:
 
@@ -483,8 +489,8 @@ class RegularizedInversion(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     RegOp : :obj:`pylops.LinearOperator`
         Augmented operator with regularization terms stack to
         the main operator.
@@ -567,8 +573,8 @@ class RegularizedInversion(Solver):
 
         Returns
         -------
-        memuse :obj:`float`
-            Memory usage in Bytes
+        memuse : :obj:`float`
+            Memory usage in bytes
 
         """
         # Convert nopRegs if None
@@ -578,15 +584,18 @@ class RegularizedInversion(Solver):
         # Get number of bytes of dtype used in the solver
         nbytes = np.dtype(self.Op.dtype).itemsize
 
+        # Total data size (data and regularization data)
+        ndatatot = self.Op.shape[0] + np.sum(nopRegs)
+
         # Setup: datatot
-        ndatatot = self.Op.shape[0] + np.prod(nopRegs)
         memuse = ndatatot * nbytes
 
-        # Run (additional variables to those in setup): Setup and Step
-        # of PyLops CGLS solver on augumented equations. Note that when
-        # engine="scipy", the SciPy LSQR solver is used instead (which
-        # may consume more memory).
-        memuse += (2 * self.Op.shape[1] + 3 * ndatatot) * nbytes
+        # Run (additional variables to those in setup): setup and step
+        # of PyLops CGLS solver on augmented equations (datatot is the
+        # data of the CGLS solver and is already counted in the setup).
+        # Note that when engine="scipy", the SciPy LSQR solver is used
+        # instead (which may consume more memory).
+        memuse += (2 * self.Op.shape[1] + 2 * ndatatot) * nbytes
         memuse += (3 * self.Op.shape[1]) * nbytes
 
         if show:
@@ -663,14 +672,14 @@ class RegularizedInversion(Solver):
             else:
                 self.RegOp = RegularizedOperator(self.Op, Regs, epsRs=self.epsRs)
 
-        # augumented data
+        # augmented data
         y_copy = self.ncp.asarray(self.y, copy=True)
         if Weight is not None:
             self.datatot: NDArray = Weight.matvec(y_copy)
         else:
             self.datatot = y_copy
 
-        # augumented operator
+        # augmented operator
         if self.epsRs is not None and self.dataregs is not None:
             for epsR, datareg in zip(self.epsRs, self.dataregs, strict=True):
                 self.datatot = self.ncp.concat((self.datatot, epsR * datareg))
@@ -726,7 +735,7 @@ class RegularizedInversion(Solver):
         itn : :obj:`int`
             Iteration number upon termination
         r1norm : :obj:`float`
-            :math:`||\mathbf{r}||_2^2`, where
+            :math:`||\mathbf{r}||_2`, where
             :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
         r2norm : :obj:`float`
             :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +
@@ -809,7 +818,7 @@ class RegularizedInversion(Solver):
         itn : :obj:`int`
             Iteration number upon termination
         r1norm : :obj:`float`
-            :math:`||\mathbf{r}||_2^2`, where
+            :math:`||\mathbf{r}||_2`, where
             :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
         r2norm : :obj:`float`
             :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +
@@ -847,8 +856,8 @@ class PreconditionedInversion(Solver):
     ----------
     ncp : :obj:`module`
         Array module used by the solver (obtained via
-        :func:`pylops.utils.backend.get_array_module`)
-        ). Available only after ``setup`` is called.
+        :func:`pylops.utils.backend.get_array_module`).
+        Available only after ``setup`` is called.
     POp : :obj:`pylops.LinearOperator`
         Product of operator and preconditioner (``Op @ P``)
 
@@ -884,6 +893,7 @@ class PreconditionedInversion(Solver):
 
     def memory_usage(
         self,
+        P: "LinearOperator",
         show: bool = False,
         unit: Tmemunit = "B",
     ) -> float:
@@ -896,6 +906,8 @@ class PreconditionedInversion(Solver):
 
         Parameters
         ----------
+        P : :obj:`pylops.LinearOperator`
+            Preconditioner
         show : :obj:`bool`, optional
             Display memory usage
         unit: :obj:`str`, optional
@@ -904,8 +916,8 @@ class PreconditionedInversion(Solver):
 
         Returns
         -------
-        memuse :obj:`float`
-            Memory usage in Bytes
+        memuse : :obj:`float`
+            Memory usage in bytes
 
         """
         # Get number of bytes of dtype used in the solver
@@ -914,12 +926,13 @@ class PreconditionedInversion(Solver):
         # Setup: y
         memuse = self.Op.shape[0] * nbytes
 
-        # Run (additional variables to those in setup): Setup and Step
-        # of PyLops CGLS solver on augumented equations. Note that when
-        # engine="scipy", the SciPy LSQR solver is used instead (which
-        # may consume more memory).
-        memuse += (2 * self.Op.shape[1] + 3 * self.Op.shape[0]) * nbytes
-        memuse += (3 * self.Op.shape[1]) * nbytes
+        # Run (additional variables to those in setup): setup and step of
+        # PyLops CGLS solver on the preconditioned operator (of size
+        # [N x P.shape[1]]). y is the data of the CGLS solver and is already
+        # counted in the setup. Note that when engine="scipy", the SciPy
+        # LSQR solver is used instead (which may consume more memory).
+        memuse += (2 * P.shape[1] + 2 * self.Op.shape[0]) * nbytes
+        memuse += (3 * P.shape[1]) * nbytes
 
         if show:
             print(
@@ -1004,7 +1017,7 @@ class PreconditionedInversion(Solver):
         itn : :obj:`int`
             Iteration number upon termination
         r1norm : :obj:`float`
-            :math:`||\mathbf{r}||_2^2`, where
+            :math:`||\mathbf{r}||_2`, where
             :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
         r2norm : :obj:`float`
             :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +
@@ -1083,7 +1096,7 @@ class PreconditionedInversion(Solver):
         itn : :obj:`int`
             Iteration number upon termination
         r1norm : :obj:`float`
-            :math:`||\mathbf{r}||_2^2`, where
+            :math:`||\mathbf{r}||_2`, where
             :math:`\mathbf{r} = \mathbf{y} - \mathbf{Op}\,\mathbf{x}`
         r2norm : :obj:`float`
             :math:`\sqrt{\mathbf{r}^T\mathbf{r}  +

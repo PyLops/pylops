@@ -22,9 +22,9 @@ class Fredholm1(LinearOperator):
 
     Implement a multi-dimensional Fredholm integral of first kind. Note that if
     the integral is two dimensional, this can be directly implemented using
-    :class:`pylops.basicoperators.MatrixMult`. A multi-dimensional
-    Fredholm integral can be performed as a :class:`pylops.basicoperators.BlockDiag`
-    operator of a series of :class:`pylops.basicoperators.MatrixMult`. However,
+    :class:`pylops.MatrixMult`. A multi-dimensional
+    Fredholm integral can be performed as a :class:`pylops.BlockDiag`
+    operator of a series of :class:`pylops.MatrixMult`. However,
     here we take advantage of the structure of the kernel and perform it in a
     more efficient manner.
 
@@ -139,14 +139,10 @@ class Fredholm1(LinearOperator):
         if self.usematmul:
             return xp.matmul(self.G, x)
         ncp = get_array_module(x)
-        x_s = xp.reshape(x, (self.nsl, self.ny)) if self.nz == 1 else x
         dtype = x.dtype if deps.array_api_enabled else self.dtype
-        out_shape = (
-            (self.nsl, self.nx) if self.nz == 1 else (self.nsl, self.nx, self.nz)
-        )
-        y = ncp.zeros(out_shape, dtype=dtype)
+        y = ncp.zeros((self.nsl, self.nx, self.nz), dtype=dtype)
         for isl in range(self.nsl):
-            y = inplace_set(xp.matmul(self.G[isl], x_s[isl]), y, isl)
+            y = inplace_set(xp.matmul(self.G[isl], x[isl]), y, isl)
         return y
 
     @reshaped

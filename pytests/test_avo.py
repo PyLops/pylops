@@ -18,6 +18,7 @@ from pylops.avo.avo import (
     akirichards,
     approx_zoeppritz_pp,
     fatti,
+    ps,
     zoeppritz_element,
     zoeppritz_pp,
     zoeppritz_scattering,
@@ -26,8 +27,6 @@ from pylops.avo.prestack import AVOLinearModelling
 from pylops.optimization.basic import lsqr
 from pylops.utils import dottest
 from pylops.utils.backend import to_numpy
-
-np.random.seed(0)
 
 # Create medium parameters for single contrast
 vp1, vs1, rho1 = 2200.0, 1300.0, 2000  # upper medium
@@ -108,7 +107,7 @@ def test_zoeppritz_and_approx_zeroangle():
 
 
 def test_zoeppritz_and_approx_multipleangles():
-    """Validate zoeppritz and approximations for set of angles from 0 to 40 degress"""
+    """Validate zoeppritz and approximations for set of angles from 0 to 40 degrees"""
 
     # Create composite parameters
     ai0, si0 = vp0 * rho0, vs0 * rho0
@@ -138,6 +137,24 @@ def test_zoeppritz_and_approx_multipleangles():
     assert_array_almost_equal(rpp_zoep, rpp_zoep_approx, decimal=3)
     assert_array_almost_equal(rpp_zoep, rpp_aki, decimal=3)
     assert_array_almost_equal(rpp_zoep, rpp_fatti, decimal=3)
+
+
+def test_zoeppritz_and_ps_multipleangles():
+    """Validate PS approximation with zoeppritz for set of angles from 0 to 40 degrees"""
+    # Zoeppritz
+    rps_zoep = zoeppritz_element(
+        vp1, vs1, rho1, vp0, vs0, rho0, np.asarray(theta), element="PdSu"
+    )
+
+    # PS
+    rvp = np.asarray(np.log(vp0) - np.log(vp1))
+    rvs = np.asarray(np.log(vs0) - np.log(vs1))
+    rrho = np.asarray(np.log(rho0) - np.log(rho1))
+
+    G1, G2, G3 = ps(np.asarray(theta), (vs0 + vs1) / (vp0 + vp1))
+    rps = G1 * rvp + G2 * rvs + G3 * rrho
+
+    assert_array_almost_equal(rps_zoep, rps, decimal=3)
 
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4)])

@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 from array_api_extra import pad as _xpx_pad
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import array_namespace, xp_capabilities
 from pylops.utils.decorators import reshaped
@@ -14,7 +14,7 @@ from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
 @xp_capabilities()
-class Pad(LinearOperator):
+class Pad(OrthogonalOperator):
     r"""Pad operator.
 
     Zero-pad model in forward model and extract non-zero subsequence
@@ -49,6 +49,8 @@ class Pad(LinearOperator):
         For example, ``y_reshaped = (Op * x.ravel()).reshape(Op.dimsd)``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------
@@ -99,6 +101,8 @@ class Pad(LinearOperator):
             for dim, (before, after) in zip(dims, self.pad, strict=True)
         )
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
+        # zero-padding is an isometry (orthogonal when no padding is applied)
+        self.ortkind = "full" if self.shape[0] == self.shape[1] else "isometry"
 
     @reshaped
     def _matvec(self, x: Any) -> Any:

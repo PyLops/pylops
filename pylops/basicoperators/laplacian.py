@@ -143,11 +143,13 @@ class Laplacian(LinearOperator):
             dims, axis=axes[0], sampling=s_vals[0], edge=edge, kind=kind, dtype=dtype
         )
         dims = l2op.dims
-        l2op *= w_vals[0]
+        if w_vals[0] != 1.0:
+            l2op *= w_vals[0]
         for ax, samp, weight in zip(axes[1:], s_vals[1:], w_vals[1:], strict=True):
             tmpop = SecondDerivative(
                 dims, axis=ax, sampling=samp, edge=edge, kind=kind, dtype=dtype
             )
-            tmpop *= weight
+            if weight != 1.0:
+                tmpop *= weight
             l2op += tmpop
         return l2op

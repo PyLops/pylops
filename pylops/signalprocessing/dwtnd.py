@@ -4,13 +4,13 @@ from math import ceil, log
 
 import numpy as np
 
-from pylops import LinearOperator
 from pylops.basicoperators import Pad
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils import deps
 from pylops.utils.backend import xp_capabilities
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
-from .dwt import _adjointwavelet, _checkwavelet
+from .dwt import _adjointwavelet, _checklevel, _checkwavelet, _orthogonalwavelet
 
 pywt_message = deps.pywt_import("the dwtnd module")
 
@@ -22,7 +22,7 @@ if pywt_message is None:
     np_only=True,
     reason="delegates to external pywt library",
 )
-class DWTND(LinearOperator):
+class DWTND(OrthogonalOperator):
     """N-dimensional Wavelet operator.
 
     Apply ND-Wavelet transform along N ``axes`` of a
@@ -40,8 +40,8 @@ class DWTND(LinearOperator):
     ----------
     dims : :obj:`tuple`
         Number of samples for each dimension
-    axes : :obj:`int`, optional
-        Axis along which DWTND is applied
+    axes : :obj:`tuple`, optional
+        Axes along which DWTND is applied
     wavelet : :obj:`str`, optional
         Name of wavelet type. Use :func:`pywt.wavelist(kind='discrete')` for
         a list of available wavelets.
@@ -72,6 +72,8 @@ class DWTND(LinearOperator):
         For example, ``y_reshaped = (Op * x.ravel()).reshape(Op.dimsd)``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------
@@ -79,6 +81,8 @@ class DWTND(LinearOperator):
         If ``pywt`` is not installed
     ValueError
         If ``wavelet`` does not belong to ``pywt.families``
+    ValueError
+        If ``level`` is smaller than 0
 
     Notes
     -----
@@ -100,6 +104,7 @@ class DWTND(LinearOperator):
         if pywt_message is not None:
             raise ModuleNotFoundError(pywt_message)
         _checkwavelet(wavelet)
+        _checklevel(level)
 
         # define padding for length to be power of 2
         dims_t = tuple(int(d) for d in dims)
@@ -131,6 +136,13 @@ class DWTND(LinearOperator):
         self.wavelet = wavelet
         self.waveletadj = _adjointwavelet(wavelet)
         self.level = level
+
+        # orthogonal wavelets are orthogonal (isometry when padding is applied)
+        self.ortkind = (
+            ("full" if self.shape[0] == self.shape[1] else "isometry")
+            if _orthogonalwavelet(wavelet)
+            else None
+        )
 
     def _matvec(self, x: NDArray) -> NDArray:
         x = self.pad.matvec(x)

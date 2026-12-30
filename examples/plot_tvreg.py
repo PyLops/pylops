@@ -5,7 +5,7 @@ Total Variation (TV) Regularization
 This set of examples shows how to add Total Variation (TV) regularization to an
 inverse problem in order to enforce blockiness in the reconstructed model.
 
-To do so we will use the generalizated Split Bregman iterations by means of
+To do so we will use the generalized Split Bregman iterations by means of
 :func:`pylops.optimization.sparsity.SplitBregman` solver.
 
 The first example is concerned with denoising of a piece-wise step function
@@ -57,7 +57,7 @@ plt.tight_layout()
 
 ###############################################################################
 # To start we will try to use a simple L2 regularization that enforces
-# smoothness in the solution. We can see how denoising is succesfully achieved
+# smoothness in the solution. We can see how denoising is successfully achieved
 # but the solution is much smoother than we wish for.
 D2op = pylops.SecondDerivative(nx, edge=True)
 lamda = 1e2
@@ -75,7 +75,9 @@ plt.title("L2 inversion")
 plt.tight_layout()
 
 ###############################################################################
-# Now we impose blockiness in the solution using the Split Bregman solver
+# Now we impose blockiness in the solution using the Split Bregman solver.
+# Note that ``kwargs_solver`` can be used to supply parameters to the inner
+# solver.
 Dop = pylops.FirstDerivative(nx, edge=True, kind="backward")
 mu = 0.01
 lamda = 0.3
@@ -92,7 +94,7 @@ xinv = pylops.optimization.sparsity.splitbregman(
     epsRL1s=[lamda],
     tol=1e-4,
     tau=1.0,
-    **dict(iter_lim=30, damp=1e-10)
+    kwargs_solver=dict(iter_lim=30, damp=1e-10),
 )[0]
 
 plt.figure(figsize=(10, 5))
@@ -175,7 +177,7 @@ xinv = pylops.optimization.sparsity.splitbregman(
     tol=1e-4,
     tau=1.0,
     show=False,
-    **dict(iter_lim=5, damp=1e-4)
+    **dict(iter_lim=5, damp=1e-4),
 )[0]
 xinv = np.real(xinv.reshape(ny, nx))
 

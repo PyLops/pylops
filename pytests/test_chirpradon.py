@@ -116,12 +116,13 @@ def test_ChirpRadon2D(par, dtype):
 
 @pytest.mark.parametrize("par", [(par1), (par2), (par1f), (par2f)])
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_ChirpRadon3D(par, dtype):
+def test_ChirpRadon3D(par, dtype, skip_fftw_with_mkl):
     """Dot-test, forward, analytical inverse and sparse inverse
     for ChirpRadon3D operator
     """
     if par["engine"] == "fftw" and backend == "cupy":
         pytest.skip("fftw does not work with CuPy arrays")
+    skip_fftw_with_mkl(par["engine"])
 
     parmod = {
         "ot": 0,

@@ -18,8 +18,6 @@ from pylops.utils import dottest
 par1 = {"ny": 11, "nx": 11, "pad": ((0, 2), (4, 5))}  # square
 par2 = {"ny": 21, "nx": 11, "pad": ((3, 1), (0, 3))}  # rectangular
 
-np.random.seed(10)
-
 
 @pytest.mark.parametrize("par", [(par1)])
 def test_Pad_1d_negative(par):

@@ -4,7 +4,7 @@ from typing import Any
 
 import numpy as np
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import (
     array_namespace,
@@ -16,7 +16,7 @@ from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
 @xp_capabilities()
-class Transpose(LinearOperator):
+class Transpose(OrthogonalOperator):
     r"""Transpose operator.
 
     Transpose axes of a multi-dimensional array. This operator works with
@@ -51,6 +51,8 @@ class Transpose(LinearOperator):
         For example, ``y_reshaped = (Op * x.ravel()).reshape(Op.dimsd)``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------
@@ -65,7 +67,7 @@ class Transpose(LinearOperator):
 
     Similarly, in adjoint mode the data is reshaped into a multi-dimensional
     array whose size is a permuted version of ``dims`` defined by ``axes``.
-    The array is then rearragned into the original model dimensions ``dims``.
+    The array is then rearranged into the original model dimensions ``dims``.
 
     """
 

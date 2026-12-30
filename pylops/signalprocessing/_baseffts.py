@@ -1,10 +1,11 @@
 import warnings
 from collections.abc import Sequence
 from enum import Enum, auto
+from functools import reduce
 
 import numpy as np
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator, _product_orthogonality
 from pylops.utils._internal import (
     _raise_on_wrong_dtype,
     _value_or_sized_to_array,
@@ -21,6 +22,7 @@ from pylops.utils.typing import (
     DTypeLike,
     InputDimsLike,
     NDArray,
+    Torthogonality,
 )
 
 
@@ -52,7 +54,59 @@ def _ensure_complex(xp: ArrayNamespace, x: ArrayProtocol) -> ArrayProtocol:
     return x
 
 
-class _BaseFFT(LinearOperator):
+def _fft_orthogonality(
+    dims: Sequence[int],
+    nffts: Sequence[int],
+    norm: _FFTNorms,
+    real: bool,
+    clinear: bool,
+) -> Torthogonality | None:
+    """Orthogonality of FFT operators
+
+    FFT operators are orthogonal only for ``norm="ortho"``. Along each axis,
+    the transform is ``"full"`` when ``nfft=n``, an ``"isometry"`` (zero-padding
+    followed by FFT) when ``nfft>n``, and a ``"coisometry"`` (truncation
+    followed by FFT) when ``nfft<n``, whilst the real FFT along the last axis
+    is an ``"isometry"`` when ``nfft>=n`` and is not orthogonal otherwise.
+    The orthogonality of the N-dimensional transform is obtained by combining
+    that of each axis. Finally, an operator acting on real-valued inputs
+    (``clinear=False``) cannot span the entire complex-valued data space,
+    so it is at most an ``"isometry"``.
+
+    Parameters
+    ----------
+    dims : :obj:`list`
+        Number of samples along each axis where the FFT is applied
+    nffts : :obj:`list`
+        Number of samples in the Fourier domain along each axis
+    norm : :obj:`_FFTNorms`
+        Normalization of the FFT
+    real : :obj:`bool`
+        Real FFT along the last axis
+    clinear : :obj:`bool`
+        Operator is complex-linear
+
+    Returns
+    -------
+    orthogonality : :obj:`str` or :obj:`None`
+        Orthogonality of the operator
+
+    """
+    if norm is not _FFTNorms.ORTHO:
+        return None
+    orthogonalities: list[Torthogonality | None] = [
+        "full" if nfft == n else "isometry" if nfft > n else "coisometry"
+        for n, nfft in zip(dims, nffts, strict=True)
+    ]
+    if real:
+        orthogonalities[-1] = "isometry" if nffts[-1] >= dims[-1] else None
+    orthogonality = reduce(_product_orthogonality, orthogonalities)
+    if not clinear:
+        orthogonality = _product_orthogonality(orthogonality, "isometry")
+    return orthogonality
+
+
+class _BaseFFT(OrthogonalOperator):
     """Base class for one dimensional Fast-Fourier Transform"""
 
     def __init__(
@@ -70,11 +124,11 @@ class _BaseFFT(LinearOperator):
         dims = _value_or_sized_to_array(dims)
         _raise_on_wrong_dtype(dims, np.integer, "dims")
 
-        self.ndim = len(dims)
+        self.ndims = len(dims)
 
         axes = _value_or_sized_to_array(axis)
         _raise_on_wrong_dtype(axes, np.integer, "axis")
-        self.axis = get_normalize_axis_index()(axes[0], self.ndim)
+        self.axis = get_normalize_axis_index()(axes[0], self.ndims)
 
         if nfft is None:
             self.nfft = dims[self.axis]
@@ -85,13 +139,13 @@ class _BaseFFT(LinearOperator):
 
         # Check if the user provided nfft smaller than n (size of signal in
         # original domain). If so, raise a warning as this is unlikely a
-        # wanted behavoir (since FFT routines cut some of the input signal
+        # wanted behavior (since FFT routines cut some of the input signal
         # before applying fft, which is lost forever) and set a flag such that
         # a padding is applied after ifft
         self.doifftpad = False
         if self.nfft < dims[self.axis]:
             self.doifftpad = True
-            self.ifftpad = [(0, 0)] * self.ndim
+            self.ifftpad = [(0, 0)] * self.ndims
             self.ifftpad[self.axis] = (0, dims[self.axis] - self.nfft)
             warnings.warn(
                 f"nfft={self.nfft} has been selected to be smaller than the size of "
@@ -154,6 +208,10 @@ class _BaseFFT(LinearOperator):
             clinear=clinear,
         )
 
+        self.ortkind = _fft_orthogonality(
+            [dims[self.axis]], [self.nfft], self.norm, self.real, clinear
+        )
+
         self._norm_kwargs: dict[str, str | None] = {"norm": None}
         if self.norm is _FFTNorms.ORTHO:
             self._norm_kwargs["norm"] = "ortho"
@@ -172,6 +230,8 @@ class _BaseFFT(LinearOperator):
         niter: int = 100,
         densesolver: str = "scipy",
     ) -> NDArray:
+        if np.isscalar(y):
+            return super().__truediv__(y)
         if self.norm is not _FFTNorms.ORTHO:
             return self._rmatvec(y) / self._scale
         return self._rmatvec(y)
@@ -185,7 +245,7 @@ class _BaseFFT(LinearOperator):
         raise NotImplementedError(msg)
 
 
-class _BaseFFTND(LinearOperator):
+class _BaseFFTND(OrthogonalOperator):
     """Base class for N-dimensional fast Fourier Transform"""
 
     def __init__(
@@ -203,11 +263,11 @@ class _BaseFFTND(LinearOperator):
         dims = _value_or_sized_to_array(dims)
         _raise_on_wrong_dtype(dims, np.integer, "dims")
 
-        self.ndim = len(dims)
+        self.ndims = len(dims)
 
         axes = _value_or_sized_to_array(axes)
         _raise_on_wrong_dtype(axes, np.integer, "axes")
-        self.axes = np.array([get_normalize_axis_index()(d, self.ndim) for d in axes])
+        self.axes = np.array([get_normalize_axis_index()(d, self.ndims) for d in axes])
         self.naxes = len(self.axes)
         if self.naxes != len(np.unique(self.axes)):
             warnings.warn(
@@ -272,7 +332,7 @@ class _BaseFFTND(LinearOperator):
         ]
         self.doifftpad = any(nfftshort)
         if self.doifftpad:
-            self.ifftpad = [(0, 0)] * self.ndim
+            self.ifftpad = [(0, 0)] * self.ndims
             for idir, (direction, nfshort) in enumerate(
                 zip(self.axes, nfftshort, strict=True)
             ):
@@ -348,6 +408,10 @@ class _BaseFFTND(LinearOperator):
             clinear=clinear,
         )
 
+        self.ortkind = _fft_orthogonality(
+            [dims[ax] for ax in self.axes], self.nffts, self.norm, self.real, clinear
+        )
+
         self._norm_kwargs: dict[str, str | None] = {"norm": None}
         if self.norm is _FFTNorms.ORTHO:
             self._norm_kwargs["norm"] = "ortho"
@@ -366,6 +430,8 @@ class _BaseFFTND(LinearOperator):
         niter: int = 100,
         densesolver: str = "scipy",
     ) -> NDArray:
+        if np.isscalar(y):
+            return super().__truediv__(y)
         if self.norm is not _FFTNorms.ORTHO:
             return self._rmatvec(y) / self._scale
         return self._rmatvec(y)

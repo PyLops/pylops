@@ -197,7 +197,7 @@ def _triangular_smoothing_from_boxcars(
     """
 
     nsmooth2 = [(nsm + 1) // 2 for nsm in nsmooth]
-    smoothcls = Smoothing2D if dims == 2 else SmoothingND
+    smoothcls = Smoothing2D if len(dims) == 2 else SmoothingND
 
     Box = smoothcls(nsmooth=nsmooth2, dims=dims, dtype=dtype)
     Box2 = Box @ Box

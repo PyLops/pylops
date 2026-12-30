@@ -1,14 +1,20 @@
 __all__ = ["Kronecker"]
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 
-from pylops import LinearOperator
+from pylops import MultiOperator
+from pylops.orthogonaloperator import OrthogonalOperator, _product_orthogonality
 from pylops.utils.backend import array_namespace, xp_capabilities
-from pylops.utils.typing import ArrayProtocol, DTypeLike
+from pylops.utils.typing import ArrayProtocol, DTypeLike, Tparallel_kind
+
+if TYPE_CHECKING:
+    from pylops.linearoperator import LinearOperator
 
 
 @xp_capabilities()
-class Kronecker(LinearOperator):
+class Kronecker(MultiOperator, OrthogonalOperator):
     r"""Kronecker operator.
 
     Perform Kronecker product of two operators. Note that the combined operator
@@ -24,6 +30,18 @@ class Kronecker(LinearOperator):
         Second operator
     dtype : :obj:`str`, optional
         Type of elements in input array.
+    nproc : :obj:`int`, optional
+        .. versionadded:: 2.9.0
+
+        Number of processes/threads used to evaluate the N operators in parallel
+        using ``multiprocessing``/``concurrent.futures``. If ``nproc=1``, work in serial mode.
+    parallel_kind : :obj:`str`, optional
+        .. versionadded:: 2.9.0
+
+        Parallelism kind when ``nproc>1``. Can be ``multiproc`` (using
+        :mod:`multiprocessing`) or ``multithread`` (using
+        :class:`concurrent.futures.ThreadPoolExecutor`). Defaults
+        to ``multiproc``.
     name : :obj:`str`, optional
         .. versionadded:: 2.0.0
 
@@ -37,6 +55,8 @@ class Kronecker(LinearOperator):
         Adjoint of second operator
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Notes
     -----
@@ -63,12 +83,22 @@ class Kronecker(LinearOperator):
     operator. In adjoint mode the same procedure is followed but the adjoint of
     each operator is used.
 
+    Since :math:`(\mathbf{Op}_1 \otimes \mathbf{Op}_2)^H
+    (\mathbf{Op}_1 \otimes \mathbf{Op}_2) = \mathbf{Op}_1^H \mathbf{Op}_1
+    \otimes \mathbf{Op}_2^H \mathbf{Op}_2`, the Kronecker product of two
+    instances of :class:`pylops.OrthogonalOperator` is orthogonal following the
+    same rules as their product (see :meth:`pylops.OrthogonalOperator.dot`).
+    Operators that act on real-valued inputs only (``clinear=False``) are
+    treated as not orthogonal.
+
     """
 
     def __init__(
         self,
-        Op1: LinearOperator,
-        Op2: LinearOperator,
+        Op1: "LinearOperator",
+        Op2: "LinearOperator",
+        nproc: int = 1,
+        parallel_kind: Tparallel_kind = "multiproc",
         dtype: DTypeLike = "float64",
         name: str = "K",
     ) -> None:
@@ -76,6 +106,18 @@ class Kronecker(LinearOperator):
         self.Op2 = Op2
         self.Op1H = self.Op1.H
         self.Op2H = self.Op2.H
+
+        # define kind of orthogonality: operators acting on real inputs only
+        # cannot be safely applied to the (complex) output of the other one
+        ortkind1, ortkind2 = (
+            Op.ortkind if isinstance(Op, OrthogonalOperator) and Op.clinear else None
+            for Op in (Op1, Op2)
+        )
+        self.ortkind = _product_orthogonality(ortkind1, ortkind2)
+
+        # create pool for multithreading / multiprocessing
+        self._setup_pool(nproc, parallel_kind=parallel_kind)
+
         shape = (
             self.Op1.shape[0] * self.Op2.shape[0],
             self.Op1.shape[1] * self.Op2.shape[1],
@@ -85,11 +127,11 @@ class Kronecker(LinearOperator):
     def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
         xp = array_namespace(x)
         x_2d = xp.reshape(x, (self.Op1.shape[1], self.Op2.shape[1]))
-        y = self.Op2.matmat(x_2d.T).T
-        return xp.reshape(self.Op1.matmat(y), (-1,))
+        y = self.Op2.matmat(x_2d.T, pool=self.pool).T
+        return xp.reshape(self.Op1.matmat(y, pool=self.pool), (-1,))
 
     def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
         xp = array_namespace(x)
         x_2d = xp.reshape(x, (self.Op1.shape[0], self.Op2.shape[0]))
-        y = self.Op2H.matmat(x_2d.T).T
-        return xp.reshape(self.Op1H.matmat(y), (-1,))
+        y = self.Op2H.matmat(x_2d.T, pool=self.pool).T
+        return xp.reshape(self.Op1H.matmat(y, pool=self.pool), (-1,))

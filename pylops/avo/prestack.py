@@ -18,6 +18,7 @@ from pylops import (
     LinearOperator,
     MatrixMult,
     SecondDerivative,
+    Transpose,
     VStack,
 )
 from pylops.avo.avo import AVOLinearModelling, akirichards, fatti, ps
@@ -73,8 +74,12 @@ def PrestackLinearModelling(
     ----------
     wav : :obj:`numpy.ndarray`
         Wavelet in time domain (must had odd number of
-        elements and centered to zero). Note that the ``dtype`` of this
-        variable will define that of the operator
+        time samples and centered to zero). Note that the ``dtype`` of this
+        variable will define that of the operator.
+
+        Provide a 1d-array of size :math:`n_{wav}` for a single wavelet,
+        or a 2d-array of size :math:`n_{\theta} \times n_{wav}` for one
+        wavelet per incident angle (in the same order as ``theta``)
     theta : :obj:`numpy.ndarray`
         Incident angles in degrees. Must have same ``dtype`` of ``wav`` (or
         it will be automatically casted to it)
@@ -115,6 +120,9 @@ def PrestackLinearModelling(
         If ``linearization`` is not an implemented linearization
     NotImplementedError
         If ``kind`` is not ``forward`` nor ``centered``
+    ValueError
+        If ``wav`` is 2-dimensional and its first dimension differs from
+        the number of angles
 
     Notes
     -----
@@ -124,9 +132,9 @@ def PrestackLinearModelling(
     forward model:
 
     .. math::
-        d(t, \theta) = w(t) * \sum_{i=1}^{n_m} G_i(t, \theta) m_i(t)
+        d(t, \theta) = w(t, \theta) * \sum_{i=1}^{n_m} G_i(t, \theta) m_i(t)
 
-    where :math:`w(t)` is the time domain seismic wavelet. In compact form:
+    where :math:`w(t, \theta)` is the time domain seismic wavelet. In compact form:
 
     .. math::
         \mathbf{d}= \mathbf{G} \mathbf{m}
@@ -138,17 +146,25 @@ def PrestackLinearModelling(
     """
     ncp = get_array_module(wav)
 
-    # check kind is correctly selected
-    if kind not in ["forward", "centered"]:
-        raise NotImplementedError("%s not an available derivative kind..." % kind)
     # define dtype to be used
-    dtype = theta.dtype  # ensure theta.dtype rules that of operator
+    dtype = wav.dtype
+
+    # cast theta to dtype of wav
     theta = theta.astype(dtype)
 
     # create vsvp profile
     vsvp = vsvp * ncp.ones(nt0, dtype=dtype) if isinstance(vsvp, (int, float)) else vsvp
     nt0 = len(vsvp)
     ntheta = len(theta)
+
+    # check kind is correctly selected
+    if kind not in ["forward", "centered"]:
+        raise NotImplementedError("%s not an available derivative kind..." % kind)
+
+    # check wavelet shape
+    if wav.ndim == 2 and wav.shape[0] != ntheta:
+        msg = "first dimension of wav must be equal to the number of angles"
+        raise ValueError(msg)
 
     # organize dimensions
     dims: ShapeLike | None
@@ -197,8 +213,10 @@ def PrestackLinearModelling(
         D = get_block_diag(theta)(*([D] * nG))
 
         # Create wavelet operator
-        C = ncp.asarray(convmtx(wav, nt0, len(wav) // 2)[:nt0])
-        C = [C] * ntheta
+        if wav.ndim == 1:
+            C = [ncp.asarray(convmtx(wav, nt0, len(wav) // 2)[:nt0])] * ntheta
+        else:
+            C = [ncp.asarray(convmtx(w, nt0, wav.shape[1] // 2)[:nt0]) for w in wav]
         C = get_block_diag(theta)(*C)
 
         # Combine operators
@@ -207,13 +225,13 @@ def PrestackLinearModelling(
 
     else:
         # Create wavelet operator
-        Cop = Convolve1D(
-            dims,
-            h=wav,
-            offset=len(wav) // 2,
-            axis=0,
-            dtype=dtype,
-        )
+        nwav = wav.shape[-1]
+        if wav.ndim == 1:
+            h = wav
+        else:
+            # one filter per angle, broadcast over the spatial axes
+            h = wav.T.reshape((nwav, ntheta) + (1,) * (len(dims) - 2))
+        Cop = Convolve1D(dims, h=h, offset=nwav // 2, axis=0, dtype=dtype)
 
         # create AVO operator
         AVOop = AVOLinearModelling(
@@ -255,7 +273,7 @@ def PrestackWaveletModelling(
     Parameters
     ----------
     m : :obj:`numpy.ndarray`
-        elastic parameter profles of size :math:`[n_{t_0} \times N]`
+        elastic parameter profiles of size :math:`[n_{t_0} \times N]`
         where :math:`N=3,\,2`. Note that the ``dtype`` of this
         variable will define that of the operator
     theta : :obj:`int`
@@ -411,7 +429,9 @@ def PrestackInversion(
         Incident angles in degrees
     wav : :obj:`numpy.ndarray`
         Wavelet in time domain (must had odd number of elements
-        and centered to zero)
+        and centered to zero). Provide a 1d array for a single wavelet, or a
+        2d array of size :math:`n_{\theta} \times n_{wav}` for one wavelet per
+        incident angle
     m0 : :obj:`numpy.ndarray`, optional
         Background model of size :math:`[n_{t_0} \times n_{m}
         \,(\times n_x \times n_y)]`
@@ -436,9 +456,10 @@ def PrestackInversion(
     epsI : :obj:`float` or :obj:`list`, optional
         Damping factor(s) for Tikhonov regularization term. If a list of
         :math:`n_{m}` elements is provided, the regularization term will have
-        different strenght for each elastic property
+        different strength for each elastic property
     epsR : :obj:`float`, optional
         Damping factor for additional Laplacian regularization term
+        acting on the time and spatial axes of each elastic property
     dottest : :obj:`bool`, optional
         Apply dot-test
     returnres : :obj:`bool`, optional
@@ -464,6 +485,19 @@ def PrestackInversion(
         Residual data (i.e., data - background data) of
         size :math:`[n_{t_0} \times n_{\theta} \,(\times n_x \times n_y)]`
 
+    Raises
+    ------
+    NotImplementedError
+        If both ``m0`` and ``linearization`` are ``None``
+    ValueError
+        If the number of elastic properties in ``m0`` differs from that of
+        the chosen ``linearization``
+    ValueError
+        If ``data`` and ``m0`` do not have the same time and space axes
+    ValueError
+        If ``epsI`` is a list whose size differs from the number of elastic
+        properties
+
     Notes
     -----
     The different choices of cost functions and solvers used in the
@@ -479,13 +513,15 @@ def PrestackInversion(
     if m0 is None and linearization is None:
         msg = "Either m0 or linearization must be provided"
         raise NotImplementedError(msg)
-    elif m0 is None:
-        if isinstance(linearization, str):
-            nm = _linearizations[linearization]
-        else:
-            nm = _linearizations[linearization[0]]
-    else:
-        nm = m0.shape[1]
+    nm = _linearizations[
+        linearization if isinstance(linearization, str) else linearization[0]
+    ]
+    if m0 is not None and m0.shape[1] != nm:
+        msg = (
+            f"m0 must have {nm} elastic properties along its second "
+            f"axis for the chosen linearization, got {m0.shape[1]}"
+        )
+        raise ValueError(msg)
 
     data_shape = data.shape
     data_ndim = data.ndim
@@ -585,7 +621,7 @@ def PrestackInversion(
         # inversion without spatial regularization
         if explicit:
             if epsI is None and not simultaneous:
-                # solve unregularized equations indipendently trace-by-trace
+                # solve unregularized equations independently trace-by-trace
                 minv = get_lstsq(data)(
                     PPop.A,
                     datar.reshape(n_lins * nt0 * ntheta, nspatprod).squeeze(),
@@ -623,12 +659,6 @@ def PrestackInversion(
                             x0=ncp.zeros(int(PPop_reg.shape[1]), PPop_reg.dtype),
                             **kwargs_solver,
                         )[0]
-            # else:
-            #    # create regularized normal eqs. and solve them simultaneously
-            #    PP = np.dot(PPop.A.T, PPop.A) + epsI * np.eye(nt0*nm)
-            #    datarn = PPop.A.T * datar.reshape(nt0*ntheta, nspatprod)
-            #    PPop_reg = MatrixMult(PP, otherdims=ntheta*nspatprod)
-            #    minv = lstsq(PPop_reg, datarn.ravel(), **kwargs_solver)[0]
         else:
             # solve unregularized normal equations simultaneously with lop
             if ncp == np:
@@ -641,14 +671,22 @@ def PrestackInversion(
                     **kwargs_solver,
                 )[0]
     else:
-        # Create Thicknov regularization
+        # Regularizers use time-major models, whilst explicit modelling uses
+        # property-major. All problems are setup using the latter convention,
+        # and transposition operators are used to accommodate for the former
+        if explicit:
+            Top = Transpose((nm, nt0, nspatprod), axes=(1, 0, 2), dtype=PPop.dtype)
+        # Create Tikhonov regularization
         if epsI is not None:
             if isinstance(epsI, (list, tuple)):
                 if len(epsI) != nm:
                     msg = f"epsI must be a scalar or a list of size nm, got {epsI}"
                     raise ValueError(msg)
                 RegI = Diagonal(np.array(epsI), dims=(nt0, nm, nspatprod), axis=1)
+                if explicit:
+                    RegI = RegI @ Top
             else:
+                # scalar damping is invariant to the model ordering
                 RegI = epsI * Identity(nt0 * nm * nspatprod)
 
         if epsRL1 is None:
@@ -659,6 +697,8 @@ def PrestackInversion(
                 Regop = Laplacian((nt0, nm, nx), axes=(0, 2), dtype=PPop.dtype)
             else:
                 Regop = Laplacian((nt0, nm, nx, ny), axes=(2, 3), dtype=PPop.dtype)
+            if explicit:
+                Regop = Regop @ Top
             if epsI is None:
                 Regop = (Regop,)
                 epsR = (epsR,)
@@ -684,6 +724,10 @@ def PrestackInversion(
             else:
                 RegL1op = FirstDerivative((nt0, nm, nx, ny), axis=0, dtype=PPop.dtype)
                 RegL2op = Laplacian((nt0, nm, nx, ny), axes=(2, 3), dtype=PPop.dtype)
+            if explicit:
+                RegL1op = RegL1op @ Top
+                if RegL2op is not None:
+                    RegL2op = RegL2op @ Top
             if dims == 1:
                 if epsI is not None:
                     RegL2op = (RegI,)
@@ -728,7 +772,8 @@ def PrestackInversion(
     # compute residual
     if returnres:
         if epsR is None:
-            datar -= PPop * minv.ravel()
+            # not in-place to avoid overwriting data
+            datar = datar - PPop * minv.ravel()
         else:
             datar = data.ravel() - PPop * minv.ravel()
 

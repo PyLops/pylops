@@ -12,7 +12,7 @@ have been implemented for such a class and will allow summing, subtracting,
 chaining, etc. multiple operators in very easy and expressive way.
 
 Finally, we will consider a scenario where the input and output vectors of an
-operator are naturally represented by nd-arrays. Since pylops V2, we can both
+operator are naturally represented by nd-arrays. Since PyLops V2, we can both
 pass to the operator a flattened array (original behaviour) as well as the
 nd-array with shape `dims` (new behaviour); according to input, the output
 will be either a vector or a nd-array with shape `dimsd`.
@@ -105,7 +105,7 @@ plt.tight_layout()
 #
 # Once again, after timing these 3 different executions we can
 # see how using ``_rmatvec`` (or ``rmatvec``) will result in the faster
-# computation while ``.H*`` is very unefficient and slow. Note that if the
+# computation while ``.H*`` is very inefficient and slow. Note that if the
 # adjoint has to be applied multiple times it is at least advised to create
 # the adjoint operator by applying ``.H`` only once upfront.
 # Not surprisingly, the linear solvers in scipy and PyLops
@@ -162,32 +162,42 @@ plt.tight_layout()
 #   performs inversion of an operator
 # * ``Op.eigs()``: estimates the eigenvalues of the operator
 # * ``Op.cond()``: estimates the condition number of the operator
+# * ``Op.trace()``: computes or estimates the trace of a square operator
+# * ``Op.lipschitz()``: estimates the Lipschitz constant of the operator
 # * ``Op.conj()``: create complex conjugate operator
 
 Dop = pylops.Diagonal(d)
 
 # +
-print(Dop + Dop)
+print("Sum: ", Dop + Dop)
 
 # -
-print(-Dop)
-print(Dop - 0.5 * Dop)
+print("Negation: ", -Dop)
+print("Difference: ", Dop - 0.5 * Dop)
 
 # **
-print(Dop**3)
+print("Power of 3: ", Dop**3)
 
 # * and /
 y = Dop @ x
-print(Dop / y)
+print("Inverse: ", Dop / y)
 
 # eigs
-print(Dop.eigs(neigs=3))
+print("3 largest eigenvalues: ", Dop.eigs(neigs=3))
 
 # cond
-print(Dop.cond())
+print("Conditioning number: ", Dop.cond())
+
+# lipschitz
+print("Lipschitz const.: ", Dop.lipschitz())
+
+# Estimate the trace using normalized Gaussian probes and compare with the diagonal sum.
+trace = Dop.trace(method="hutchinson", sampler="rayleigh", neval=16)
+print("Rayleigh trace estimate: ", trace)
+print("Exact trace: ", d.sum())
 
 # conj
-print(Dop.conj())
+print("Complex conjugate: ", Dop.conj())
 
 ###############################################################################
 # To understand the effect of ``conj`` we need to look into a problem with an
@@ -260,14 +270,34 @@ print(f"Adjoint evaluations: {Dop.rmatvec_count}")
 
 
 ########################################################################
-# Finally, let's consider a case where the :py:class:`pylops.basicoperators.Diagonal`
-# operator acts on one dimension of a 2d-array. We will see how in this case the forward
-# and adjoint passes can be applied on the flattened array as well as on the 2d-array directly
+# Whilst so far, PyLops operators have been always applied to 1d-arrays,
+# it is also possible to apply them to 2d-arrays. In this case,
+# the operator is repeatedly applied along the last axis of the array and
+# the output is a 2d-array with the same shape as the input.
+########################################################################
 
-m, n = 10, 5
+p = 3
+X = np.ones((n, p))
+
+Y = Dop @ X  # or Dop.matmat
+Xadj = Dop.H @ Y  # or Dop.rmatmat
+
+print(f"Y shape = {Y.shape}")
+print(f"Xadj shape {Xadj.shape}")
+
+########################################################################
+# Finally, let's consider a case where the :py:class:`pylops.Diagonal`
+# operator acts on one dimension of a 2d-array. We will see how in this
+# case the forward and adjoint passes can be applied on the flattened
+# array as well as on the 2d-array directly.
+
+m, n, p = 10, 5, 3
 d = np.arange(n) + 1.0
-x = np.ones((m, n))
 Dop = pylops.Diagonal(d, dims=(m, n), axis=-1)
+print(f"Dop: dims = {Dop.dims}, dimsd = {Dop.dimsd}")
+
+# Single input
+x = np.ones((m, n))
 
 yflat = Dop @ x.ravel()
 y = Dop @ x
@@ -277,6 +307,18 @@ xadj = Dop.H @ y
 
 print(f"yflat shape = {yflat.shape}, y shape = {y.shape}")
 print(f"xadjflat shape = {xadjflat.shape}, xadj shape = {xadj.shape}")
+
+# Multiple inputs
+X = np.ones((m, n, p))
+
+Yflat = Dop @ X.reshape(m * n, p)
+Y = Dop @ X
+
+Xadjflat = Dop.H @ Yflat
+Xadj = Dop.H @ Y
+
+print(f"Yflat shape = {Yflat.shape}, Y shape = {Y.shape}")
+print(f"Xadjflat shape = {Xadjflat.shape}, Xadj shape = {Xadj.shape}")
 
 ###############################################################################
 # This first tutorial is completed. You have seen the basic operations that

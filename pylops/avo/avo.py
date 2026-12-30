@@ -11,7 +11,6 @@ __all__ = [
 
 
 import numpy as np
-from numpy import cos, sin, tan
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
@@ -77,7 +76,7 @@ def zoeppritz_scattering(
     theta1 = ncp.radians(theta1)
 
     # Set the ray parameter p
-    p = sin(theta1) / vp1
+    p = ncp.sin(theta1) / vp1
 
     # Calculate reflection & transmission angles for Zoeppritz
     theta2 = ncp.arcsin(p * vp0)  # Trans. angle of P-wave
@@ -87,19 +86,19 @@ def zoeppritz_scattering(
     # Matrix form of Zoeppritz equation
     M = ncp.array(
         [
-            [-sin(theta1), -cos(phi1), sin(theta2), cos(phi2)],
-            [cos(theta1), -sin(phi1), cos(theta2), -sin(phi2)],
+            [-ncp.sin(theta1), -ncp.cos(phi1), ncp.sin(theta2), ncp.cos(phi2)],
+            [ncp.cos(theta1), -ncp.sin(phi1), ncp.cos(theta2), -ncp.sin(phi2)],
             [
-                2 * rho1 * vs1 * sin(phi1) * cos(theta1),
-                rho1 * vs1 * (1 - 2 * sin(phi1) ** 2),
-                2 * rho0 * vs0 * sin(phi2) * cos(theta2),
-                rho0 * vs0 * (1 - 2 * sin(phi2) ** 2),
+                2 * rho1 * vs1 * ncp.sin(phi1) * ncp.cos(theta1),
+                rho1 * vs1 * (1 - 2 * ncp.sin(phi1) ** 2),
+                2 * rho0 * vs0 * ncp.sin(phi2) * ncp.cos(theta2),
+                rho0 * vs0 * (1 - 2 * ncp.sin(phi2) ** 2),
             ],
             [
-                -rho1 * vp1 * (1 - 2 * sin(phi1) ** 2),
-                rho1 * vs1 * sin(2 * phi1),
-                rho0 * vp0 * (1 - 2 * sin(phi2) ** 2),
-                -rho0 * vs0 * sin(2 * phi2),
+                -rho1 * vp1 * (1 - 2 * ncp.sin(phi1) ** 2),
+                rho1 * vs1 * ncp.sin(2 * phi1),
+                rho0 * vp0 * (1 - 2 * ncp.sin(phi2) ** 2),
+                -rho0 * vs0 * ncp.sin(2 * phi2),
             ],
         ],
         dtype="float",
@@ -107,19 +106,19 @@ def zoeppritz_scattering(
 
     N = ncp.array(
         [
-            [sin(theta1), cos(phi1), -sin(theta2), -cos(phi2)],
-            [cos(theta1), -sin(phi1), cos(theta2), -sin(phi2)],
+            [ncp.sin(theta1), ncp.cos(phi1), -ncp.sin(theta2), -ncp.cos(phi2)],
+            [ncp.cos(theta1), -ncp.sin(phi1), ncp.cos(theta2), -ncp.sin(phi2)],
             [
-                2 * rho1 * vs1 * sin(phi1) * cos(theta1),
-                rho1 * vs1 * (1 - 2 * sin(phi1) ** 2),
-                2 * rho0 * vs0 * sin(phi2) * cos(theta2),
-                rho0 * vs0 * (1 - 2 * sin(phi2) ** 2),
+                2 * rho1 * vs1 * ncp.sin(phi1) * ncp.cos(theta1),
+                rho1 * vs1 * (1 - 2 * ncp.sin(phi1) ** 2),
+                2 * rho0 * vs0 * ncp.sin(phi2) * ncp.cos(theta2),
+                rho0 * vs0 * (1 - 2 * ncp.sin(phi2) ** 2),
             ],
             [
-                rho1 * vp1 * (1 - 2 * sin(phi1) ** 2),
-                -rho1 * vs1 * sin(2 * phi1),
-                -rho0 * vp0 * (1 - 2 * sin(phi2) ** 2),
-                rho0 * vs0 * sin(2 * phi2),
+                rho1 * vp1 * (1 - 2 * ncp.sin(phi1) ** 2),
+                -rho1 * vs1 * ncp.sin(2 * phi1),
+                -rho0 * vp0 * (1 - 2 * ncp.sin(phi2) ** 2),
+                rho0 * vs0 * ncp.sin(2 * phi2),
             ],
         ],
         dtype="float",
@@ -300,7 +299,7 @@ def approx_zoeppritz_pp(
 
     # Incident P
     theta1_a = (
-        theta1[:, np.newaxis]
+        theta1[:, ncp.newaxis]
         if vp1_a.size > 1 and not isinstance(theta1, (int, float))
         else theta1
     )
@@ -316,15 +315,17 @@ def approx_zoeppritz_pp(
     phi0 = ncp.arcsin(p * vs0_a)
 
     # Coefficients
-    a = rho0_a * (1 - 2 * np.sin(phi0) ** 2.0) - rho1_a * (1 - 2 * np.sin(phi1) ** 2.0)
-    b = rho0_a * (1 - 2 * np.sin(phi0) ** 2.0) + 2 * rho1_a * np.sin(phi1) ** 2.0
-    c = rho1_a * (1 - 2 * np.sin(phi1) ** 2.0) + 2 * rho0_a * np.sin(phi0) ** 2.0
+    a = rho0_a * (1 - 2 * ncp.sin(phi0) ** 2.0) - rho1_a * (
+        1 - 2 * ncp.sin(phi1) ** 2.0
+    )
+    b = rho0_a * (1 - 2 * ncp.sin(phi0) ** 2.0) + 2 * rho1_a * ncp.sin(phi1) ** 2.0
+    c = rho1_a * (1 - 2 * ncp.sin(phi1) ** 2.0) + 2 * rho0_a * ncp.sin(phi0) ** 2.0
     d = 2 * (rho0_a * vs0_a**2 - rho1_a * vs1_a**2)
 
-    E = (b * np.cos(theta1_a) / vp1_a) + (c * np.cos(theta0) / vp0_a)
-    F = (b * np.cos(phi1) / vs1_a) + (c * np.cos(phi0) / vs0_a)
-    G = a - d * np.cos(theta1_a) / vp1_a * np.cos(phi0) / vs0_a
-    H = a - d * np.cos(theta0) / vp0_a * np.cos(phi1) / vs1_a
+    E = (b * ncp.cos(theta1_a) / vp1_a) + (c * ncp.cos(theta0) / vp0_a)
+    F = (b * ncp.cos(phi1) / vs1_a) + (c * ncp.cos(phi0) / vs0_a)
+    G = a - d * ncp.cos(theta1_a) / vp1_a * ncp.cos(phi0) / vs0_a
+    H = a - d * ncp.cos(theta0) / vp0_a * ncp.cos(phi1) / vs1_a
 
     D = E * F + G * H * p**2
 
@@ -381,14 +382,14 @@ def akirichards(
     where
 
     .. math::
-        \begin{align}
+        \begin{aligned}
         G_1(\theta) &= \frac{1}{2 \cos^2 \theta},\\
         G_2(\theta) &= -4 (V_S/V_P)^2 \sin^2 \theta,\\
          G_3(\theta) &= 0.5 - 2 (V_S/V_P)^2 \sin^2 \theta,\\
          \frac{\Delta V_P}{\overline{V}_P} &= 2 \frac{V_{P,2}-V_{P,1}}{V_{P,2}+V_{P,1}},\\
          \frac{\Delta V_S}{\overline{V}_S} &= 2 \frac{V_{S,2}-V_{S,1}}{V_{S,2}+V_{S,1}}, \\
          \frac{\Delta \rho}{\overline{\rho}} &= 2 \frac{\rho_2-\rho_1}{\rho_2+\rho_1}.
-        \end{align}
+        \end{aligned}
 
     .. [1] https://wiki.seg.org/wiki/AVO_equations
 
@@ -400,12 +401,12 @@ def akirichards(
     theta = ncp.deg2rad(theta)
     vsvp_a = vsvp * ncp.ones(n) if isinstance(vsvp, (int, float)) else vsvp
 
-    theta = theta[:, np.newaxis] if vsvp_a.size > 1 else theta
-    vsvp_a = vsvp_a[:, np.newaxis].T if vsvp_a.size > 1 else vsvp_a
+    theta = theta[:, ncp.newaxis] if vsvp_a.size > 1 else theta
+    vsvp_a = vsvp_a[:, ncp.newaxis].T if vsvp_a.size > 1 else vsvp_a
 
-    G1 = 1.0 / (2.0 * cos(theta) ** 2) + 0 * vsvp_a
-    G2 = -4.0 * vsvp_a**2 * np.sin(theta) ** 2
-    G3 = 0.5 - 2.0 * vsvp_a**2 * sin(theta) ** 2
+    G1 = 1.0 / (2.0 * ncp.cos(theta) ** 2) + 0 * vsvp_a
+    G2 = -4.0 * vsvp_a**2 * ncp.sin(theta) ** 2
+    G3 = 0.5 - 2.0 * vsvp_a**2 * ncp.sin(theta) ** 2
 
     return G1, G2, G3
 
@@ -455,20 +456,20 @@ def fatti(
     where
 
     .. math::
-        \begin{align}
+        \begin{aligned}
         G_1(\theta) &= 0.5 (1 + \tan^2 \theta),\\
         G_2(\theta) &= -4 (V_S/V_P)^2 \sin^2 \theta,\\
         G_3(\theta) &= 0.5 \left(4 (V_S/V_P)^2 \sin^2 \theta - \tan^2 \theta\right),\\
         \frac{\Delta \text{AI}}{\overline{\text{AI}}} &= 2 \frac{\text{AI}_2-\text{AI}_1}{\text{AI}_2+\text{AI}_1},\\
         \frac{\Delta \text{SI}}{\overline{\text{SI}}} &= 2 \frac{\text{SI}_2-\text{SI}_1}{\text{SI}_2+\text{SI}_1},\\
         \frac{\Delta \rho}{\overline{\rho}} &= 2 \frac{\rho_2-\rho_1}{\rho_2+\rho_1}.
-        \end{align}
+        \end{aligned}
 
     .. [1] https://www.subsurfwiki.org/wiki/Fatti_equation
 
-    .. [2] Jan L. Fatti, George C. Smith, Peter J. Vail, Peter J. Strauss, and Philip R. Levitt, (1994), "Detection of gas in sandstone reservoirs using AVO analysis: A 3-D seismic case history using the Geostack technique," Geophysics 59: 1362-1376.
-
-
+    .. [2] Jan L. Fatti, George C. Smith, Peter J. Vail, Peter J. Strauss, and Philip R. Levitt, (1994),
+       "Detection of gas in sandstone reservoirs using AVO analysis: A 3-D seismic case history using the
+       Geostack technique," Geophysics 59: 1362-1376.
 
     """
     ncp = get_array_module(theta)
@@ -476,12 +477,12 @@ def fatti(
     theta = ncp.deg2rad(theta)
     vsvp_a = vsvp * ncp.ones(n) if isinstance(vsvp, (int, float)) else vsvp
 
-    theta = theta[:, np.newaxis] if vsvp_a.size > 1 else theta
-    vsvp_a = vsvp_a[:, np.newaxis].T if vsvp_a.size > 1 else vsvp_a
+    theta = theta[:, ncp.newaxis] if vsvp_a.size > 1 else theta
+    vsvp_a = vsvp_a[:, ncp.newaxis].T if vsvp_a.size > 1 else vsvp_a
 
-    G1 = 0.5 * (1 + np.tan(theta) ** 2) + 0 * vsvp_a
-    G2 = -4 * vsvp_a**2 * np.sin(theta) ** 2
-    G3 = 0.5 * (4 * vsvp_a**2 * np.sin(theta) ** 2 - tan(theta) ** 2)
+    G1 = 0.5 * (1 + ncp.tan(theta) ** 2) + 0 * vsvp_a
+    G2 = -4 * vsvp_a**2 * ncp.sin(theta) ** 2
+    G3 = 0.5 * (4 * vsvp_a**2 * ncp.sin(theta) ** 2 - ncp.tan(theta) ** 2)
 
     return G1, G2, G3
 
@@ -530,43 +531,49 @@ def ps(
     where
 
     .. math::
-        \begin{align}
-        G_2(\theta) &=  \frac{\tan \theta}{2} \left\{4 (V_S/V_P)^2 \sin^2 \theta
+        \begin{aligned}
+        G_2(\theta) &= -A \left\{4 (V_S/V_P)^2 \sin^2 \theta
             - 4(V_S/V_P) \cos \theta \cos \phi \right\},\\
-        G_3(\theta) &= - \frac{\tan \theta}{2} \left\{1 - 2 (V_S/V_P)^2 \sin^2 \theta +
+        G_3(\theta) &= A \left\{1 - 2 (V_S/V_P)^2 \sin^2 \theta +
         2(V_S/V_P) \cos \theta \cos \phi\right\},\\
+        A &= -\frac{V_P \tan \phi}{2 V_S},\\
         \frac{\Delta V_S}{\overline{V_S}} &= 2 \frac{V_{S,2}-V_{S,1}}{V_{S,2}+V_{S,1}},\\
         \frac{\Delta \rho}{\overline{\rho}} &= 2 \frac{\rho_2-\rho_1}{\rho_2+\rho_1}.
-        \end{align}
+        \end{aligned}
 
     Note that :math:`\theta` is the P-incidence angle whilst :math:`\phi` is
     the S-reflected angle which is computed using Snell's law and the average
     :math:`V_S/V_P` ratio.
 
-    .. [1] Xu, Y., and Bancroft, J.C., "Joint AVO analysis of PP and PS
-        seismic data", CREWES Report, vol. 9. 1997.
+    .. [1] Donati, M., and Martin, N.W., "A comparison of approximations for
+        the converted-wave reflection", CREWES Report, vol. 10. 1998.
+
 
     """
     ncp = get_array_module(theta)
 
     theta = ncp.deg2rad(theta)
-    vsvp = vsvp * np.ones(n) if not isinstance(vsvp, np.ndarray) else vsvp
+    vsvp = vsvp * ncp.ones(n) if not isinstance(vsvp, ncp.ndarray) else vsvp
 
-    theta = theta[:, np.newaxis] if vsvp.size > 1 else theta
-    vsvp = vsvp[:, np.newaxis].T if vsvp.size > 1 else vsvp
+    theta = theta[:, ncp.newaxis] if vsvp.size > 1 else theta
+    vsvp = vsvp[:, ncp.newaxis].T if vsvp.size > 1 else vsvp
 
-    phi = np.arcsin(vsvp * np.sin(theta))
-    # G1 = 0.0 * np.sin(theta) + 0 * vsvp
-    # G2 = (np.tan(phi) / vsvp) * (4 * np.sin(phi) ** 2 - 4 * vsvp * np.cos(theta) * np.cos(phi)) + 0 * vsvp
-    # G3 = -((np.tan(phi)) / (2 * vsvp)) * (1 + 2 * np.sin(phi) - 2 * vsvp * np.cos(theta) * np.cos(phi)) + 0 * vsvp
+    phi = ncp.arcsin(vsvp * ncp.sin(theta))
 
-    G1 = 0.0 * np.sin(theta) + 0 * vsvp
-    G2 = (np.tan(phi) / 2) * (
-        4 * (vsvp * np.sin(phi)) ** 2 - 4 * vsvp * np.cos(theta) * np.cos(phi)
-    ) + 0 * vsvp
+    A = -(ncp.tan(phi) / (2 * vsvp))
+    G1 = 0.0 * ncp.sin(theta) + 0 * vsvp
+    G2 = (
+        A
+        * (4 * vsvp * ncp.cos(theta) * ncp.cos(phi) - 4 * (vsvp * ncp.sin(theta)) ** 2)
+        + 0 * vsvp
+    )
     G3 = (
-        -(np.tan(phi) / 2)
-        * (1 - 2 * (vsvp * np.sin(phi)) ** 2 + 2 * vsvp * np.cos(theta) * np.cos(phi))
+        A
+        * (
+            1
+            - 2 * (vsvp * ncp.sin(theta)) ** 2
+            + 2 * vsvp * ncp.cos(theta) * ncp.cos(phi)
+        )
         + 0 * vsvp
     )
 
@@ -686,7 +693,7 @@ class AVOLinearModelling(LinearOperator):
         self.G = self.ncp.concatenate(
             [gs.astype(dtype).T[:, self.ncp.newaxis] for gs in Gs], axis=1
         )
-        # add dimensions to G to account for horizonal axes
+        # add dimensions to G to account for horizontal axes
         for _ in range(len(self.spatdims)):
             self.G = self.G[..., np.newaxis]
 

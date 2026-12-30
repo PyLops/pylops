@@ -5,7 +5,7 @@ from typing import Literal
 import numpy as np
 from scipy import fft
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import array_namespace, xp_capabilities
 from pylops.utils.decorators import reshaped
@@ -13,14 +13,14 @@ from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike, NDArray
 
 
 @xp_capabilities(reason="Array API supported with SciPy >= 1.13 and SCIPY_ARRAY_API=1")
-class DCT(LinearOperator):
+class DCT(OrthogonalOperator):
     r"""Discrete Cosine Transform.
 
     Apply 1D or ND-Cosine Transform along one or more ``axes`` of a multi-dimensional
     array of size ``dims``.
 
-    This operator is an overload of :py:func:`scipy.fft.dctn` in forward mode and :py:func:`scipy.fft.idctn`
-    in adjoint mode.
+    Note that the DCT operator is an overload of :py:func:`scipy.fft.dctn` in
+    forward mode and :py:func:`scipy.fft.idctn` in adjoint mode.
 
     Parameters
     ----------
@@ -50,6 +50,8 @@ class DCT(LinearOperator):
         this case, same as ``dims``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------
@@ -73,7 +75,7 @@ class DCT(LinearOperator):
         self,
         dims: int | InputDimsLike,
         type: Literal[1, 2, 3, 4] = 2,
-        axes: int | list[int] | None = None,
+        axes: InputDimsLike | None = None,
         dtype: DTypeLike = "float64",
         workers: int | None = None,
         name: str = "C",

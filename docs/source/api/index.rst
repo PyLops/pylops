@@ -26,8 +26,10 @@ Templates
    :toctree: generated/
 
     LinearOperator
+    OrthogonalOperator
     FunctionOperator
     MemoizeOperator
+    MultiOperator
     PyTensorOperator
     TorchOperator
     JaxOperator
@@ -102,6 +104,8 @@ Signal processing
     Interp
     InterpCubicSpline
     Bilinear
+    Downsample2D
+    Demosaicing
     FFT
     FFT2D
     FFTND
@@ -112,6 +116,10 @@ Signal processing
     DCT
     DTCWT
     Seislet
+    SWT
+    SWT2D
+    SWTND
+    UDCT
     Radon2D
     Radon3D
     FourierRadon2D
@@ -145,6 +153,7 @@ Wave-Equation processing
     MDC
     PhaseShift
     Kirchhoff
+    Gravity
     AcousticWave2D
 
 

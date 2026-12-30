@@ -4,8 +4,8 @@ from math import ceil, log
 
 import numpy as np
 
-from pylops import LinearOperator
 from pylops.basicoperators import Pad
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import xp_capabilities
@@ -25,6 +25,23 @@ def _checkwavelet(wavelet: str) -> None:
         raise ValueError(msg)
 
 
+def _checklevel(level: int, minlevel: int = 0) -> None:
+    """Check that level is larger or equal than minlevel"""
+    if level < minlevel:
+        msg = f"level={level} must be >= {minlevel}"
+        raise ValueError(msg)
+
+
+def _orthogonalwavelet(wavelet: str) -> bool:
+    """Check if wavelet is orthogonal
+
+    The discrete Meyer wavelet (``dmey``) is excluded, as its FIR
+    approximation is only approximately orthogonal.
+
+    """
+    return bool(pywt.Wavelet(wavelet).orthogonal) and wavelet != "dmey"
+
+
 def _adjointwavelet(wavelet: str) -> str:
     """Define adjoint wavelet"""
     waveletadj = wavelet
@@ -39,7 +56,7 @@ def _adjointwavelet(wavelet: str) -> str:
     np_only=True,
     reason="delegates to external pywt library",
 )
-class DWT(LinearOperator):
+class DWT(OrthogonalOperator):
     """One dimensional Wavelet operator.
 
     Apply 1D-Wavelet Transform along an ``axis`` of a
@@ -90,6 +107,8 @@ class DWT(LinearOperator):
         For example, ``y_reshaped = (Op * x.ravel()).reshape(Op.dimsd)``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------
@@ -97,6 +116,8 @@ class DWT(LinearOperator):
         If ``pywt`` is not installed
     ValueError
         If ``wavelet`` does not belong to ``pywt.families``
+    ValueError
+        If ``level`` is smaller than 0
 
     Notes
     -----
@@ -123,6 +144,7 @@ class DWT(LinearOperator):
         if pywt_message is not None:
             raise ModuleNotFoundError(pywt_message)
         _checkwavelet(wavelet)
+        _checklevel(level)
 
         dims = _value_or_sized_to_tuple(dims)
         # define padding for length to be power of 2
@@ -151,6 +173,13 @@ class DWT(LinearOperator):
         self.wavelet = wavelet
         self.waveletadj = _adjointwavelet(wavelet)
         self.level = level
+
+        # orthogonal wavelets are orthogonal (isometry when padding is applied)
+        self.ortkind = (
+            ("full" if self.shape[0] == self.shape[1] else "isometry")
+            if _orthogonalwavelet(wavelet)
+            else None
+        )
 
     def _matvec(self, x: NDArray) -> NDArray:
         x = self.pad.matvec(x)

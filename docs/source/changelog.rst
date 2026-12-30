@@ -1,7 +1,78 @@
-.. _changlog:
+.. _changelog:
 
 |:newspaper_roll:| Changelog
 ############################
+
+
+Version 2.9.0
+-------------
+
+*Released on: 11/11/2026*
+
+* Added ``lambdaRL1s`` and ``kwargs_solver`` to :py:class:`pylops.optimization.cls_sparsity.SplitBregman` 
+* Added :py:class:`pylops.signalprocessing.Downsample2D` operator
+* Added :py:class:`pylops.signalprocessing.SWT`, :py:class:`pylops.signalprocessing.SWT2D`, 
+  and :py:class:`pylops.signalprocessing.SWTND` operators
+* Added :py:class:`pylops.MultiOperator` with support for multiprocessing/multithreading
+  in linear operators
+* Added support for complex-valued filters in :py:class:`pylops.signalprocessing.Convolve1D` operator
+* Added :py:func:`pylops.signalprocessing.sliding1d.sliding1d_pad_to_next`,
+  :py:func:`pylops.signalprocessing.sliding2d.sliding2d_pad_to_next`,
+  :py:func:`pylops.signalprocessing.sliding3d.sliding3d_pad_to_next`,
+  :py:func:`pylops.signalprocessing.patch2d.patch2d_pad_to_next`,
+  :py:func:`pylops.signalprocessing.patch3d.patch3d_pad_to_next` utility routines
+* Added 3D extension :py:func:`pylops.utils.signalprocessing.slope_estimate`
+* Added support for dividing an operator by a scalar
+* Added CuPy support to :py:func:`pylops.LinearOperator.eigs` and :py:func:`pylops.LinearOperator.cond`
+* Improved handling of dtype in :py:class:`pylops.LinearOperator`
+* Avoid weighting terms in :py:class:`pylops.Laplacian` for ``weight=1``
+* Several improvements and bug fixes to :py:class:`pylops.signalprocessing.Convolve1D`
+* Preserve direction and input identity in :py:class:`pylops.MemoizeOperator` evaluations
+* Fixed ``memory_usage`` estimates for various solvers
+* Fixed behaviour of :py:class:`pylops.optimization.cls_sparsity.SplitBregman` with ``tol=0`` and 
+  aligned documentation to implementation
+* Fixed computation of cost for ND operators in :py:class:`pylops.optimization.cls_sparsity.ISTA`
+  and :py:class:`pylops.optimization.cls_sparsity.FISTA`
+* Fixed :py:class:`pylops.waveeqprocessing.oneway.Deghosting` to work with either sparsity or 
+  restriction and both together
+* Fixed ``aperture`` and ``angleaperture`` of :py:class:`pylops.waveeqprocessing.Kirchhoff` for grids with
+  uneven spatial sampling across directions
+* Fixed :py:class:`pylops.avo.poststack.PoststackInversion` and 
+  :py:class:`pylops.avo.prestack.PrestackInversion` to ensure that ``data`` is never overwritten
+* Fixed ordering of regularization for explicit mode in :py:class:`pylops.avo.prestack.PrestackInversion`
+* Fixed orientation of ``todense`` output in :py:class:`pylops.signalprocessing.NonStationaryFilters1D`
+* Fixed handling of coefficient dtype in :py:class:`pylops.Regression`
+* Fixed handling of negative and out-of-bounds values in ``iava`` in :py:class:`pylops.Restriction`
+* Fixed :py:class:`pylops.TorchOperator` with ``batch=True`` for operators whose model and
+  data have different numbers of dimensions (e.g., :py:class:`pylops.Sum`)
+* Fixed :py:class:`pylops.TorchOperator` to honour ``flatten`` also when ``batch=False``
+  (inputs of size ``Op.dims`` now require ``flatten=False``) and to return outputs
+  whose shape depends only on ``batch`` and ``flatten``
+* Fixed use of DLPack in :py:class:`pylops.TorchOperator` to conform with CuPy new standards
+
+
+Version 2.8.0
+-------------
+
+*Released on: 25/07/2026*
+
+* Added :py:class:`pylops.signalprocessing.UDCT` operator
+* Added ``forward``, ``adjoint``, and ``__repr__`` methods to :py:class:`pylops.TorchOperator`
+* Added ``sparse`` to :py:func:`pylops.utils.signalprocessing.convmtx`
+  and :py:func:`pylops.utils.signalprocessing.nonstationary_convmtx`
+* Added ``damp`` to :py:class:`pylops.optimization.cls_basic.CG` and :py:func:`pylops.optimization.basic.cgls`
+* Added ``tol`` to :py:class:`pylops.signalprocessing.Interp` to limit extension of sinc interpolation
+  and implemented CuPy backend
+* Added CuPy support to :py:func:`pylops.utils.signalprocessing.slope_estimate`
+* Enabled repeated indices :py:class:`pylops.Restriction`
+* Fixed call to ``on_end`` callback in :py:class:`pylops.optimization.basesolver.Solver` to pass
+  output of step instead of input
+* Fixed handling of ``decay`` in :py:class:`pylops.optimization.cls_sparsity.ISTA` and
+  :py:class:`pylops.optimization.cls_sparsity.FISTA` when ``niter`` is not passed 
+  to setup method
+* Fixed element-wise variance accumulation in :py:class:`pylops.optimization.cls_basic.LSQR` 
+  and :py:func:`pylops.optimization.basic.lsqr`, which previously assigned the same value to 
+  every entry of `var`
 
 
 Version 2.7.0
@@ -24,6 +95,7 @@ Version 2.7.0
   and :py:class:`pylops.waveeqprocessing.Marchenko`
 * Improved typing annotations across all operators (and enforced use of 
   Literal for parameters with multiple options)
+
 
 Version 2.6.0
 -------------
@@ -142,7 +214,7 @@ Version 2.3.0
 * Modified :py:class:`pylops.waveeqprocessing.BlendingContinuous` to use `matvec/rmatvec` instead of `@/.H @` 
   for compatibility with pylops solvers
 * Removed `cusignal` as optional dependency and `cupy`'s equivalent methods (since the library 
-  is now unmantained and merged into `cupy`)
+  is now unmaintained and merged into `cupy`)
 * Fixed ImportError of optional dependencies when installed but not correctly functioning (see https://github.com/PyLops/pylops/issues/548)
 * Fixed bug in :py:func:`pylops.utils.deps.to_cupy_conditional` (see https://github.com/PyLops/pylops/issues/579)
 * Fixed bug in the definition of `nttot` in :py:class:`pylops.waveeqprocessing.BlendingContinuous`
@@ -210,7 +282,7 @@ To aid users in navigating the breaking changes, we provide the following docume
   (e.g., :py:class:`pylops.Gradient`) support higher order stencils
 * :py:class:`pylops.waveeqprocessing.Kirchhoff` substitutes :py:class:`pylops.waveeqprocessing.Demigration` and incorporates a variety of
   new functionalities
-* New :py:class:`pylops.waveeqprocessing.AcousticWave2D` wraps the `Devito <https://www.devitoproject.org/>`_ acoutic wave propagator
+* New :py:class:`pylops.waveeqprocessing.AcousticWave2D` wraps the `Devito <https://www.devitoproject.org/>`_ acoustic wave propagator
   providing a wave-equation based Born modeling operator with a reverse-time migration adjoint
 * Solvers can now be implemented via the :py:class:`pylops.optimization.basesolver.Solver` class. They can now be used through a
   functional interface with lowercase name (e.g., :py:func:`pylops.optimization.sparsity.splitbregman`) or via class interface with CamelCase name
@@ -243,7 +315,7 @@ Version 1.18.3
 
 *Released on: 30/07/2022*
 
-* Refractored :py:func:`pylops.utils.dottest`, and added two new optional input parameters
+* Refactored :py:func:`pylops.utils.dottest`, and added two new optional input parameters
   (`atol` and `rtol`)
 * Added optional parameter `densesolver` to :py:func:`pylops.LinearOperator.div`
 * Fixed :py:class:`pylops.optimization.basic.lsqr`, :py:class:`pylops.optimization.sparsity.ISTA`, and
@@ -259,7 +331,7 @@ Version 1.18.2
 
 *Released on: 29/04/2022*
 
-* Refractored :py:func:`pylops.utils.dottest`, and added two new optional input parameters
+* Refactored :py:func:`pylops.utils.dottest`, and added two new optional input parameters
   (`atol` and `rtol`)
 * Added optional parameter `densesolver` to :py:func:`pylops.LinearOperator.div`
 
@@ -306,17 +378,17 @@ Version 1.17.0
 * Handlexd ``nfft<nt`` case in :py:class:`pylops.signalprocessing.FFT` and
   :py:class:`pylops.signalprocessing.FFT2D` and :py:class:`pylops.signalprocessing.FFTND`
 * Introduced automatic casting of dtype in :py:class:`pylops.MatrixMult`
-* Improved documentation and definition of optinal parameters
+* Improved documentation and definition of optional parameters
   of :py:class:`pylops.Spread`
 * Major clean up of documentation and mathematical formulas
-* Major refractoring of the inner structure of :py:class:`pylops.signalprocessing.FFT` and
+* Major refactoring of the inner structure of :py:class:`pylops.signalprocessing.FFT` and
   :py:class:`pylops.signalprocessing.FFT2D` and :py:class:`pylops.signalprocessing.FFTND`
 * Reduced warnings in test suite
 * Reduced computational time of ``test_wavedecomposition`` in the test suite
 * Fixed bug in :py:class:`pylops.signalprocessing.Sliding1D`,
   :py:class:`pylops.signalprocessing.Sliding2D` and
   :py:class:`pylops.signalprocessing.Sliding3D` where the ``dtype`` of the Restriction
-  operator is inffered from ``Op``
+  operator is inferred from ``Op``
 * Fixed bug in :py:class:`pylops.signalprocessing.Radon2D` and
   :py:class:`pylops.signalprocessing.Radon3D` when using centered spatial axes
 * Fixed scaling in :py:class:`pylops.signalprocessing.FFT` with ``real=True`` to pass the
@@ -427,7 +499,7 @@ Version 1.11.1
 
 *Released on: 24/10/2020*
 
-* Fixed import of ``pyfttw`` when not available in
+* Fixed import of ``pyfftw`` when not available in
   :py:class:`pylops.signalprocessing.ChirpRadon3D`
 
 

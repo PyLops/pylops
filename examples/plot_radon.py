@@ -123,7 +123,7 @@ fig.tight_layout()
 # adjoint Radon Transform we obtain a *model* that
 # is a smoothed version of the original model polluted by smearing and
 # artifacts. In tutorial :ref:`sphx_glr_tutorials_radonfiltering.py` we will
-# exploit a sparsity-promiting Radon transform to perform filtering of unwanted
+# exploit a sparsity-promoting Radon transform to perform filtering of unwanted
 # signals from an input data.
 #
 # Finally we repeat the same exercise with 3d data.

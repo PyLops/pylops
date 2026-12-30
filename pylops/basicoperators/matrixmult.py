@@ -19,8 +19,8 @@ logger = logging.getLogger(__name__)
 class MatrixMult(LinearOperator):
     r"""Matrix multiplication.
 
-    Simple wrapper to :py:func:`numpy.dot` and :py:func:`numpy.vdot` for
-    an input matrix :math:`\mathbf{A}`.
+    Apply a dense or sparse matrix :math:`\mathbf{A}` in the forward direction
+    and its conjugate transpose :math:`\mathbf{A}^H` in the adjoint direction.
 
     Parameters
     ----------

@@ -238,7 +238,8 @@ class NonStationaryConvolve1D(LinearOperator):
             ]
         )
         H = H[:, int(self.hsize // 2) : -int(self.hsize // 2) - 1]
-        return H
+        # Each shifted filter is an impulse response and therefore a column.
+        return H.T
 
 
 @xp_capabilities(
@@ -280,6 +281,8 @@ class NonStationaryFilters1D(LinearOperator):
 
     Raises
     ------
+    ValueError
+        If ``inp`` is not a 1d array
     ValueError
         If filters ``hsize`` is a even number
     ValueError
@@ -344,6 +347,9 @@ class NonStationaryFilters1D(LinearOperator):
         dtype: DTypeLike = "float64",
         name: str = "C",
     ) -> None:
+        if inp.ndim > 1:
+            msg = "The input signal `inp` must be a 1d array"
+            raise ValueError(msg)
         if hsize % 2 == 0:
             msg = "The filters `hs` must have odd length"
             raise ValueError(msg)
@@ -403,15 +409,12 @@ class NonStationaryFilters1D(LinearOperator):
                 max(0, -ix + self.hsize // 2),
                 min(self.hsize, self.hsize // 2 + (self.dimsd[0] - ix)),
             )
-            # y[..., xextremes[0] : xextremes[1]] += (
-            #     self.inp[..., ix : ix + 1] * h[hextremes[0] : hextremes[1]]
+            # y[xextremes[0] : xextremes[1]] += (
+            #     self.inp[ix : ix + 1] * h[hextremes[0] : hextremes[1]]
             # )
-            sl = tuple(
-                [slice(None, None)] * (len(self.dimsd) - 1)
-                + [slice(xextremes[0], xextremes[1])]
-            )
+            sl = slice(xextremes[0], xextremes[1])
             y = inplace_add(
-                self.inp[..., ix : ix + 1] * h[hextremes[0] : hextremes[1]], y, sl
+                self.inp[ix : ix + 1] * h[hextremes[0] : hextremes[1]], y, sl
             )
 
         return y
@@ -430,7 +433,7 @@ class NonStationaryFilters1D(LinearOperator):
                 min(self.hsize, self.hsize // 2 + (self.dimsd[0] - ix)),
             )
 
-            htmp = self.inp[ix] * x[..., xextremes[0] : xextremes[1]]
+            htmp = self.inp[ix] * x[xextremes[0] : xextremes[1]]
             hs = self._interpolate_hadj(
                 htmp, hs, hextremes, ix, self.oh, self.dh, self.nh
             )

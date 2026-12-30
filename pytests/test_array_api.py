@@ -359,8 +359,11 @@ y_m1 = Memo @ x
 y_m2 = Memo @ x
 xpt.assert_close(y_m1, y_m2, xp=xp)
 assert Memo.neval == 1
-xpt.assert_close(Memo.H @ y_m1, x, xp=xp)
-assert Memo.neval == 1
+x_m1 = Memo.H @ y_m1
+x_m2 = Memo.H @ y_m1
+xpt.assert_close(x_m1, D.H @ y_m1, xp=xp)
+xpt.assert_close(x_m1, x_m2, xp=xp)
+assert Memo.neval == 2
 
 Fop = FunctionOperator(lambda v: 2.0 * v, lambda v: 2.0 * v, 4, dtype=np.float64)
 xpt.assert_close(Fop @ x, 2.0 * x, xp=xp)

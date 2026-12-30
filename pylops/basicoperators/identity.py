@@ -3,7 +3,7 @@ __all__ = ["Identity"]
 
 import numpy as np
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils import deps
 from pylops.utils.backend import get_array_module, inplace_set, xp_capabilities
 from pylops.utils.decorators import reshaped
@@ -11,10 +11,10 @@ from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
 @xp_capabilities()
-class Identity(LinearOperator):
+class Identity(OrthogonalOperator):
     r"""Identity operator.
 
-    Simply move model to data in forward model and viceversa in adjoint mode if
+    Simply move model to data in forward model and vice versa in adjoint mode if
     :math:`M = N`. If :math:`M > N` removes last :math:`M - N` elements from
     model in forward and pads with :math:`0` in adjoint. If :math:`N > M`
     removes last :math:`N - M` elements from data in adjoint and pads with
@@ -66,12 +66,14 @@ class Identity(LinearOperator):
         and ``data`` for :math:`M > N`.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Raises
     ------
     ValueError
         - If ``M`` is a tuple with different number of elements of ``N``
-        - If ``N`` ``M`` are non-identical tuples and some values are largers
+        - If ``N`` ``M`` are non-identical tuples and some values are larger
           in ``N`` and some in ``M``
     NotImplementedError
         If ``N`` or ``M`` have type different from int or tuple/list
@@ -80,7 +82,7 @@ class Identity(LinearOperator):
     -----
     For :math:`M = N`, an *Identity* operator simply moves the model
     :math:`\mathbf{x}` to the data :math:`\mathbf{y}` in forward mode and
-    viceversa in adjoint mode:
+    vice versa in adjoint mode:
 
     .. math::
 
@@ -150,7 +152,14 @@ class Identity(LinearOperator):
                 self._sliceM = slice(0, M)
         elif isinstance(N, (tuple, list)) and isinstance(M, (tuple, list)):
             # N and M are tuples (nd-arrays)
-            # First check that all elements in N and M are the same or that
+            super().__init__(
+                dtype=np.dtype(dtype),
+                dims=M,
+                dimsd=N,
+                forceflat=forceflat,
+                name=name,
+            )
+            # check that all elements in N and M are the same or that
             # all elements of either N or M are bigger than the other one and
             # raise error is not the case
             if np.array_equal(N, M):
@@ -169,9 +178,6 @@ class Identity(LinearOperator):
                     "and some values are larger in N and some in M"
                 )
                 raise ValueError(msg)
-            super().__init__(
-                dtype=np.dtype(dtype), dims=M, dimsd=N, forceflat=forceflat, name=name
-            )
         else:
             msg = (
                 "N and M must have same type and equal to "
@@ -180,6 +186,13 @@ class Identity(LinearOperator):
             )
             raise NotImplementedError(msg)
         self.inplace = inplace
+        # real identity is orthogonal, padding (N>M) is an isometry,
+        # and truncation (N<M) is a coisometry
+        self.ortkind = {
+            "same": "full",
+            "data": "isometry",
+            "model": "coisometry",
+        }[self.mode]
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:

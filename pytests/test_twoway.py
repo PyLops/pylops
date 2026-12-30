@@ -13,6 +13,9 @@ if devito_message is None:
 
     devito.configuration["log-level"] = "ERROR"
 
+pytestmark = pytest.mark.skipif(
+    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
+)
 
 par = {
     "ny": 10,
@@ -35,9 +38,6 @@ sx = np.linspace(x.min(), x.max(), par["ns"])
 rx = np.linspace(x.min(), x.max(), par["nr"])
 
 
-@pytest.mark.skipif(
-    int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
-)
 def test_acwave2d():
     """Dot-test for AcousticWave2D operator"""
     Dop = AcousticWave2D(

@@ -1,6 +1,8 @@
 __all__ = ["Diagonal"]
 
 
+from typing import Any
+
 import numpy as np
 from array_api_extra import create_diagonal
 
@@ -20,16 +22,20 @@ class Diagonal(LinearOperator):
 
     This operator can also broadcast; in this case the input vector is
     reshaped into its dimensions ``dims`` and the element-wise multiplication
-    with ``diag`` is perfomed along ``axis``. Note that the
+    with ``diag`` is performed along ``axis``. Note that the
     vector ``diag`` will need to have size equal to ``dims[axis]``.
 
     Parameters
     ----------
     diag : :obj:`numpy.ndarray`
-        Vector to be used for element-wise multiplication.
+        Array to be used for element-wise multiplication. When ``dims=None``,
+        it can be N-dimensional and the dimensions of the operator are
+        inferred from its shape; otherwise, it must be a vector of size
+        ``dims[axis]``. Must contain more than one element (to scale an
+        operator by a scalar, use ``scalar * Op``).
     dims : :obj:`list`, optional
         Number of samples for each dimension
-        (``None`` if only one dimension is available)
+        (``None`` to infer them from ``diag.shape``)
     axis : :obj:`int`, optional
         .. versionadded:: 2.0.0
 
@@ -55,6 +61,11 @@ class Diagonal(LinearOperator):
         (``True``) or not (``False``).
     shape : :obj:`tuple`
         Operator shape.
+
+    Raises
+    ------
+    ValueError
+        If ``diag`` contains a single element.
 
     Notes
     -----
@@ -84,6 +95,12 @@ class Diagonal(LinearOperator):
         dtype: DTypeLike = "float64",
         name: str = "D",
     ) -> None:
+        if diag.size == 1:
+            msg = (
+                "diag must have more than one element; to scale an operator "
+                "by a scalar use scalar * Op (e.g., scalar * Identity(N))"
+            )
+            raise ValueError(msg)
         self.diag = diag
         self.axis = axis
         origdims = dims
@@ -136,7 +153,7 @@ class Diagonal(LinearOperator):
         densemat : :obj:`numpy.ndarray`
             Dense matrix.
         """
-        if self.diag.ndim == 1:
+        if self.diag.ndim == 1 or self.diag.shape == self.dims:
             return self.matrix()
         else:
             dims = list(self.dims)
@@ -145,3 +162,42 @@ class Diagonal(LinearOperator):
             return create_diagonal(
                 xp.reshape(xp.tile(self.diag, tuple(dims)), (-1,)), xp=xp
             )
+
+    def lipschitz(
+        self,
+        square: bool = False,
+        power_iter: bool = False,
+        backend: str = "numpy",
+        **kwargs_eig: dict[str, Any],
+    ) -> float:
+        r"""Lipschitz constant.
+
+        Return the Lipschitz constant, which for a Diagonal operator is
+        simply the maximum absolute value of the elements in ``diag``.
+
+        Parameters
+        ----------
+        square : :obj:`bool`, optional
+            Return the square of the Lipschitz constant
+            :math:`\lambda_{max}(\mathbf{A}^H\mathbf{A})` (``True``) instead of
+            the Lipschitz constant itself (``False``). The squared value can be
+            used directly where solvers need :math:`\lambda_{max}`.
+        power_iter : :obj:`bool`, optional
+            Not used, kept for compatibility with
+            :meth:`pylops.LinearOperator.lipschitz`.
+        backend : :obj:`str`, optional
+            Not used, kept for compatibility with
+            :meth:`pylops.LinearOperator.lipschitz`.
+        **kwargs_eig
+            Not used, kept for compatibility with
+            :meth:`pylops.LinearOperator.lipschitz`.
+
+        Returns
+        -------
+        lip : :obj:`float`
+            Lipschitz constant (or its square if ``square=True``).
+
+        """
+        xp = array_namespace(self.diag)
+        maxeig = float(xp.max(xp.abs(self.diag)))
+        return maxeig**2 if square else maxeig

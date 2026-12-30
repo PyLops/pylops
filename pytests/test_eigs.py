@@ -24,7 +24,6 @@ par4 = {"n": 21, "imag": 1j, "dtype": "complex128"}  # complex (cp128)
 @pytest.mark.parametrize("par", [(par1), (par2), (par3), (par4)])
 def test_power_iteration(par):
     """Max eigenvalue computation with power iteration method vs. numpy.linalg.eig"""
-    np.random.seed(10)
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     A = np.random.randn(par["n"], par["n"]).astype(dtype) + par[

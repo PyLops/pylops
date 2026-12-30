@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from pylops import LinearOperator
+from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import get_array_module, xp_capabilities
 from pylops.utils.decorators import reshaped
@@ -13,7 +13,7 @@ from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
 @xp_capabilities()
-class Roll(LinearOperator):
+class Roll(OrthogonalOperator):
     r"""Roll along an axis.
 
     Roll a multi-dimensional array along ``axis`` for
@@ -47,6 +47,8 @@ class Roll(LinearOperator):
         this case, same as ``dims``.
     shape : :obj:`tuple`
         Operator shape.
+    ortkind : :obj:`str` or :obj:`None`
+        Orthogonality kind
 
     Notes
     -----
