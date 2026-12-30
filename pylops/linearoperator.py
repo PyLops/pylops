@@ -371,11 +371,13 @@ class LinearOperator(_LinearOperator):
         del self._name
 
     @overload
-    def __mul__(self, x: float | complex | LinearOperator) -> LinearOperator: ...
+    def __mul__(
+        self, x: float | complex | np.number | LinearOperator
+    ) -> LinearOperator: ...
     @overload
     def __mul__(self, x: ArrayT) -> ArrayT: ...
     def __mul__(
-        self, x: float | complex | LinearOperator | ArrayProtocol
+        self, x: float | complex | np.number | LinearOperator | ArrayProtocol
     ) -> LinearOperator | ArrayProtocol:
         return self.dot(x)
 
@@ -391,8 +393,8 @@ class LinearOperator(_LinearOperator):
             raise ValueError(msg)
         return self.__mul__(other)
 
-    def __rmul__(self, x: float) -> LinearOperator:
-        if np.isscalar(x):
+    def __rmul__(self, x: float | complex | np.number) -> LinearOperator:
+        if isinstance(x, (int, float, complex, np.number)):
             Op = _ScaledLinearOperator(self, x)
             self._copy_attributes(
                 Op,
@@ -826,7 +828,7 @@ class LinearOperator(_LinearOperator):
         Op.dims = Opx.dims
         return Op
 
-    def _dot_scalar(self, x: float | complex) -> LinearOperator:
+    def _dot_scalar(self, x: float | complex | np.number) -> LinearOperator:
         Op = _ScaledLinearOperator(self, x)
         self._copy_attributes(Op, exclude=["explicit", "name"])
         Op.explicit = False
@@ -887,11 +889,13 @@ class LinearOperator(_LinearOperator):
         return self._apply_dot_array(xp, x, out_shape)
 
     @overload
-    def dot(self, x: float | complex | LinearOperator) -> LinearOperator: ...
+    def dot(
+        self, x: float | complex | np.number | LinearOperator
+    ) -> LinearOperator: ...
     @overload
     def dot(self, x: ArrayT) -> ArrayT: ...
     def dot(
-        self, x: float | complex | LinearOperator | ArrayProtocol
+        self, x: float | complex | np.number | LinearOperator | ArrayProtocol
     ) -> LinearOperator | ArrayProtocol:
         """Dot-product
 
@@ -932,8 +936,8 @@ class LinearOperator(_LinearOperator):
         """
         if isinstance(x, (LinearOperator, spLinearOperator)):
             return self._dot_operator(x)
-        if isinstance(x, (int, float, complex)) or np.isscalar(x):
-            return self._dot_scalar(x)  # type: ignore[arg-type]
+        if isinstance(x, (int, float, complex, np.number)):
+            return self._dot_scalar(x)
         return self._dot_array(x)
 
     @xp_capabilities(
@@ -1657,12 +1661,12 @@ class _ScaledLinearOperator(LinearOperator):
     def __init__(
         self,
         A: LinearOperator,
-        alpha: float,
+        alpha: float | complex | np.number,
     ) -> None:
         if not isinstance(A, LinearOperator):
             msg = "LinearOperator expected as A"
             raise ValueError(msg)
-        if not np.isscalar(alpha):
+        if not isinstance(alpha, (int, float, complex, np.number)):
             msg = "Scalar expected as alpha"
             raise ValueError(msg)
         if isinstance(alpha, complex) and not np.iscomplexobj(
@@ -1686,13 +1690,13 @@ class _ScaledLinearOperator(LinearOperator):
         res: ArrayT = alpha * self.args[0].rmatvec(x)
         return res
 
-    def _matmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
-        res: ArrayT = self.args[1] * self.args[0]._matmat(x, pool=pool)
+    def _matmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        res: ArrayT = self.args[1] * self.args[0]._matmat(X, pool=pool)
         return res
 
-    def _rmatmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
+    def _rmatmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
         alpha = self.args[1].conjugate()
-        res: ArrayT = alpha * self.args[0]._rmatmat(x, pool=pool)
+        res: ArrayT = alpha * self.args[0]._rmatmat(X, pool=pool)
         return res
 
     def _adjoint(self) -> LinearOperator:
@@ -1895,15 +1899,15 @@ class _SumLinearOperator(LinearOperator):
         res: ArrayT = self.args[0]._rmatvec(x) + self.args[1]._rmatvec(x)
         return res
 
-    def _matmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
-        res: ArrayT = self.args[0]._matmat(x, pool=pool) + self.args[1]._matmat(
-            x, pool=pool
+    def _matmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        res: ArrayT = self.args[0]._matmat(X, pool=pool) + self.args[1]._matmat(
+            X, pool=pool
         )
         return res
 
-    def _rmatmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
-        res: ArrayT = self.args[0]._rmatmat(x, pool=pool) + self.args[1]._rmatmat(
-            x, pool=pool
+    def _rmatmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        res: ArrayT = self.args[0]._rmatmat(X, pool=pool) + self.args[1]._rmatmat(
+            X, pool=pool
         )
         return res
 
@@ -1939,11 +1943,11 @@ class _PowerLinearOperator(LinearOperator):
     def _rmatvec(self, x: ArrayT) -> ArrayT:
         return self._power(self.args[0].rmatvec, x)
 
-    def _matmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
-        return self._power(self.args[0]._matmat, x, pool=pool)
+    def _matmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        return self._power(self.args[0]._matmat, X, pool=pool)
 
-    def _rmatmat(self, x: ArrayT, pool: Tpool | None = None) -> ArrayT:
-        return self._power(self.args[0]._rmatmat, x, pool=pool)
+    def _rmatmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
+        return self._power(self.args[0]._rmatmat, X, pool=pool)
 
     def _adjoint(self) -> LinearOperator:
         A, p = self.args
