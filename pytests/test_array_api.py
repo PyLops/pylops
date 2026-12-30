@@ -7,6 +7,7 @@ import pytest
 _STRICT_SCRIPT = """
 import numpy as np
 import array_api_strict as xp
+import array_api_extra.testing as xpt
 import pylops
 from pylops.utils import deps
 from pylops.utils.backend import (
@@ -15,6 +16,8 @@ from pylops.utils.backend import (
     array_ravel,
     array_reshape,
     array_swapaxes,
+    xp_device,
+    xp_float_to_complex,
 )
 
 assert deps.array_api_enabled is True
@@ -26,49 +29,38 @@ D = pylops.Diagonal(d, dtype=np.float64)
 
 assert array_namespace(d) is xp
 assert array_is_complex(d) is False
+assert xp_device(d) == d.device
+assert xp_float_to_complex(xp.float32, xp) == xp.complex64
 
 y = D @ x
-assert type(y) is type(x)
-np.testing.assert_allclose(np.asarray(y), [10.0, 40.0, 90.0, 160.0])
+xpt.assert_close(y, xp.asarray([10.0, 40.0, 90.0, 160.0], dtype=xp.float64), xp=xp)
 
 x_adj = D.H @ y
-assert type(x_adj) is type(x)
-np.testing.assert_allclose(np.asarray(x_adj), [10.0, 80.0, 270.0, 640.0])
+xpt.assert_close(x_adj, xp.asarray([10.0, 80.0, 270.0, 640.0], dtype=xp.float64), xp=xp)
 
 # matmat
 X = xp.asarray([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0], [7.0, 8.0]], dtype=xp.float64)
 Y = D @ X
-assert type(Y) is type(X)
-np.testing.assert_allclose(np.asarray(Y), np.asarray(d)[:, None] * np.asarray(X))
+xpt.assert_close(Y, d[:, None] * X, xp=xp)
 
 # matrix() and todense()
-M = D.matrix()
-assert type(M) is type(d)
-np.testing.assert_allclose(np.asarray(M), np.diag([1.0, 2.0, 3.0, 4.0]))
-
-M_dense = D.todense()
-assert type(M_dense) is type(d)
-np.testing.assert_allclose(np.asarray(M_dense), np.diag([1.0, 2.0, 3.0, 4.0]))
+expected_diag = xp.asarray(np.diag([1.0, 2.0, 3.0, 4.0]), dtype=xp.float64)
+xpt.assert_close(D.matrix(), expected_diag, xp=xp)
+xpt.assert_close(D.todense(), expected_diag, xp=xp)
 
 # 1D complex Diagonal
 dc = xp.asarray([1.0 + 2.0j, 3.0 - 4.0j], dtype=xp.complex128)
 xc = xp.asarray([2.0 - 1.0j, 1.0 + 1.0j], dtype=xp.complex128)
 Dc = pylops.Diagonal(dc, dtype=np.complex128)
 assert array_is_complex(dc) is True
-yc = Dc @ xc
-assert type(yc) is type(xc)
-np.testing.assert_allclose(np.asarray(yc), np.asarray(dc) * np.asarray(xc))
-xac = Dc.H @ xc
-assert type(xac) is type(xc)
-np.testing.assert_allclose(np.asarray(xac), np.conj(np.asarray(dc)) * np.asarray(xc))
+xpt.assert_close(Dc @ xc, dc * xc, xp=xp)
+xpt.assert_close(Dc.H @ xc, xp.conj(dc) * xc, xp=xp)
 
 # ND broadcasting Diagonal
 d2 = xp.asarray([1.0, 2.0, 3.0], dtype=xp.float64)
 x2 = xp.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], dtype=xp.float64)
 D2 = pylops.Diagonal(d2, dims=(2, 3), axis=1, dtype=np.float64)
-y2 = D2 @ x2
-assert type(y2) is type(x2)
-np.testing.assert_allclose(np.asarray(y2), np.asarray(x2) * np.asarray(d2)[None, :])
+xpt.assert_close(D2 @ x2, x2 * d2[None, :], xp=xp)
 
 # Backend helpers
 assert array_reshape(x2, (3, 2)).shape == (3, 2)
@@ -82,6 +74,36 @@ except TypeError:
     pass
 else:
     raise AssertionError("Expected TypeError when mixing array_api_strict and numpy")
+
+# Solvers: CG, CGLS, LSQR with array_api_strict
+from pylops.optimization.cls_basic import CG, CGLS, LSQR
+
+x_true = xp.asarray([1.0, -2.0, 3.0, -4.0], dtype=xp.float64)
+y_data = D @ x_true
+x0 = xp.zeros(4, dtype=xp.float64)
+
+cg = CG(D)
+x_cg = cg.solve(y=y_data, x0=x0, niter=10, tol=1e-10, show=True)[0]
+xpt.assert_close(x_cg, x_true, atol=1e-6, xp=xp)
+
+cgls = CGLS(D)
+x_cgls = cgls.solve(y=y_data, x0=x0, niter=10, tol=1e-10, show=True)[0]
+xpt.assert_close(x_cgls, x_true, atol=1e-6, xp=xp)
+
+lsqr = LSQR(D)
+x_lsqr, *_, var_lsqr, _ = lsqr.solve(y=y_data, x0=x0, niter=10, calc_var=True, show=True)
+assert type(var_lsqr) is type(x_true)
+xpt.assert_close(x_lsqr, x_true, atol=1e-6, xp=xp)
+
+# Complex CG (on HPD operator Dc.H @ Dc) and CGLS (directly on Dc)
+DcH_Dc = Dc.H @ Dc
+yc_hpd = DcH_Dc @ xc
+x_cgc = CG(DcH_Dc).solve(y=yc_hpd, niter=10, tol=1e-10, show=True)[0]
+xpt.assert_close(x_cgc, xc, atol=1e-6, xp=xp)
+
+yc_data = Dc @ xc
+x_cglsc = CGLS(Dc).solve(y=yc_data, niter=10, tol=1e-10, show=True)[0]
+xpt.assert_close(x_cglsc, xc, atol=1e-6, xp=xp)
 
 print("OK")
 """
