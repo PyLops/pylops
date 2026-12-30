@@ -8,7 +8,7 @@ from array_api_extra import pad as _xpx_pad
 
 from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import array_namespace, xp_capabilities
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
@@ -92,10 +92,19 @@ class Pad(OrthogonalOperator):
         dims = _value_or_sized_to_tuple(dims)
         # Accept (padbeg, padend) and [(padbeg, padend)]
         self.pad: Sequence[tuple[int, int]]
-        if len(dims) == 1 and len(pad) == 2 and isinstance(pad[0], int):
-            self.pad = [(pad[0], int(pad[1]))] if isinstance(pad[1], int) else []
+        if (
+            len(dims) == 1
+            and len(pad) == 2
+            and isinstance(pad[0], (int, np.integer))
+            and isinstance(pad[1], (int, np.integer))
+        ):
+            self.pad = [(int(pad[0]), int(pad[1]))]
         else:
-            self.pad = [(int(p[0]), int(p[1])) for p in pad if not isinstance(p, int)]
+            self.pad = [
+                (int(p[0]), int(p[1]))
+                for p in pad
+                if not isinstance(p, (int, np.integer))
+            ]
         dimsd = tuple(
             dim + before + after
             for dim, (before, after) in zip(dims, self.pad, strict=True)
@@ -106,8 +115,7 @@ class Pad(OrthogonalOperator):
 
     @reshaped
     def _matvec(self, x: Any) -> Any:
-        xp = array_namespace(x)
-        return _xpx_pad(x, self.pad, mode="constant", xp=xp)
+        return _xpx_pad(x, self.pad, mode="constant")
 
     @reshaped
     def _rmatvec(self, x: ArrayProtocol) -> Any:
@@ -115,4 +123,4 @@ class Pad(OrthogonalOperator):
             slice(before, before + dim)
             for dim, (before, _) in zip(self.dims, self.pad, strict=True)
         )
-        return x[slices]  # type: ignore[index]
+        return x[slices]

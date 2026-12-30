@@ -153,7 +153,11 @@ def PrestackLinearModelling(
     theta = theta.astype(dtype)
 
     # create vsvp profile
-    vsvp = vsvp * ncp.ones(nt0, dtype=dtype) if isinstance(vsvp, (int, float)) else vsvp
+    vsvp = (
+        vsvp * ncp.ones(nt0, dtype=dtype)
+        if isinstance(vsvp, (int, float, np.number))
+        else vsvp
+    )
     nt0 = len(vsvp)
     ntheta = len(theta)
 

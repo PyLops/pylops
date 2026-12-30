@@ -14,7 +14,7 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module, xp_capabilities
+from pylops.utils.backend import array_concat, get_array_module, xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, NDArray, Tavolinearization
 
@@ -300,7 +300,7 @@ def approx_zoeppritz_pp(
     # Incident P
     theta1_a = (
         theta1[:, ncp.newaxis]
-        if vp1_a.size > 1 and not isinstance(theta1, (int, float))
+        if vp1_a.size > 1 and not isinstance(theta1, (int, float, np.number))
         else theta1
     )
     theta1_a = ncp.deg2rad(theta1_a)
@@ -399,7 +399,7 @@ def akirichards(
     ncp = get_array_module(theta)
 
     theta = ncp.deg2rad(theta)
-    vsvp_a = vsvp * ncp.ones(n) if isinstance(vsvp, (int, float)) else vsvp
+    vsvp_a = vsvp * ncp.ones(n) if isinstance(vsvp, (int, float, np.number)) else vsvp
 
     theta = theta[:, ncp.newaxis] if vsvp_a.size > 1 else theta
     vsvp_a = vsvp_a[:, ncp.newaxis].T if vsvp_a.size > 1 else vsvp_a
@@ -475,7 +475,7 @@ def fatti(
     ncp = get_array_module(theta)
 
     theta = ncp.deg2rad(theta)
-    vsvp_a = vsvp * ncp.ones(n) if isinstance(vsvp, (int, float)) else vsvp
+    vsvp_a = vsvp * ncp.ones(n) if isinstance(vsvp, (int, float, np.number)) else vsvp
 
     theta = theta[:, ncp.newaxis] if vsvp_a.size > 1 else theta
     vsvp_a = vsvp_a[:, ncp.newaxis].T if vsvp_a.size > 1 else vsvp_a
@@ -553,7 +553,7 @@ def ps(
     ncp = get_array_module(theta)
 
     theta = ncp.deg2rad(theta)
-    vsvp = vsvp * ncp.ones(n) if not isinstance(vsvp, ncp.ndarray) else vsvp
+    vsvp = vsvp * ncp.ones(n) if isinstance(vsvp, (int, float, np.number)) else vsvp
 
     theta = theta[:, ncp.newaxis] if vsvp.size > 1 else theta
     vsvp = vsvp[:, ncp.newaxis].T if vsvp.size > 1 else vsvp
@@ -669,7 +669,7 @@ class AVOLinearModelling(LinearOperator):
     ) -> None:
         self.ncp = get_array_module(theta)
 
-        self.nt0 = nt0 if isinstance(vsvp, (int, float)) else len(vsvp)
+        self.nt0 = nt0 if isinstance(vsvp, (int, float, np.number)) else len(vsvp)
         self.ntheta = len(theta)
         self.spatdims = () if spatdims is None else _value_or_sized_to_tuple(spatdims)
 
@@ -690,7 +690,7 @@ class AVOLinearModelling(LinearOperator):
         dimsd: tuple[int, ...] = (self.nt0, self.ntheta, *spat)
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
 
-        self.G = self.ncp.concatenate(
+        self.G = array_concat(
             [gs.astype(dtype).T[:, self.ncp.newaxis] for gs in Gs], axis=1
         )
         # add dimensions to G to account for horizontal axes

@@ -8,9 +8,13 @@ import scipy as sp
 from scipy.sparse.linalg import inv
 
 from pylops import LinearOperator
-from pylops.utils._internal import _value_or_sized_to_array
+from pylops.utils import deps
+from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import array_namespace, get_array_module, xp_capabilities
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, ShapeLike
+
+if deps.cupy_enabled:
+    import cupyx
 
 logger = logging.getLogger(__name__)
 
@@ -81,26 +85,26 @@ class MatrixMult(LinearOperator):
         name: str = "M",
     ) -> None:
         self.A = A
-        if sp.sparse.issparse(A):
-            self.complex = np.iscomplexobj(A.data)
+        if sp.sparse.issparse(A) or (
+            deps.cupy_enabled and cupyx.scipy.sparse.issparse(A)
+        ):
+            self.complex = bool(np.issubdtype(A.dtype, np.complexfloating))
         else:
             xp = array_namespace(A)
             self.complex = bool(xp.isdtype(A.dtype, "complex floating"))
+        dims: ShapeLike
+        dimsd: ShapeLike
         if otherdims is None:
-            dims, dimsd = (A.shape[1],), (A.shape[0],)
+            dims, dimsd = (int(A.shape[1]),), (int(A.shape[0]),)
             self.reshape = False
             explicit = True
         else:
-            otherdims = _value_or_sized_to_array(otherdims)
-            self.otherdims = np.array(otherdims, dtype=int)
-            dims, dimsd = (
-                np.insert(self.otherdims, 0, self.A.shape[1]),
-                np.insert(self.otherdims, 0, self.A.shape[0]),
-            )
-            self.dimsflatten, self.dimsdflatten = (
-                np.insert([np.prod(self.otherdims)], 0, self.A.shape[1]),
-                np.insert([np.prod(self.otherdims)], 0, self.A.shape[0]),
-            )
+            otherdims_tuple = _value_or_sized_to_tuple(otherdims)
+            self.otherdims = np.array(otherdims_tuple, dtype=int)
+            dims = (int(self.A.shape[1]), *otherdims_tuple)
+            dimsd = (int(self.A.shape[0]), *otherdims_tuple)
+            self.dimsflatten = (int(self.A.shape[1]), int(np.prod(self.otherdims)))
+            self.dimsdflatten = (int(self.A.shape[0]), int(np.prod(self.otherdims)))
             self.reshape = True
             explicit = False
 
