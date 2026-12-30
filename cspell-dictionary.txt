@@ -363,6 +363,7 @@ Filho
 filippo
 filt
 filterdata
+finfo
 firstderivative
 fista
 fistasolve
