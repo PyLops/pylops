@@ -54,6 +54,7 @@ deep = ["torch", "jax"]
 deep-cu126 = ["torch<2.11.0", "jax[cuda12]"]
 deep-cu128 = ["torch<2.11.0", "jax[cuda12]"]
 deep-cu13 = ["torch>=2.11.0", "jax[cuda13]"]
+array-api = ["array-api-compat", "array-api-extra"]
 
 [dependency-groups]
 dev = [
@@ -62,7 +63,8 @@ dev = [
     "autopep8",
     "ruff",
     "mypy",
-    "coverage"
+    "coverage",
+    "array-api-strict",
 ]
 doc = [
     "matplotlib",
