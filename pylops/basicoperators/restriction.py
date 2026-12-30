@@ -13,12 +13,16 @@ from pylops.utils.backend import (
     get_module_name,
     get_normalize_axis_index,
     inplace_add,
+    xp_capabilities,
 )
 from pylops.utils.typing import DTypeLike, InputDimsLike, IntNDArray, NDArray
 
 logger = logging.getLogger(__name__)
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "uses fancy-index scatter in _rmatvec"),),
+)
 class Restriction(LinearOperator):
     r"""Restriction (or sampling) operator.
 
@@ -180,6 +184,7 @@ class Restriction(LinearOperator):
         y = y.ravel()
         return y
 
+    @xp_capabilities(np_only=True, reason="returns numpy.ma.MaskedArray")
     def mask(self, x: NDArray) -> NDArray:
         """Apply mask to input signal returning a signal of same size with
         values at ``iava`` locations and ``0`` at other locations

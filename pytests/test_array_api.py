@@ -96,7 +96,66 @@ yc_data = Dc @ xc
 x_cglsc = CGLS(Dc).solve(y=yc_data, niter=10, tol=1e-10, show=True)[0]
 xpt.assert_close(x_cglsc, xc, atol=1e-6, xp=xp)
 
+# Core basicoperators: Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative
+from pylops.basicoperators import (
+    FirstDerivative,
+    Identity,
+    MatrixMult,
+    Restriction,
+    SecondDerivative,
+    Zero,
+)
+
+Z = Zero(4, 3, dtype=np.float64)
+xz = xp.asarray([1.0, 2.0, 3.0], dtype=xp.float64)
+xpt.assert_close(Z @ xz, xp.zeros(4, dtype=xp.float64), xp=xp)
+xpt.assert_close(Z.H @ xp.ones(4, dtype=xp.float64), xp.zeros(3, dtype=xp.float64), xp=xp)
+
+I_same = Identity(4, dtype=np.float64, inplace=False)
+xpt.assert_close(I_same @ x, x, xp=xp)
+I_pad = Identity(5, 3, dtype=np.float64)
+xpt.assert_close(
+    I_pad @ xz, xp.asarray([1.0, 2.0, 3.0, 0.0, 0.0], dtype=xp.float64), xp=xp
+)
+xpt.assert_close(
+    I_pad.H @ xp.asarray([1.0, 2.0, 3.0, 4.0, 5.0], dtype=xp.float64), xz, xp=xp
+)
+
+A = xp.asarray([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]], dtype=xp.float64)
+MM = MatrixMult(A, dtype=np.float64)
+xmm = xp.asarray([2.0, -1.0], dtype=xp.float64)
+xpt.assert_close(MM @ xmm, xp.matmul(A, xmm), xp=xp)
+ymm = xp.asarray([1.0, 0.0, -1.0], dtype=xp.float64)
+xpt.assert_close(MM.H @ ymm, xp.matmul(A.T, ymm), xp=xp)
+
+Ac = xp.asarray([[1.0 + 1.0j, 2.0], [3.0, 4.0 - 2.0j]], dtype=xp.complex128)
+MMc = MatrixMult(Ac, dtype=np.complex128)
+xpt.assert_close(MMc @ xc, xp.matmul(Ac, xc), xp=xp)
+xpt.assert_close(MMc.H @ xc, xp.conj(xp.matmul(Ac.T, xp.conj(xc))), xp=xp)
+
+xd = xp.asarray([0.0, 1.0, 4.0, 9.0, 16.0], dtype=xp.float64)
+for kind in ("forward", "centered", "backward"):
+    D1 = FirstDerivative(5, kind=kind, dtype=np.float64)
+    y1 = D1 @ xd
+    # Dot test: <D1 x, y> == <x, D1.H y>
+    assert y1.dtype == xd.dtype and type(y1) is type(xd)
+    yd = xp.asarray([1.0, -2.0, 3.0, -1.0, 2.0], dtype=xp.float64)
+    lhs = xp.sum((D1 @ xd) * yd)
+    rhs = xp.sum(xd * (D1.H @ yd))
+    xpt.assert_close(lhs, rhs, atol=1e-12, xp=xp)
+
+for kind in ("forward", "centered", "backward"):
+    D2_op = SecondDerivative(6, kind=kind, dtype=np.float64)
+    xd2 = xp.asarray([0.0, 1.0, 4.0, 9.0, 16.0, 25.0], dtype=xp.float64)
+    yd2 = xp.asarray([1.0, -2.0, 3.0, -1.0, 2.0, -3.0], dtype=xp.float64)
+    lhs2 = xp.sum((D2_op @ xd2) * yd2)
+    rhs2 = xp.sum(xd2 * (D2_op.H @ yd2))
+    xpt.assert_close(lhs2, rhs2, atol=1e-12, xp=xp)
+
 # Capability metadata checks
+for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
+    assert op_cls.__xp_capabilities__["np_only"] is False
+assert Restriction.mask.__xp_capabilities__["np_only"] is True
 assert D.__xp_capabilities__["np_only"] is False
 assert D.__xp_capabilities__["cpu_only"] is False
 assert D.div.__xp_capabilities__["np_only"] is True

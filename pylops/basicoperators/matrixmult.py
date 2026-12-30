@@ -9,12 +9,13 @@ from scipy.sparse.linalg import inv
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_array
-from pylops.utils.backend import get_array_module
+from pylops.utils.backend import array_namespace, get_array_module, xp_capabilities
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 logger = logging.getLogger(__name__)
 
 
+@xp_capabilities()
 class MatrixMult(LinearOperator):
     r"""Matrix multiplication.
 
@@ -79,12 +80,12 @@ class MatrixMult(LinearOperator):
         dtype: DTypeLike = "float64",
         name: str = "M",
     ) -> None:
-        ncp = get_array_module(A)
         self.A = A
-        if isinstance(A, ncp.ndarray):
-            self.complex = np.iscomplexobj(A)
-        else:
+        if sp.sparse.issparse(A):
             self.complex = np.iscomplexobj(A.data)
+        else:
+            xp = array_namespace(A)
+            self.complex = bool(xp.isdtype(A.dtype, "complex floating"))
         if otherdims is None:
             dims, dimsd = (A.shape[1],), (A.shape[0],)
             self.reshape = False
@@ -113,7 +114,7 @@ class MatrixMult(LinearOperator):
             )
             forceflat = None
         # Check dtype for correctness (upcast to complex when A is complex)
-        if np.iscomplexobj(A) and not np.iscomplexobj(np.ones(1, dtype=dtype)):
+        if self.complex and not np.iscomplexobj(np.ones(1, dtype=dtype)):
             dtype = A.dtype
             warnings.warn(
                 "Matrix A is a complex object, dtype cast to %s" % dtype, stacklevel=2
@@ -131,25 +132,15 @@ class MatrixMult(LinearOperator):
         ncp = get_array_module(x)
         if self.reshape:
             x = ncp.reshape(x, self.dimsflatten)
-        y = self.A.dot(x)
-        if self.reshape:
-            return y.ravel()
-        else:
-            return y
+        y = self.A @ x
+        return ncp.reshape(y, (-1,)) if self.reshape else y
 
     def _rmatvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         if self.reshape:
             x = ncp.reshape(x, self.dimsdflatten)
-        if self.complex:
-            y = (self.A.T.dot(x.conj())).conj()
-        else:
-            y = self.A.T.dot(x)
-
-        if self.reshape:
-            return y.ravel()
-        else:
-            return y
+        y = ncp.conj(self.A.T @ ncp.conj(x)) if self.complex else self.A.T @ x
+        return ncp.reshape(y, (-1,)) if self.reshape else y
 
     def inv(self) -> NDArray:
         r"""Return the inverse of :math:`\mathbf{A}`.

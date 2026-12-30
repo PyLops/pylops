@@ -5,17 +5,20 @@ from collections.abc import Callable
 import numpy as np
 
 from pylops import LinearOperator
+from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import (
     get_array_module,
     get_normalize_axis_index,
     inplace_add,
     inplace_set,
+    xp_capabilities,
 )
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, Tderivkind
 
 
+@xp_capabilities()
 class SecondDerivative(LinearOperator):
     r"""Second derivative.
 
@@ -139,31 +142,29 @@ class SecondDerivative(LinearOperator):
     @reshaped(swapaxis=True)
     def _matvec_forward(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = ncp.zeros(x.shape, dtype=x.dtype if deps.array_api_enabled else self.dtype)
         # y[..., :-2] = x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2]
         y = inplace_set(
             x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2], y, self._slice[None][-2]
         )
-        y /= self.sampling**2
-        return y
+        return y / self.sampling**2
 
     @reshaped(swapaxis=True)
     def _rmatvec_forward(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = ncp.zeros(x.shape, dtype=x.dtype if deps.array_api_enabled else self.dtype)
         # y[..., :-2] += x[..., :-2]
         y = inplace_add(x[..., :-2], y, self._slice[None][-2])
         # y[..., 1:-1] -= 2 * x[..., :-2]
         y = inplace_add(-2 * x[..., :-2], y, self._slice[1][-1])
         # y[..., 2:] += x[..., :-2]
         y = inplace_add(x[..., :-2], y, self._slice[2][None])
-        y /= self.sampling**2
-        return y
+        return y / self.sampling**2
 
     @reshaped(swapaxis=True)
     def _matvec_centered(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = ncp.zeros(x.shape, dtype=x.dtype if deps.array_api_enabled else self.dtype)
         # y[..., 1:-1] = x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2]
         y = inplace_set(
             x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2], y, self._slice[1][-1]
@@ -175,13 +176,12 @@ class SecondDerivative(LinearOperator):
             y = inplace_set(
                 x[..., -3] - 2 * x[..., -2] + x[..., -1], y, self._sample[-1]
             )
-        y /= self.sampling**2
-        return y
+        return y / self.sampling**2
 
     @reshaped(swapaxis=True)
     def _rmatvec_centered(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = ncp.zeros(x.shape, dtype=x.dtype if deps.array_api_enabled else self.dtype)
         # y[..., :-2] += x[..., 1:-1]
         y = inplace_add(x[..., 1:-1], y, self._slice[None][-2])
         # y[..., 1:-1] -= 2 * x[..., 1:-1]
@@ -201,29 +201,26 @@ class SecondDerivative(LinearOperator):
             y = inplace_add(-2 * x[..., -1], y, self._sample[-2])
             # y[..., -1] += x[..., -1]
             y = inplace_add(x[..., -1], y, self._sample[-1])
-        y /= self.sampling**2
-        return y
+        return y / self.sampling**2
 
     @reshaped(swapaxis=True)
     def _matvec_backward(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = ncp.zeros(x.shape, dtype=x.dtype if deps.array_api_enabled else self.dtype)
         # y[..., 2:] = x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2]
         y = inplace_set(
             x[..., 2:] - 2 * x[..., 1:-1] + x[..., :-2], y, self._slice[2][None]
         )
-        y /= self.sampling**2
-        return y
+        return y / self.sampling**2
 
     @reshaped(swapaxis=True)
     def _rmatvec_backward(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = ncp.zeros(x.shape, dtype=x.dtype if deps.array_api_enabled else self.dtype)
         # y[..., :-2] += x[..., 2:]
         y = inplace_add(x[..., 2:], y, self._slice[None][-2])
         # y[..., 1:-1] -= 2 * x[..., 2:]
         y = inplace_add(-2 * x[..., 2:], y, self._slice[1][-1])
         # y[..., 2:] += x[..., 2:]
         y = inplace_add(x[..., 2:], y, self._slice[2][None])
-        y /= self.sampling**2
-        return y
+        return y / self.sampling**2

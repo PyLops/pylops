@@ -4,11 +4,13 @@ __all__ = ["Identity"]
 import numpy as np
 
 from pylops import LinearOperator
-from pylops.utils.backend import get_array_module, inplace_set
+from pylops.utils import deps
+from pylops.utils.backend import get_array_module, inplace_set, xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
+@xp_capabilities()
 class Identity(LinearOperator):
     r"""Identity operator.
 
@@ -183,13 +185,14 @@ class Identity(LinearOperator):
     def _matvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         if not self.inplace:
-            x = x.copy()
+            x = ncp.asarray(x, copy=True)
         if self.mode == "same":
             y = x
         elif self.mode == "model":
             y = x[self._sliceN]
         else:
-            y = ncp.zeros(self.dimsd, dtype=self.dtype)
+            dtype = x.dtype if deps.array_api_enabled else self.dtype
+            y = ncp.zeros(self.dimsd, dtype=dtype)
             y = inplace_set(x, y, self._sliceM)
         return y
 
@@ -197,11 +200,12 @@ class Identity(LinearOperator):
     def _rmatvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
         if not self.inplace:
-            x = x.copy()
+            x = ncp.asarray(x, copy=True)
         if self.mode == "same":
             y = x
         elif self.mode == "model":
-            y = ncp.zeros(self.dims, dtype=self.dtype)
+            dtype = x.dtype if deps.array_api_enabled else self.dtype
+            y = ncp.zeros(self.dims, dtype=dtype)
             y = inplace_set(x, y, self._sliceN)
         else:
             y = x[self._sliceM]
