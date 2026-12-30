@@ -344,3 +344,34 @@ def test_Restriction_3dsignal(par):
     assert_array_almost_equal(y, y1_fromflat[:, :, iava])
     assert_array_almost_equal(y, y1[:, :, iava])
     assert_array_almost_equal(x[:, :, iava], x1[:, :, iava])
+
+
+@pytest.mark.parametrize("par", [par1, par1j])
+@pytest.mark.parametrize("axis", [0, 1])
+def test_Restriction_shared_baseline(par, axis):
+    """Check adjoint accumulation for survey differences on either axis."""
+    dims = (par["nx"], par["nt"])
+    monitors = np.arange(1, dims[axis])
+    baseline = np.zeros_like(monitors)
+    Dop = Restriction(dims, monitors, axis=axis, dtype=par["dtype"]) - Restriction(
+        dims, baseline, axis=axis, dtype=par["dtype"]
+    )
+    assert dottest(
+        Dop,
+        (dims[axis] - 1) * dims[1 - axis],
+        dims[0] * dims[1],
+        complexflag=0 if par["imag"] == 0 else 3,
+        backend=backend,
+    )
+
+    x = np.random.normal(size=dims) + par["imag"] * np.random.normal(size=dims)
+    surveys = np.moveaxis(x, axis, 0)
+    changes = surveys[1:] - surveys[:1]
+    assert_array_almost_equal(Dop @ x, np.moveaxis(changes, 0, axis))
+
+    residual = np.random.normal(size=changes.shape) + par["imag"] * np.random.normal(
+        size=changes.shape
+    )
+    expected = np.concatenate((-residual.sum(axis=0, keepdims=True), residual))
+    actual = Dop.H @ np.moveaxis(residual, 0, axis)
+    assert_array_almost_equal(np.moveaxis(actual, axis, 0), expected)

@@ -154,3 +154,29 @@ axs[3].imshow(ymasks.T, cmap="gray")
 axs[3].set_title("Masked model (sinc)")
 axs[3].axis("tight")
 fig.tight_layout()
+
+###############################################################################
+# Differences from a shared baseline
+# ----------------------------------
+# Suppose each row is a survey and each column is a receiver. To compare
+# every later survey with the first one, select the baseline repeatedly.
+# Subtracting the two operators keeps the adjoint available without building
+# a dense differencing matrix.
+
+surveys = np.array([[10.0, 20.0], [11.0, 22.0], [13.0, 19.0], [12.0, 24.0]])
+monitors = np.arange(1, len(surveys))
+baseline = np.zeros_like(monitors)
+Dop = pylops.Restriction(surveys.shape, monitors, axis=0) - pylops.Restriction(
+    surveys.shape, baseline, axis=0
+)
+changes = Dop @ surveys
+print("Changes by survey and receiver:\n", changes)
+
+###############################################################################
+# Each change contributes once to its own survey and once with the opposite
+# sign to the baseline. The adjoint therefore **sums** all contributions at
+# the repeated index. The first row below is [-6, -5], the negative column
+# sums of the changes. Adding a constant to all surveys at a receiver leaves
+# the changes unchanged, so the absolute baseline cannot be recovered.
+
+print("Adjoint applied to the changes:\n", Dop.H @ changes)
