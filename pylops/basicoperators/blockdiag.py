@@ -12,7 +12,13 @@ from scipy.sparse.linalg._interface import _get_dtype
 
 from pylops import LinearOperator
 from pylops.basicoperators import MatrixMult
-from pylops.utils.backend import get_array_module, get_module, inplace_set
+from pylops.utils import deps
+from pylops.utils.backend import (
+    get_array_module,
+    get_module,
+    inplace_set,
+    xp_capabilities,
+)
 from pylops.utils.typing import DTypeLike, NDArray, Tinoutengine, Tparallel_kind
 
 
@@ -21,6 +27,9 @@ def _matvec_rmatvec_map(op, x: NDArray) -> NDArray:
     return op(x).squeeze()
 
 
+@xp_capabilities(
+    reason="serial mode (nproc=1) supports Array API; multiproc/multithread use numpy"
+)
 class BlockDiag(LinearOperator):
     r"""Block-diagonal operator.
 
@@ -214,10 +223,13 @@ class BlockDiag(LinearOperator):
             if self.inoutengine is None
             else get_module(self.inoutengine[0])
         )
-        y = ncp.zeros(self.nops, dtype=self.dtype)
+        dtype = x.dtype if deps.array_api_enabled else self.dtype
+        y = ncp.zeros(self.nops, dtype=dtype)
         for iop, oper in enumerate(self.ops):
             y = inplace_set(
-                oper.matvec(x[self.mmops[iop] : self.mmops[iop + 1]]).squeeze(),
+                ncp.reshape(
+                    oper.matvec(x[self.mmops[iop] : self.mmops[iop + 1]]), (-1,)
+                ),
                 y,
                 slice(self.nnops[iop], self.nnops[iop + 1]),
             )
@@ -229,10 +241,13 @@ class BlockDiag(LinearOperator):
             if self.inoutengine is None
             else get_module(self.inoutengine[1])
         )
-        y = ncp.zeros(self.mops, dtype=self.dtype)
+        dtype = x.dtype if deps.array_api_enabled else self.dtype
+        y = ncp.zeros(self.mops, dtype=dtype)
         for iop, oper in enumerate(self.ops):
             y = inplace_set(
-                oper.rmatvec(x[self.nnops[iop] : self.nnops[iop + 1]]).squeeze(),
+                ncp.reshape(
+                    oper.rmatvec(x[self.nnops[iop] : self.nnops[iop + 1]]), (-1,)
+                ),
                 y,
                 slice(self.mmops[iop], self.mmops[iop + 1]),
             )

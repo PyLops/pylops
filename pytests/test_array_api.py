@@ -152,6 +152,38 @@ for kind in ("forward", "centered", "backward"):
     rhs2 = xp.sum(xd2 * (D2_op.H @ yd2))
     xpt.assert_close(lhs2, rhs2, atol=1e-12, xp=xp)
 
+# Composition operators: BlockDiag, HStack, VStack
+from pylops.basicoperators import BlockDiag, HStack, VStack
+
+BD = BlockDiag([D, Identity(3, dtype=np.float64)])
+x_bd = xp.asarray([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], dtype=xp.float64)
+y_bd = BD @ x_bd
+xpt.assert_close(
+    y_bd,
+    xp.concat([D @ x_bd[:4], x_bd[4:]]),
+    xp=xp,
+)
+xpt.assert_close(
+    BD.H @ y_bd,
+    xp.concat([D.H @ y_bd[:4], y_bd[4:]]),
+    xp=xp,
+)
+
+HS = HStack([D, Identity(4, dtype=np.float64)])
+x_hs = xp.asarray([1.0, 2.0, 3.0, 4.0, 10.0, 20.0, 30.0, 40.0], dtype=xp.float64)
+y_hs = HS @ x_hs
+xpt.assert_close(y_hs, D @ x_hs[:4] + x_hs[4:], xp=xp)
+xpt.assert_close(HS.H @ y_hs, xp.concat([D.H @ y_hs, y_hs]), xp=xp)
+
+VS = VStack([D, Identity(4, dtype=np.float64)])
+x_vs = xp.asarray([1.0, 2.0, 3.0, 4.0], dtype=xp.float64)
+y_vs = VS @ x_vs
+xpt.assert_close(y_vs, xp.concat([D @ x_vs, x_vs]), xp=xp)
+xpt.assert_close(VS.H @ y_vs, D.H @ y_vs[:4] + y_vs[4:], xp=xp)
+
+for op_cls in (BlockDiag, HStack, VStack):
+    assert op_cls.__xp_capabilities__["np_only"] is False
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False

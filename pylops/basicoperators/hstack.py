@@ -13,7 +13,14 @@ from scipy.sparse.linalg._interface import _get_dtype
 
 from pylops import LinearOperator
 from pylops.basicoperators import MatrixMult, Zero
-from pylops.utils.backend import get_array_module, get_module, inplace_add, inplace_set
+from pylops.utils import deps
+from pylops.utils.backend import (
+    get_array_module,
+    get_module,
+    inplace_add,
+    inplace_set,
+    xp_capabilities,
+)
 from pylops.utils.typing import NDArray, Tinoutengine, Tparallel_kind
 
 
@@ -29,6 +36,9 @@ def _matvec_map_mt(op: Callable, x: NDArray, y: NDArray, lock: threading.Lock) -
         y[:] += ylocal
 
 
+@xp_capabilities(
+    reason="serial mode (nproc=1) supports Array API; multiproc/multithread use numpy"
+)
 class HStack(LinearOperator):
     r"""Horizontal stacking.
 
@@ -218,11 +228,14 @@ class HStack(LinearOperator):
             if self.inoutengine is None
             else get_module(self.inoutengine[0])
         )
-        y = ncp.zeros(self.nops, dtype=self.dtype)
+        dtype = x.dtype if deps.array_api_enabled else self.dtype
+        y = ncp.zeros(self.nops, dtype=dtype)
         for iop, oper in enumerate(self.ops):
             if not isinstance(oper, Zero):
                 y = inplace_add(
-                    oper.matvec(x[self.mmops[iop] : self.mmops[iop + 1]]).squeeze(),
+                    ncp.reshape(
+                        oper.matvec(x[self.mmops[iop] : self.mmops[iop + 1]]), (-1,)
+                    ),
                     y,
                     slice(None, None),
                 )
@@ -234,11 +247,12 @@ class HStack(LinearOperator):
             if self.inoutengine is None
             else get_module(self.inoutengine[1])
         )
-        y = ncp.zeros(self.mops, dtype=self.dtype)
+        dtype = x.dtype if deps.array_api_enabled else self.dtype
+        y = ncp.zeros(self.mops, dtype=dtype)
         for iop, oper in enumerate(self.ops):
             if not isinstance(oper, Zero):
                 y = inplace_set(
-                    oper.rmatvec(x).squeeze(),
+                    ncp.reshape(oper.rmatvec(x), (-1,)),
                     y,
                     slice(self.mmops[iop], self.mmops[iop + 1]),
                 )
