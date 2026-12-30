@@ -15,10 +15,13 @@ if TYPE_CHECKING:
 
 
 @xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "constructs NumPy phase-shift diagonal"),
+        ("torch", "constructs NumPy phase-shift diagonal"),
+    ),
     reason=(
-        "Array API supported via FFT + Diagonal (engine='numpy', or "
-        "engine='scipy' with SciPy >= 1.13 and SCIPY_ARRAY_API=1)"
-    )
+        "constructs phase-shift diagonal with NumPy; FFT backend supports Array API"
+    ),
 )
 def Shift(
     dims: tuple,

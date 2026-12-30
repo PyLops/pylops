@@ -4,7 +4,7 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import to_cupy_conditional
+from pylops.utils.backend import to_cupy_conditional, xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
@@ -17,6 +17,13 @@ _PATTERNS = {
 }
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "constructs NumPy Bayer mask"),
+        ("torch", "constructs NumPy Bayer mask"),
+    ),
+    reason="constructs Bayer mask with NumPy",
+)
 class Demosaicing(LinearOperator):
     r"""Demosaicing operator.
 

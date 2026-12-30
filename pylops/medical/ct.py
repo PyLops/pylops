@@ -32,8 +32,9 @@ if astra_message is None:
 
 
 @xp_capabilities(
-    np_only=True,
-    reason="wraps external ASTRA Toolbox",
+    skip_backends=(("array_api_strict", "wraps external ASTRA Toolbox"),),
+    jax_jit=False,
+    reason="wraps external ASTRA Toolbox (supports NumPy, CuPy, and JAX)",
 )
 class CT2D(LinearOperator):
     r"""2D Computerized Tomography

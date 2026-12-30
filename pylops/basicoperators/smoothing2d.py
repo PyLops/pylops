@@ -4,9 +4,17 @@ __all__ = ["Smoothing2D"]
 import numpy as np
 
 from pylops.signalprocessing import Convolve2D
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.typing import DTypeLike, InputDimsLike
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "constructs NumPy smoothing kernel"),
+        ("torch", "constructs NumPy smoothing kernel"),
+    ),
+    reason="constructs smoothing kernel with NumPy",
+)
 class Smoothing2D(Convolve2D):
     r"""2D Smoothing.
 

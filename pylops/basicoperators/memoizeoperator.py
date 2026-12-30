@@ -6,7 +6,10 @@ from pylops.utils.backend import array_copy, array_namespace, xp_capabilities
 from pylops.utils.typing import ArrayProtocol
 
 
-@xp_capabilities()
+@xp_capabilities(
+    jax_jit=False,
+    reason="uses Python cache state and data-dependent equality checks",
+)
 class MemoizeOperator(LinearOperator):
     r"""Memoize Operator.
 

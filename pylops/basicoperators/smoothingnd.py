@@ -4,9 +4,17 @@ __all__ = ["SmoothingND"]
 import numpy as np
 
 from pylops.signalprocessing import ConvolveND
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.typing import DTypeLike, InputDimsLike
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "constructs NumPy smoothing kernel"),
+        ("torch", "constructs NumPy smoothing kernel"),
+    ),
+    reason="constructs smoothing kernel with NumPy",
+)
 class SmoothingND(ConvolveND):
     r"""ND Smoothing.
 
