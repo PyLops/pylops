@@ -29,6 +29,7 @@ from pylops.utils.backend import (
     get_module_name,
     get_real_dtype,
     inplace_set,
+    supports_preallocate,
 )
 from pylops.utils.typing import (
     InputDimsLike,
@@ -258,7 +259,7 @@ class IRLS(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`)
         ). Available only after ``setup`` is called.
-    isjax : :obj:`bool`
+    can_preallocate : :obj:`bool`
         Whether the input data is a JAX array or not.
     r : :obj:`numpy.ndarray`
         Residual vector of size :math:`[N \times 1]` used in the
@@ -472,7 +473,7 @@ class IRLS(Solver):
         self.kind = kind
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         # choose step to use
@@ -879,7 +880,7 @@ class OMP(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`)
         ). Available only after ``setup`` is called.
-    isjax : :obj:`bool`
+    can_preallocate : :obj:`bool`
         Whether the input data is a JAX array or not.
     norms : :obj:`numpy.ndarray`
         Vector of size :math:`[Nbasis \times 1]` containing the
@@ -1071,7 +1072,7 @@ class OMP(Solver):
         self.optimal_coeff = optimal_coeff
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         # find normalization factor for each column
@@ -1410,7 +1411,7 @@ class ISTA(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`)
         ). Available only after ``setup`` is called.
-    isjax : :obj:`bool`
+    can_preallocate : :obj:`bool`
         Whether the input data is a JAX array or not.
     Opmatvec : :obj:`callable`
         Function handle to ``Op.matvec`` or ``Op.matmat``
@@ -1675,7 +1676,7 @@ class ISTA(Solver):
         self.monitorres = monitorres
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         # choose matvec/rmatvec or matmat/rmatmat based on R
@@ -2118,7 +2119,7 @@ class FISTA(ISTA):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`)
         ). Available only after ``setup`` is called.
-    isjax : :obj:`bool`
+    can_preallocate : :obj:`bool`
         Whether the input data is a JAX array or not.
     Opmatvec : :obj:`callable`
         Function handle to ``Op.matvec`` or ``Op.matmat``
@@ -2743,7 +2744,7 @@ class SplitBregman(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`)
         ). Available only after ``setup`` is called.
-    isjax : :obj:`bool`
+    can_preallocate : :obj:`bool`
         Whether the input data is a JAX array or not.
     nregsL1 : :obj:`int`
         Number of L1 regularization terms.
@@ -2991,7 +2992,7 @@ class SplitBregman(Solver):
         self.restart = restart
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         # L1 regularizations

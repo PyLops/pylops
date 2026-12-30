@@ -12,10 +12,12 @@ import numpy as np
 from pylops.optimization.basesolver import Solver, _units
 from pylops.optimization.callback import _callback_stop
 from pylops.utils.backend import (
+    array_copy,
+    array_is_complex,
+    array_vdot,
+    array_vector_norm,
     get_array_module,
-    get_module_name,
-    to_numpy,
-    to_numpy_conditional,
+    supports_preallocate,
 )
 from pylops.utils.typing import NDArray, Tmemunit
 
@@ -40,7 +42,7 @@ class CG(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`)
         ). Available only after ``setup`` is called.
-    isjax : :obj:`bool`
+    can_preallocate : :obj:`bool`
         True if the input data is a JAX array. Available only after
         ``setup`` is called and updated at each call to ``step``.
     r : :obj:`numpy.ndarray`
@@ -91,7 +93,11 @@ class CG(Solver):
         print(head1)
 
     def _print_step(self, x: NDArray) -> None:
-        strx = f"{x[0]:1.2e}        " if np.iscomplexobj(x) else f"{x[0]:11.4e}        "
+        strx = (
+            f"{complex(x[0]):1.2e}        "
+            if array_is_complex(x)
+            else f"{float(x[0]):11.4e}        "
+        )
         msg = f"{self.iiter:6g}        " + strx + f"{self.cost[self.iiter]:11.4e}"
         print(msg)
 
@@ -178,15 +184,15 @@ class CG(Solver):
         self.tol = tol
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         # initialize solver
         if x0 is None:
             x = self.ncp.zeros(self.Op.shape[1], dtype=self.y.dtype)
-            self.r = self.y.copy()
+            self.r = array_copy(self.y)
         else:
-            x = x0.copy()
+            x = array_copy(x0)
             if not self.preallocate:
                 self.r = self.y - self.Op.matvec(x)
             else:
@@ -198,8 +204,8 @@ class CG(Solver):
                     self.r = self.r - self.damp * x
                 else:
                     self.ncp.subtract(self.r, self.damp * x, out=self.r)
-        self.c = self.r.copy()
-        self.kold = self.ncp.abs(self.r.dot(self.r.conj()))
+        self.c = array_copy(self.r)
+        self.kold = self.ncp.abs(array_vdot(self.r, self.r))
 
         # initialize other internal variabled
         if self.preallocate:
@@ -207,12 +213,12 @@ class CG(Solver):
 
         # create variables to track the residual norm and iterations
         self.cost: list = []
-        self.cost.append(float(np.sqrt(self.kold)))
+        self.cost.append(float(self.ncp.sqrt(self.kold)))
         self.iiter = 0
 
         # print setup
         if show:
-            self._print_setup(np.iscomplexobj(x))
+            self._print_setup(array_is_complex(x))
         return x
 
     def step(self, x: NDArray, show: bool = False) -> NDArray:
@@ -235,17 +241,17 @@ class CG(Solver):
         # add damping contribution
         if self.damp != 0.0:
             Opc = Opc + self.damp * self.c
-        cOpc = self.ncp.abs(self.c.dot(Opc.conj()))
+        cOpc = self.ncp.abs(array_vdot(self.c, Opc))
         a = self.kold / cOpc
         if not self.preallocate:
-            x += a * self.c
-            self.r -= a * Opc
+            x = x + a * self.c
+            self.r = self.r - a * Opc
         else:
             self.ncp.multiply(self.c, a, out=self.c1)
             self.ncp.add(x, self.c1, out=x)
             self.ncp.multiply(Opc, a, out=Opc)
             self.ncp.subtract(self.r, Opc, out=self.r)
-        k = self.ncp.abs(self.r.dot(self.r.conj()))
+        k = self.ncp.abs(array_vdot(self.r, self.r))
         b = k / self.kold
         if not self.preallocate:
             self.c = self.r + b * self.c
@@ -254,7 +260,7 @@ class CG(Solver):
             self.ncp.add(self.c, self.r, out=self.c)
         self.kold = k
         self.iiter += 1
-        self.cost.append(float(np.sqrt(self.kold)))
+        self.cost.append(float(self.ncp.sqrt(self.kold)))
         if show:
             self._print_step(x)
         return x
@@ -407,7 +413,7 @@ class CGLS(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`)
         ). Available only after ``setup`` is called.
-    isjax : :obj:`bool`
+    can_preallocate : :obj:`bool`
         True if the input data is a JAX array. Available only after
         ``setup`` is called and updated at each call to ``step``.
     s : :obj:`numpy.ndarray`
@@ -475,7 +481,11 @@ class CGLS(Solver):
         print(head1)
 
     def _print_step(self, x: NDArray) -> None:
-        strx = f"{x[0]:1.2e}   " if np.iscomplexobj(x) else f"{x[0]:11.4e}        "
+        strx = (
+            f"{complex(x[0]):1.2e}   "
+            if array_is_complex(x)
+            else f"{float(x[0]):11.4e}        "
+        )
         msg = (
             f"{self.iiter:6g}       "
             + strx
@@ -566,16 +576,16 @@ class CGLS(Solver):
         self.niter = niter
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         # initialize solver
         if x0 is None:
             x = self.ncp.zeros(self.Op.shape[1], dtype=y.dtype)
-            self.s = self.y.copy()
+            self.s = array_copy(self.y)
             self.c = self.Op.rmatvec(self.s)
         else:
-            x = x0.copy()
+            x = array_copy(x0)
             if not self.preallocate:
                 self.s = self.y - self.Op.matvec(x)
                 self.c = self.Op.rmatvec(self.s) - damp * x
@@ -587,7 +597,7 @@ class CGLS(Solver):
                 self.ncp.multiply(x, damp, out=x1)
                 self.ncp.subtract(self.Op.rmatvec(self.s), x1, out=self.c)
         self.q = self.Op.matvec(self.c)
-        self.kold = self.ncp.abs(self.c.dot(self.c.conj()))
+        self.kold = self.ncp.abs(array_vdot(self.c, self.c))
 
         # initialize other internal variables
         if self.preallocate:
@@ -598,11 +608,11 @@ class CGLS(Solver):
         # create variables to track the residual norm and iterations
         self.cost = []
         self.cost1 = []
-        self.cost.append(float(self.ncp.linalg.norm(self.s)))
+        self.cost.append(float(array_vector_norm(self.s)))
         self.cost1.append(
             float(
                 self.ncp.sqrt(
-                    self.cost[0] ** 2.0 + damp * self.ncp.abs(x.dot(x.conj()))
+                    self.cost[0] ** 2.0 + damp * self.ncp.abs(array_vdot(x, x))
                 )
             )
         )
@@ -610,7 +620,7 @@ class CGLS(Solver):
 
         # print setup
         if show:
-            self._print_setup(np.iscomplexobj(x))
+            self._print_setup(array_is_complex(x))
         return x
 
     def step(self, x: NDArray, show: bool = False) -> NDArray:
@@ -625,7 +635,7 @@ class CGLS(Solver):
 
         """
         a = self.kold / (
-            self.q.dot(self.q.conj()) + self.damp * self.c.dot(self.c.conj())
+            array_vdot(self.q, self.q) + self.damp * array_vdot(self.c, self.c)
         )
         if not self.preallocate:
             x = x + a * self.c
@@ -645,7 +655,7 @@ class CGLS(Solver):
                 out=self.r,
             )
         k = self.ncp.abs(
-            self.r.dot(self.r.conj()) if self.preallocate else r.dot(r.conj())
+            array_vdot(self.r, self.r) if self.preallocate else array_vdot(r, r)
         )
         b = k / self.kold
         if not self.preallocate:
@@ -656,12 +666,12 @@ class CGLS(Solver):
         self.q = self.Op.matvec(self.c)
         self.kold = k
         self.iiter += 1
-        self.cost.append(float(self.ncp.linalg.norm(self.s)))
+        self.cost.append(float(array_vector_norm(self.s)))
         self.cost1.append(
-            self.ncp.sqrt(
-                float(
+            float(
+                self.ncp.sqrt(
                     self.cost[self.iiter] ** 2.0
-                    + self.damp * self.ncp.abs(x.dot(x.conj()))
+                    + self.damp * self.ncp.abs(array_vdot(x, x))
                 )
             )
         )
@@ -849,7 +859,7 @@ class LSQR(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`)
         ). Available only after ``setup`` is called.
-    isjax : :obj:`bool`
+    can_preallocate : :obj:`bool`
         True if the input data is a JAX array. Available only after
         ``setup`` is called and updated at each call to ``step``.
     var : :obj:`numpy.ndarray` or :obj:`None`
@@ -976,28 +986,36 @@ class LSQR(Solver):
         print(head1 + head2)
         test1: int = 1
         test2: float = self.alfa / self.beta
-        strx: str = f"{x[0]:1.2e}   " if np.iscomplexobj(x) else f"{x[0]:11.4e}"
+        strx: str = (
+            f"{complex(x[0]):1.2e}   "
+            if array_is_complex(x)
+            else f"{float(x[0]):11.4e}"
+        )
         str1: str = f"{0:6g} " + strx
-        str2: str = f" {self.r1norm:10.3e} {self.r2norm:10.3e}"
-        str3: str = f"  {test1:8.1e} {test2:8.1e}"
+        str2: str = f" {float(self.r1norm):10.3e} {float(self.r2norm):10.3e}"
+        str3: str = f"  {test1:8.1e} {float(test2):8.1e}"
         print(str1 + str2 + str3)
 
     def _print_step(self, x: NDArray) -> None:
-        strx = f"{x[0]:1.2e}   " if np.iscomplexobj(x) else f"{x[0]:11.4e}"
+        strx = (
+            f"{complex(x[0]):1.2e}   "
+            if array_is_complex(x)
+            else f"{float(x[0]):11.4e}"
+        )
         str1 = f"{self.iiter:6g} " + strx
-        str2 = f" {self.r1norm:10.3e} {self.r2norm:10.3e}"
-        str3 = f"  {self.test1:8.1e} {self.test2:8.1e}"
-        str4 = f" {self.anorm:8.1e} {self.acond:8.1e}"
+        str2 = f" {float(self.r1norm):10.3e} {float(self.r2norm):10.3e}"
+        str3 = f"  {float(self.test1):8.1e} {float(self.test2):8.1e}"
+        str4 = f" {float(self.anorm):8.1e} {float(self.acond):8.1e}"
         print(str1 + str2 + str3 + str4)
 
     def _print_finalize(self) -> None:
         print(" ")
         print(f"LSQR finished, {self.msg[self.istop]}")
         print(" ")
-        str1 = f"istop ={self.istop:8g}   r1norm ={self.r1norm:8.1e}"
-        str2 = f"anorm ={self.anorm:8.1e}   arnorm ={self.arnorm:8.1e}"
-        str3 = f"itn   ={self.iiter:8g}   r2norm ={self.r2norm:8.1e}"
-        str4 = f"acond ={self.acond:8.1e}   xnorm  ={self.xnorm:8.1e}"
+        str1 = f"istop ={self.istop:8g}   r1norm ={float(self.r1norm):8.1e}"
+        str2 = f"anorm ={float(self.anorm):8.1e}   arnorm ={float(self.arnorm):8.1e}"
+        str3 = f"itn   ={self.iiter:8g}   r2norm ={float(self.r2norm):8.1e}"
+        str4 = f"acond ={float(self.acond):8.1e}   xnorm  ={float(self.xnorm):8.1e}"
         str5 = f"Total time (s) = {self.telapsed:.2f}"
         print(str1 + "   " + str2)
         print(str3 + "   " + str4)
@@ -1104,7 +1122,7 @@ class LSQR(Solver):
         self.calc_var = calc_var
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         _, n = self.Op.shape
@@ -1112,7 +1130,7 @@ class LSQR(Solver):
         # initialize solver
         self.var = None
         if self.calc_var:
-            self.var = self.ncp.zeros(n)
+            self.var = self.ncp.zeros(n, dtype=y.dtype)
 
         self.iiter = 0
         self.istop = 0
@@ -1134,32 +1152,32 @@ class LSQR(Solver):
         # bidiagonalization. These satisfy beta*u=b-Op(x0), alfa*v=Op'u
         if x0 is None:
             x = self.ncp.zeros(self.Op.shape[1], dtype=y.dtype)
-            self.u = y.copy()
+            self.u = array_copy(y)
         else:
-            x = x0.copy()
+            x = array_copy(x0)
             if not self.preallocate:
                 self.u = self.y - self.Op.matvec(x0)
             else:
                 self.u = self.ncp.empty_like(self.y)
                 self.ncp.subtract(self.y, self.Op.matvec(x0), out=self.u)
         self.alfa = 0.0
-        self.beta = self.ncp.linalg.norm(self.u)
+        self.beta = array_vector_norm(self.u)
         if self.beta > 0.0:
             if not self.preallocate:
                 self.u = self.u / self.beta
             else:
                 self.ncp.divide(self.u, self.beta, out=self.u)
             self.v = self.Op.rmatvec(self.u)
-            self.alfa = self.ncp.linalg.norm(self.v)
+            self.alfa = array_vector_norm(self.v)
             if self.alfa > 0:
                 if not self.preallocate:
                     self.v = self.v / self.alfa
                 else:
                     self.ncp.divide(self.v, self.alfa, out=self.v)
         else:
-            self.v = x.copy()
+            self.v = array_copy(x)
             self.alfa = 0
-        self.w = self.v.copy()
+        self.w = array_copy(self.v)
 
         # check if solution is already found
         self.arnorm: float = self.alfa * self.beta
@@ -1184,7 +1202,7 @@ class LSQR(Solver):
 
         # print setup
         if show:
-            self._print_setup(x, np.iscomplexobj(x))
+            self._print_setup(x, array_is_complex(x))
         if self.arnorm == 0:
             print(" ")
             print("LSQR finished")
@@ -1216,21 +1234,21 @@ class LSQR(Solver):
         else:
             self.ncp.multiply(self.u, self.alfa, out=self.u)
             self.ncp.subtract(self.Op.matvec(self.v), self.u, out=self.u)
-        self.beta = self.ncp.linalg.norm(self.u)
+        self.beta = array_vector_norm(self.u)
         if self.beta > 0:
             if not self.preallocate:
                 self.u = self.u / self.beta
             else:
                 self.ncp.divide(self.u, self.beta, out=self.u)
-            self.anorm = np.linalg.norm(
-                [self.anorm, to_numpy(self.alfa), to_numpy(self.beta), self.damp]
+            self.anorm = self.ncp.sqrt(
+                self.anorm**2.0 + self.alfa**2.0 + self.beta**2.0 + self.damp**2.0
             )
             if not self.preallocate:
                 self.v = self.Op.rmatvec(self.u) - self.beta * self.v
             else:
                 self.ncp.multiply(self.v, self.beta, out=self.v)
                 self.ncp.subtract(self.Op.rmatvec(self.u), self.v, out=self.v)
-            self.alfa = self.ncp.linalg.norm(self.v)
+            self.alfa = array_vector_norm(self.v)
             if self.alfa > 0:
                 if not self.preallocate:
                     self.v = self.v / self.alfa
@@ -1239,7 +1257,7 @@ class LSQR(Solver):
 
         # use a plane rotation to eliminate the damping parameter.
         # This alters the diagonal (rhobar) of the lower-bidiagonal matrix.
-        self.rhobar1 = np.linalg.norm([to_numpy(self.rhobar), self.damp])
+        self.rhobar1 = self.ncp.sqrt(self.rhobar**2.0 + self.damp**2.0)
         self.cs1 = self.rhobar / self.rhobar1
         self.sn1 = self.damp / self.rhobar1
         self.psi = self.sn1 * self.phibar
@@ -1247,7 +1265,7 @@ class LSQR(Solver):
 
         # use a plane rotation to eliminate the subdiagonal element (beta)
         # of the lower-bidiagonal matrix, giving an upper-bidiagonal matrix.
-        self.rho = np.linalg.norm([self.rhobar1, to_numpy(self.beta)])
+        self.rho = self.ncp.sqrt(self.rhobar1**2.0 + self.beta**2.0)
         self.cs = self.rhobar1 / self.rho
         self.sn = self.beta / self.rho
         self.theta = self.sn * self.alfa
@@ -1269,12 +1287,10 @@ class LSQR(Solver):
             self.ncp.add(x, self.w1, out=x)
             self.ncp.multiply(self.w, self.t2, out=self.w)
             self.ncp.add(self.v, self.w, out=self.w)
-        self.ddnorm = self.ddnorm + self.ncp.linalg.norm(self.dk) ** 2.0
+        self.ddnorm = self.ddnorm + array_vector_norm(self.dk) ** 2.0
         if self.calc_var:
             # accumulate the element-wise square of dk (one variance per unknown)
-            self.var = self.var + to_numpy_conditional(
-                self.var, self.ncp.square(self.dk)
-            )
+            self.var = self.var + self.ncp.square(self.dk)
 
         # use a plane rotation on the right to eliminate the
         # super-diagonal element (theta) of the upper-bidiagonal matrix.
@@ -1284,7 +1300,7 @@ class LSQR(Solver):
         self.rhs = self.phi - self.delta * self.z
         self.zbar = self.rhs / self.gambar
         self.xnorm = self.ncp.sqrt(self.xxnorm + self.zbar**2.0)
-        self.gamma = np.linalg.norm([self.gambar, to_numpy(self.theta)])
+        self.gamma = self.ncp.sqrt(self.gambar**2.0 + self.theta**2.0)
         self.cs2 = self.gambar / self.gamma
         self.sn2 = self.theta / self.gamma
         self.z = self.rhs / self.gamma

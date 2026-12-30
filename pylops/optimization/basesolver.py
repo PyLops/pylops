@@ -148,13 +148,13 @@ class Solver(metaclass=ABCMeta):
 
     def _setpreallocate(self, preallocate: bool) -> None:
         # Check if the solver can work in preallocate mode
-        # (basically all the time except when JAX arrays are
-        # used) and force it to be False otherwise.
-        self.preallocate = preallocate if not self.isjax else False
+        # (basically all the time except when JAX or generic Array API arrays
+        # are used) and force it to be False otherwise.
+        self.preallocate = preallocate if self.can_preallocate else False
 
-        if preallocate and self.isjax:
+        if preallocate and not self.can_preallocate:
             warnings.warn(
-                "Preallocation is not supported for JAX arrays. "
+                "Preallocation is not supported for this array backend. "
                 "Setting preallocate to False.",
                 stacklevel=2,
             )
