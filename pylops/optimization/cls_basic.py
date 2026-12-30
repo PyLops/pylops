@@ -1412,7 +1412,7 @@ class LSQR(Solver):
         # some of which will be small near a solution.
         self.test1 = self.rnorm / self.bnorm
         self.test2 = self.arnorm / self.arnorm0
-        self.test3 = 1.0 / self.acond
+        self.test3 = 1.0 / self.acond if self.acond != 0 else math.inf
         t1 = self.test1 / (1.0 + self.anorm * self.xnorm / self.bnorm)
         self.rtol = self.btol + self.atol * self.anorm * self.xnorm / self.bnorm
 

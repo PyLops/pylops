@@ -1833,22 +1833,22 @@ class _TransposedLinearOperator(LinearOperator):
     def _matvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
         y: ArrayT = self.A._rmatvec(xp.conj(x))
-        return xp.conj(y)
+        return array_namespace(y).conj(y)
 
     def _rmatvec(self, x: ArrayT) -> ArrayT:
         xp = array_namespace(x)
         y: ArrayT = self.A._matvec(xp.conj(x))
-        return xp.conj(y)
+        return array_namespace(y).conj(y)
 
     def _matmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
         xp = array_namespace(X)
         y: ArrayT = self.A._rmatmat(xp.conj(X), pool=pool)
-        return xp.conj(y)
+        return array_namespace(y).conj(y)
 
     def _rmatmat(self, X: ArrayT, pool: Tpool | None = None) -> ArrayT:
         xp = array_namespace(X)
         y: ArrayT = self.A._matmat(xp.conj(X), pool=pool)
-        return xp.conj(y)
+        return array_namespace(y).conj(y)
 
 
 class _ProductLinearOperator(LinearOperator):
