@@ -17,6 +17,7 @@ from pylops.signalprocessing._baseffts import (
 )
 from pylops.utils import deps
 from pylops.utils.backend import (
+    array_namespace,
     get_array_module,
     inplace_divide,
     inplace_multiply,
@@ -24,6 +25,7 @@ from pylops.utils.backend import (
 )
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import (
+    ArrayProtocol,
     DTypeLike,
     InputDimsLike,
     NDArray,
@@ -93,26 +95,28 @@ class _FFT_numpy(_BaseFFT):
         if not self.clinear:
             x = ncp.real(x)
         if self.real:
+            xp = array_namespace(x)
             y = ncp.fft.rfft(
                 x, n=nfft, axis=axis, **self._norm_kwargs, **self._kwargs_fft
             )
             # Apply scaling to obtain a correct adjoint for this operator
-            y = _swapaxes(ncp, y, -1, axis)
+            y = _swapaxes(xp, y, -1, axis)
             # y[..., 1 : 1 + (self.nfft - 1) // 2] *= math.sqrt(2)
             y = inplace_multiply(math.sqrt(2), y, self.slice)
-            y = _swapaxes(ncp, y, axis, -1)
+            y = _swapaxes(xp, y, axis, -1)
         else:
-            if deps.array_api_enabled:
-                x = _ensure_complex(ncp, x)
+            x_fft = (
+                _ensure_complex(array_namespace(x), x) if deps.array_api_enabled else x
+            )
             y = ncp.fft.fft(
-                x, n=nfft, axis=axis, **self._norm_kwargs, **self._kwargs_fft
+                x_fft, n=nfft, axis=axis, **self._norm_kwargs, **self._kwargs_fft
             )
         if self.norm is _FFTNorms.ONE_OVER_N:
-            y = y * self._scale
+            y = array_namespace(y).multiply(y, self._scale)
         if self.fftshift_after:
             y = ncp.fft.fftshift(y, axes=axis)
         if not deps.array_api_enabled:
-            y = y.astype(self.cdtype)
+            y = array_namespace(y).astype(y, self.cdtype)
         return y
 
     @reshaped
@@ -123,14 +127,15 @@ class _FFT_numpy(_BaseFFT):
         if self.fftshift_after:
             x = ncp.fft.ifftshift(x, axes=axis)
         if self.real:
+            xp = array_namespace(x)
             # Apply scaling to obtain a correct adjoint for this operator
-            x = ncp.asarray(x, copy=True)
-            x = _swapaxes(ncp, x, -1, axis)
+            x_scaled = xp.asarray(x, copy=True)
+            x_scaled = _swapaxes(xp, x_scaled, -1, axis)
             # x[..., 1 : 1 + (self.nfft - 1) // 2] /= math.sqrt(2)
-            x = inplace_divide(math.sqrt(2), x, self.slice)
-            x = _swapaxes(ncp, x, axis, -1)
+            x_scaled = inplace_divide(math.sqrt(2), x_scaled, self.slice)
+            x_scaled = _swapaxes(xp, x_scaled, axis, -1)
             y = ncp.fft.irfft(
-                x, n=nfft, axis=axis, **self._norm_kwargs, **self._kwargs_fft
+                x_scaled, n=nfft, axis=axis, **self._norm_kwargs, **self._kwargs_fft
             )
         else:
             y = ncp.fft.ifft(
@@ -188,58 +193,93 @@ class _FFT_scipy(_BaseFFT):
         self._kwargs_fft = kwargs_fft
 
     @reshaped
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
+        xp = array_namespace(x)
+        axis = int(self.axis)
+        nfft = int(self.nfft)
         if self.ifftshift_before:
-            x = scipy.fft.ifftshift(x, axes=self.axis)
+            x = scipy.fft.ifftshift(x, axes=axis)
         if not self.clinear:
-            x = np.real(x)
+            x = xp.real(x)
         if self.real:
-            y = scipy.fft.rfft(
-                x, n=self.nfft, axis=self.axis, **self._norm_kwargs, **self._kwargs_fft
+            y = xp.asarray(
+                scipy.fft.rfft(
+                    x,
+                    n=nfft,
+                    axis=axis,
+                    **self._norm_kwargs,
+                    **self._kwargs_fft,
+                )
             )
             # Apply scaling to obtain a correct adjoint for this operator
-            y = np.swapaxes(y, -1, self.axis)
-            y[..., 1 : 1 + (self.nfft - 1) // 2] *= np.sqrt(2)
-            y = np.swapaxes(y, self.axis, -1)
+            y = _swapaxes(xp, y, -1, axis)
+            y = inplace_multiply(math.sqrt(2), y, self.slice)
+            y = _swapaxes(xp, y, axis, -1)
         else:
-            y = scipy.fft.fft(
-                x, n=self.nfft, axis=self.axis, **self._norm_kwargs, **self._kwargs_fft
+            x_fft = _ensure_complex(xp, x) if deps.array_api_enabled else x
+            y = xp.asarray(
+                scipy.fft.fft(
+                    x_fft,
+                    n=nfft,
+                    axis=axis,
+                    **self._norm_kwargs,
+                    **self._kwargs_fft,
+                )
             )
         if self.norm is _FFTNorms.ONE_OVER_N:
-            y *= self._scale
+            y = xp.multiply(y, self._scale)
         if self.fftshift_after:
-            y = scipy.fft.fftshift(y, axes=self.axis)
+            y = xp.asarray(scipy.fft.fftshift(y, axes=axis))
         return y
 
     @reshaped
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+        xp = array_namespace(x)
+        axis = int(self.axis)
+        nfft = int(self.nfft)
         if self.fftshift_after:
-            x = scipy.fft.ifftshift(x, axes=self.axis)
+            x = scipy.fft.ifftshift(x, axes=axis)
         if self.real:
             # Apply scaling to obtain a correct adjoint for this operator
-            x = x.copy()
-            x = np.swapaxes(x, -1, self.axis)
-            x[..., 1 : 1 + (self.nfft - 1) // 2] /= np.sqrt(2)
-            x = np.swapaxes(x, self.axis, -1)
-            y = scipy.fft.irfft(
-                x, n=self.nfft, axis=self.axis, **self._norm_kwargs, **self._kwargs_fft
+            x_scaled = xp.asarray(x, copy=True)
+            x_scaled = _swapaxes(xp, x_scaled, -1, axis)
+            x_scaled = inplace_divide(math.sqrt(2), x_scaled, self.slice)
+            x_scaled = _swapaxes(xp, x_scaled, axis, -1)
+            y = xp.asarray(
+                scipy.fft.irfft(
+                    x_scaled,
+                    n=nfft,
+                    axis=axis,
+                    **self._norm_kwargs,
+                    **self._kwargs_fft,
+                )
             )
         else:
-            y = scipy.fft.ifft(
-                x, n=self.nfft, axis=self.axis, **self._norm_kwargs, **self._kwargs_fft
+            y = xp.asarray(
+                scipy.fft.ifft(
+                    x,
+                    n=nfft,
+                    axis=axis,
+                    **self._norm_kwargs,
+                    **self._kwargs_fft,
+                )
             )
         if self.norm is _FFTNorms.NONE:
-            y *= self._scale
+            y = xp.multiply(y, self._scale)
 
-        if self.nfft > self.dims[self.axis]:
-            y = np.take(y, range(0, self.dims[self.axis]), axis=self.axis)
-        elif self.nfft < self.dims[self.axis]:
-            y = np.pad(y, self.ifftpad)
+        if nfft > self.dims[axis]:
+            y = xp.take(y, xp.arange(int(self.dims[axis])), axis=axis)
+        elif nfft < self.dims[axis]:
+            y = (
+                xpx.pad(y, self.ifftpad)
+                if deps.array_api_enabled
+                else np.pad(y, self.ifftpad)
+            )
 
         if not self.clinear:
-            y = np.real(y)
+            y = xp.real(y)
         if self.ifftshift_before:
-            y = scipy.fft.fftshift(y, axes=self.axis)
+            y = xp.asarray(scipy.fft.fftshift(y, axes=axis))
         return y
 
 
@@ -402,11 +442,6 @@ class _FFT_fftw(_BaseFFT):
             y = np.real(y)
         return y
 
-    def __truediv__(self, y: NDArray) -> NDArray:
-        if self.norm is _FFTNorms.ORTHO:
-            return self._rmatvec(y)
-        return self._rmatvec(y) / self._scale
-
 
 class _FFT_mklfft(_BaseFFT):
     """One-dimensional Fast-Fourier Transform using mkl_fft"""
@@ -488,7 +523,10 @@ class _FFT_mklfft(_BaseFFT):
 
 
 @xp_capabilities(
-    reason="Array API supported with engine='numpy'; scipy/fftw/mkl_fft engines are NumPy/CPU-only"
+    reason=(
+        "Array API supported with engine='numpy', or engine='scipy' with "
+        "SciPy >= 1.13 and SCIPY_ARRAY_API=1; fftw/mkl_fft are NumPy/CPU-only"
+    )
 )
 def FFT(
     dims: int | InputDimsLike,
@@ -658,6 +696,7 @@ def FFT(
     signals.
 
     """
+    f: _BaseFFT
     if engine == "fftw" and pyfftw_message is None:
         f = _FFT_fftw(
             dims,

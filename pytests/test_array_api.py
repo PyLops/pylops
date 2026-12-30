@@ -468,6 +468,25 @@ xpt.assert_close(F3r.H @ y_f3r, xp.reshape(x_fft3, (-1,)), atol=1e-12, xp=xp)
 for fft_fn in (FFT, FFT2D, FFTND):
     assert fft_fn.__xp_capabilities__["np_only"] is False
 
+# SciPy FFT engine with SCIPY_ARRAY_API=1
+for real in (False, True):
+    F1s = FFT(dims=4, engine="scipy", real=real, dtype="float64")
+    xpt.assert_close(F1s.H @ (F1s @ x_fft), x_fft, atol=1e-12, xp=xp)
+    F2s = FFT2D(dims=(3, 4), engine="scipy", real=real, dtype="float64")
+    xpt.assert_close(
+        F2s.H @ (F2s @ xp.reshape(x_fft2, (-1,))),
+        xp.reshape(x_fft2, (-1,)),
+        atol=1e-12,
+        xp=xp,
+    )
+    F3s = FFTND(dims=(2, 3, 4), engine="scipy", real=real, dtype="float64")
+    xpt.assert_close(
+        F3s.H @ (F3s @ xp.reshape(x_fft3, (-1,))),
+        xp.reshape(x_fft3, (-1,)),
+        atol=1e-12,
+        xp=xp,
+    )
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False
@@ -512,6 +531,7 @@ def test_array_api_strict_diagonal():
 
     env = os.environ.copy()
     env["PYLOPS_ARRAY_API"] = "1"
+    env["SCIPY_ARRAY_API"] = "1"
     proc = subprocess.run(
         [sys.executable, "-c", _STRICT_SCRIPT],
         env=env,

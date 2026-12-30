@@ -18,6 +18,7 @@ from pylops.signalprocessing._baseffts import (
 )
 from pylops.utils import deps
 from pylops.utils.backend import (
+    array_namespace,
     get_array_module,
     get_sp_fft,
     inplace_divide,
@@ -25,7 +26,13 @@ from pylops.utils.backend import (
     xp_capabilities,
 )
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, Tfftnorm
+from pylops.utils.typing import (
+    ArrayProtocol,
+    DTypeLike,
+    InputDimsLike,
+    NDArray,
+    Tfftnorm,
+)
 
 mkl_fft_message = deps.mkl_fft_import("the mkl fft module")
 
@@ -78,9 +85,8 @@ class _FFTND_numpy(_BaseFFTND):
         ncp = get_array_module(x)
         axes = tuple(int(a) for a in self.axes)
         nffts = tuple(int(n) for n in self.nffts)
-        if self.ifftshift_before.any():
-            shift_axes = tuple(int(a) for a in self.axes[self.ifftshift_before])
-            x = ncp.fft.ifftshift(x, axes=shift_axes)
+        if self._ifftshift_before_axes:
+            x = ncp.fft.ifftshift(x, axes=self._ifftshift_before_axes)
         if not self.clinear:
             x = ncp.real(x)
         if self.real:
@@ -101,9 +107,8 @@ class _FFTND_numpy(_BaseFFTND):
             y = y * self._scale
         if not deps.array_api_enabled:
             y = y.astype(self.cdtype)
-        if self.fftshift_after.any():
-            shift_axes = tuple(int(a) for a in self.axes[self.fftshift_after])
-            y = ncp.fft.fftshift(y, axes=shift_axes)
+        if self._fftshift_after_axes:
+            y = ncp.fft.fftshift(y, axes=self._fftshift_after_axes)
         return y
 
     @reshaped
@@ -111,9 +116,8 @@ class _FFTND_numpy(_BaseFFTND):
         ncp = get_array_module(x)
         axes = tuple(int(a) for a in self.axes)
         nffts = tuple(int(n) for n in self.nffts)
-        if self.fftshift_after.any():
-            shift_axes = tuple(int(a) for a in self.axes[self.fftshift_after])
-            x = ncp.fft.ifftshift(x, axes=shift_axes)
+        if self._fftshift_after_axes:
+            x = ncp.fft.ifftshift(x, axes=self._fftshift_after_axes)
         if self.real:
             # Apply scaling to obtain a correct adjoint for this operator
             x = ncp.asarray(x, copy=True)
@@ -142,9 +146,8 @@ class _FFTND_numpy(_BaseFFTND):
             y = ncp.real(y)
         if not deps.array_api_enabled:
             y = y.astype(self.rdtype)
-        if self.ifftshift_before.any():
-            shift_axes = tuple(int(a) for a in self.axes[self.ifftshift_before])
-            y = ncp.fft.fftshift(y, axes=shift_axes)
+        if self._ifftshift_before_axes:
+            y = ncp.fft.fftshift(y, axes=self._ifftshift_before_axes)
         return y
 
 
@@ -178,59 +181,94 @@ class _FFTND_scipy(_BaseFFTND):
         self._kwargs_fft = kwargs_fft
 
     @reshaped
-    def _matvec(self, x: NDArray) -> NDArray:
-        sp_fft = get_sp_fft(x)
-        if self.ifftshift_before.any():
-            x = sp_fft.ifftshift(x, axes=self.axes[self.ifftshift_before])
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
+        xp = array_namespace(x)
+        sp_fft = scipy.fft if deps.array_api_enabled else get_sp_fft(x)
+        axes = tuple(int(a) for a in self.axes)
+        nffts = tuple(int(n) for n in self.nffts)
+        if self._ifftshift_before_axes:
+            x = sp_fft.ifftshift(x, axes=self._ifftshift_before_axes)
         if not self.clinear:
-            x = np.real(x)
+            x = xp.real(x)
         if self.real:
-            y = sp_fft.rfftn(
-                x, s=self.nffts, axes=self.axes, **self._norm_kwargs, **self._kwargs_fft
+            y = xp.asarray(
+                sp_fft.rfftn(
+                    x,
+                    s=nffts,
+                    axes=axes,
+                    **self._norm_kwargs,
+                    **self._kwargs_fft,
+                )
             )
             # Apply scaling to obtain a correct adjoint for this operator
-            y = np.swapaxes(y, -1, self.axes[-1])
-            y[..., 1 : 1 + (self.nffts[-1] - 1) // 2] *= np.sqrt(2)
-            y = np.swapaxes(y, self.axes[-1], -1)
+            y = _swapaxes(xp, y, -1, axes[-1])
+            y = inplace_multiply(math.sqrt(2), y, self.slice)
+            y = _swapaxes(xp, y, axes[-1], -1)
         else:
-            y = sp_fft.fftn(
-                x, s=self.nffts, axes=self.axes, **self._norm_kwargs, **self._kwargs_fft
+            x_fft = _ensure_complex(xp, x) if deps.array_api_enabled else x
+            y = xp.asarray(
+                sp_fft.fftn(
+                    x_fft,
+                    s=nffts,
+                    axes=axes,
+                    **self._norm_kwargs,
+                    **self._kwargs_fft,
+                )
             )
         if self.norm is _FFTNorms.ONE_OVER_N:
-            y *= self._scale
-        if self.fftshift_after.any():
-            y = sp_fft.fftshift(y, axes=self.axes[self.fftshift_after])
+            y = xp.multiply(y, self._scale)
+        if self._fftshift_after_axes:
+            y = xp.asarray(sp_fft.fftshift(y, axes=self._fftshift_after_axes))
         return y
 
     @reshaped
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        sp_fft = get_sp_fft(x)
-        if self.fftshift_after.any():
-            x = sp_fft.ifftshift(x, axes=self.axes[self.fftshift_after])
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+        xp = array_namespace(x)
+        sp_fft = scipy.fft if deps.array_api_enabled else get_sp_fft(x)
+        axes = tuple(int(a) for a in self.axes)
+        nffts = tuple(int(n) for n in self.nffts)
+        if self._fftshift_after_axes:
+            x = sp_fft.ifftshift(x, axes=self._fftshift_after_axes)
         if self.real:
             # Apply scaling to obtain a correct adjoint for this operator
-            x = x.copy()
-            x = np.swapaxes(x, -1, self.axes[-1])
-            x[..., 1 : 1 + (self.nffts[-1] - 1) // 2] /= np.sqrt(2)
-            x = np.swapaxes(x, self.axes[-1], -1)
-            y = sp_fft.irfftn(
-                x, s=self.nffts, axes=self.axes, **self._norm_kwargs, **self._kwargs_fft
+            x_scaled = xp.asarray(x, copy=True)
+            x_scaled = _swapaxes(xp, x_scaled, -1, axes[-1])
+            x_scaled = inplace_divide(math.sqrt(2), x_scaled, self.slice)
+            x_scaled = _swapaxes(xp, x_scaled, axes[-1], -1)
+            y = xp.asarray(
+                sp_fft.irfftn(
+                    x_scaled,
+                    s=nffts,
+                    axes=axes,
+                    **self._norm_kwargs,
+                    **self._kwargs_fft,
+                )
             )
         else:
-            y = sp_fft.ifftn(
-                x, s=self.nffts, axes=self.axes, **self._norm_kwargs, **self._kwargs_fft
+            y = xp.asarray(
+                sp_fft.ifftn(
+                    x,
+                    s=nffts,
+                    axes=axes,
+                    **self._norm_kwargs,
+                    **self._kwargs_fft,
+                )
             )
         if self.norm is _FFTNorms.NONE:
-            y *= self._scale
-        for ax, nfft in zip(self.axes, self.nffts, strict=True):
+            y = xp.multiply(y, self._scale)
+        for ax, nfft in zip(axes, nffts, strict=True):
             if nfft > self.dims[ax]:
-                y = np.take(y, range(self.dims[ax]), axis=ax)
+                y = xp.take(y, xp.arange(int(self.dims[ax])), axis=ax)
         if self.doifftpad:
-            y = np.pad(y, self.ifftpad)
+            y = (
+                xpx.pad(y, self.ifftpad)
+                if deps.array_api_enabled
+                else np.pad(y, self.ifftpad)
+            )
         if not self.clinear:
-            y = np.real(y)
-        if self.ifftshift_before.any():
-            y = sp_fft.fftshift(y, axes=self.axes[self.ifftshift_before])
+            y = xp.real(y)
+        if self._ifftshift_before_axes:
+            y = xp.asarray(sp_fft.fftshift(y, axes=self._ifftshift_before_axes))
         return y
 
 
@@ -267,8 +305,8 @@ class _FFTND_mklfft(_BaseFFTND):
     def _matvec(self, x: NDArray) -> NDArray:
         x = _float_utils._downcast_float128_array(x)
         x = _float_utils._upcast_float16_array(x)
-        if self.ifftshift_before.any():
-            x = scipy.fft.ifftshift(x, axes=self.axes[self.ifftshift_before])
+        if self._ifftshift_before_axes:
+            x = scipy.fft.ifftshift(x, axes=self._ifftshift_before_axes)
         if not self.clinear:
             x = np.real(x)
         if self.real:
@@ -285,16 +323,16 @@ class _FFTND_mklfft(_BaseFFTND):
             )
         if self.norm is _FFTNorms.ONE_OVER_N:
             y *= self._scale
-        if self.fftshift_after.any():
-            y = scipy.fft.fftshift(y, axes=self.axes[self.fftshift_after])
+        if self._fftshift_after_axes:
+            y = scipy.fft.fftshift(y, axes=self._fftshift_after_axes)
         return y
 
     @reshaped
     def _rmatvec(self, x: NDArray) -> NDArray:
         x = _float_utils._downcast_float128_array(x)
         x = _float_utils._upcast_float16_array(x)
-        if self.fftshift_after.any():
-            x = scipy.fft.ifftshift(x, axes=self.axes[self.fftshift_after])
+        if self._fftshift_after_axes:
+            x = scipy.fft.ifftshift(x, axes=self._fftshift_after_axes)
         if self.real:
             # Apply scaling to obtain a correct adjoint for this operator
             x = x.copy()
@@ -317,13 +355,16 @@ class _FFTND_mklfft(_BaseFFTND):
             y = np.pad(y, self.ifftpad)
         if not self.clinear:
             y = np.real(y)
-        if self.ifftshift_before.any():
-            y = scipy.fft.fftshift(y, axes=self.axes[self.ifftshift_before])
+        if self._ifftshift_before_axes:
+            y = scipy.fft.fftshift(y, axes=self._ifftshift_before_axes)
         return y
 
 
 @xp_capabilities(
-    reason="Array API supported with engine='numpy'; default engine='scipy' and mkl_fft are NumPy/CPU-only"
+    reason=(
+        "Array API supported with engine='numpy', or default engine='scipy' with "
+        "SciPy >= 1.13 and SCIPY_ARRAY_API=1; mkl_fft is NumPy/CPU-only"
+    )
 )
 def FFTND(
     dims: int | InputDimsLike,
@@ -516,6 +557,7 @@ def FFTND(
     for real input signals.
 
     """
+    f: _BaseFFTND
     if engine == "mkl_fft" and mkl_fft_message is None:
         f = _FFTND_mklfft(
             dims=dims,
