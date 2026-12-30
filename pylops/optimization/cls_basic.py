@@ -97,7 +97,7 @@ class CG(Solver):
 
     def _compute_cost(self) -> None:
         self.rnorm2 = (
-            self.ncp.abs(self.r.dot(self.r.conj())) if self.hasprec else self.kold
+            self.ncp.abs(array_vdot(self.r, self.r)) if self.hasprec else self.kold
         )
         self.cost.append(float(self.ncp.sqrt(self.rnorm2)))
 
@@ -1238,14 +1238,14 @@ class LSQR(Solver):
                 self.u = self.ncp.empty_like(self.y)
                 self.ncp.subtract(self.y, self.Op.matvec(x0), out=self.u)
         self.alfa = 0.0
-        self.beta = array_vector_norm(self.u)
+        self.beta = float(array_vector_norm(self.u))
         if self.beta > 0.0:
             if not self.preallocate:
                 self.u = self.u / self.beta
             else:
                 self.ncp.divide(self.u, self.beta, out=self.u)
             self.v = self.Op.rmatvec(self.u)
-            self.alfa = array_vector_norm(self.v)
+            self.alfa = float(array_vector_norm(self.v))
             if self.alfa > 0:
                 if not self.preallocate:
                     self.v = self.v / self.alfa
@@ -1312,29 +1312,22 @@ class LSQR(Solver):
         else:
             self.ncp.multiply(self.u, self.alfa, out=self.u)
             self.ncp.subtract(self.Op.matvec(self.v), self.u, out=self.u)
-        self.beta = array_vector_norm(self.u)
+        self.beta = float(array_vector_norm(self.u))
         if self.beta > 0:
             if not self.preallocate:
                 self.u = self.u / self.beta
             else:
                 self.ncp.divide(self.u, self.beta, out=self.u)
-            f64 = self.ncp.float64
-            self.anorm = self.ncp.hypot(
-                self.ncp.hypot(
-                    self.ncp.asarray(self.anorm, dtype=f64),
-                    self.ncp.asarray(self.alfa, dtype=f64),
-                ),
-                self.ncp.hypot(
-                    self.ncp.asarray(self.beta, dtype=f64),
-                    self.ncp.asarray(self.damp, dtype=f64),
-                ),
+            self.anorm = math.hypot(
+                math.hypot(float(self.anorm), float(self.alfa)),
+                math.hypot(float(self.beta), float(self.damp)),
             )
             if not self.preallocate:
                 self.v = self.Op.rmatvec(self.u) - self.beta * self.v
             else:
                 self.ncp.multiply(self.v, self.beta, out=self.v)
                 self.ncp.subtract(self.Op.rmatvec(self.u), self.v, out=self.v)
-            self.alfa = array_vector_norm(self.v)
+            self.alfa = float(array_vector_norm(self.v))
             if self.alfa > 0:
                 if not self.preallocate:
                     self.v = self.v / self.alfa
@@ -1343,11 +1336,7 @@ class LSQR(Solver):
 
         # use a plane rotation to eliminate the damping parameter.
         # This alters the diagonal (rhobar) of the lower-bidiagonal matrix.
-        f64 = self.ncp.float64
-        self.rhobar1 = self.ncp.hypot(
-            self.ncp.asarray(self.rhobar, dtype=f64),
-            self.ncp.asarray(self.damp, dtype=f64),
-        )
+        self.rhobar1 = math.hypot(float(self.rhobar), float(self.damp))
         self.cs1 = self.rhobar / self.rhobar1
         self.sn1 = self.damp / self.rhobar1
         self.psi = self.sn1 * self.phibar
@@ -1355,10 +1344,7 @@ class LSQR(Solver):
 
         # use a plane rotation to eliminate the subdiagonal element (beta)
         # of the lower-bidiagonal matrix, giving an upper-bidiagonal matrix.
-        self.rho = self.ncp.hypot(
-            self.ncp.asarray(self.rhobar1, dtype=f64),
-            self.ncp.asarray(self.beta, dtype=f64),
-        )
+        self.rho = math.hypot(float(self.rhobar1), float(self.beta))
         self.cs = self.rhobar1 / self.rho
         self.sn = self.beta / self.rho
         self.theta = self.sn * self.alfa
@@ -1380,7 +1366,7 @@ class LSQR(Solver):
             self.ncp.add(x, self.w1, out=x)
             self.ncp.multiply(self.w, self.t2, out=self.w)
             self.ncp.add(self.v, self.w, out=self.w)
-        self.ddnorm = self.ddnorm + array_vector_norm(self.dk) ** 2.0
+        self.ddnorm = self.ddnorm + float(array_vector_norm(self.dk)) ** 2.0
         if self.calc_var:
             # accumulate the element-wise square of dk (one variance per unknown)
             self.var = self.var + self.ncp.square(self.dk)
@@ -1392,11 +1378,8 @@ class LSQR(Solver):
         self.gambar = -self.cs2 * self.rho
         self.rhs = self.phi - self.delta * self.z
         self.zbar = self.rhs / self.gambar
-        self.xnorm = self.ncp.sqrt(self.xxnorm + self.zbar**2.0)
-        self.gamma = self.ncp.hypot(
-            self.ncp.asarray(self.gambar, dtype=f64),
-            self.ncp.asarray(self.theta, dtype=f64),
-        )
+        self.xnorm = math.sqrt(self.xxnorm + self.zbar**2.0)
+        self.gamma = math.hypot(float(self.gambar), float(self.theta))
         self.cs2 = self.gambar / self.gamma
         self.sn2 = self.theta / self.gamma
         self.z = self.rhs / self.gamma
@@ -1404,10 +1387,10 @@ class LSQR(Solver):
 
         # test for convergence. First, estimate the condition of the matrix
         # Opbar, and the norms of rbar and Opbar'rbar
-        self.acond = self.anorm * self.ncp.sqrt(self.ddnorm)
+        self.acond = self.anorm * math.sqrt(self.ddnorm)
         self.res1 = self.phibar**2.0
         self.res2 = self.res2 + self.psi**2.0
-        self.rnorm = self.ncp.sqrt(self.res1 + self.res2)
+        self.rnorm = math.sqrt(self.res1 + self.res2)
         self.arnorm = self.alfa * abs(self.tau)
 
         # distinguish between r1norm = ||b - Ax|| and
@@ -1415,7 +1398,7 @@ class LSQR(Solver):
         # Estimate r1norm = sqrt(r2norm^2 - damp^2*||x||^2).
         # Although there is cancellation, it might be accurate enough.
         self.r1sq = self.rnorm**2.0 - self.dampsq * self.xxnorm
-        self.r1norm = self.ncp.sqrt(self.ncp.abs(self.r1sq))
+        self.r1norm = math.sqrt(abs(self.r1sq))
         self.cost.append(float(self.r1norm))
         if self.r1sq < 0:
             self.r1norm = -self.r1norm

@@ -14,6 +14,7 @@ from math import sqrt
 from typing import Any, Optional
 
 import numpy as np
+from array_api_compat import is_numpy_namespace
 from scipy.sparse.linalg import lsqr
 
 from pylops import LinearOperator
@@ -550,7 +551,9 @@ class IRLS(Solver):
     ) -> NDArray:
         r"""Run one step of solver with L1 data term"""
         # add preallocate to keywords of solver
-        if self.preallocate and (engine == "pylops" or self.ncp != np):
+        if self.preallocate and (
+            engine == "pylops" or not is_numpy_namespace(self.ncp)
+        ):
             kwargs_solver["preallocate"] = True
         if self.iiter == 0:
             # first iteration (standard least-squares)
@@ -605,11 +608,13 @@ class IRLS(Solver):
     ) -> NDArray:
         r"""Run one step of solver with L1 model term"""
         # add preallocate to keywords of solver
-        if self.preallocate and (engine == "pylops" or self.ncp != np):
+        if self.preallocate and (
+            engine == "pylops" or not is_numpy_namespace(self.ncp)
+        ):
             kwargs_solver["preallocate"] = True
         if self.iiter == 0:
             # first iteration (unweighted least-squares)
-            if engine == "scipy" and self.ncp == np:
+            if engine == "scipy" and is_numpy_namespace(self.ncp):
                 x = self.Op.rmatvec(
                     lsqr(
                         self.Op @ self.Op.H + (self.epsI**2) * self.Iop,
@@ -617,7 +622,7 @@ class IRLS(Solver):
                         **kwargs_solver,
                     )[0]
                 )
-            elif engine == "pylops" or self.ncp != np:
+            elif engine == "pylops" or not is_numpy_namespace(self.ncp):
                 x = self.Op.rmatvec(
                     cgls(
                         self.Op @ self.Op.H + (self.epsI**2) * self.Iop,
@@ -648,7 +653,7 @@ class IRLS(Solver):
                 self.rw,
                 dtype=self.Op.dtype if deps.array_api_enabled else self.rw.dtype,
             )
-            if engine == "scipy" and self.ncp == np:
+            if engine == "scipy" and is_numpy_namespace(self.ncp):
                 x = R.matvec(
                     self.Op.rmatvec(
                         lsqr(
@@ -658,7 +663,7 @@ class IRLS(Solver):
                         )[0]
                     )
                 )
-            elif engine == "pylops" or self.ncp != np:
+            elif engine == "pylops" or not is_numpy_namespace(self.ncp):
                 x = R.matvec(
                     self.Op.rmatvec(
                         cgls(
@@ -1163,7 +1168,7 @@ class OMP(Solver):
                 unit = self.ncp.zeros(ncols, dtype=unit_dtype)
                 unit = inplace_set(self.ncp.asarray(1, dtype=unit_dtype), unit, icol)
                 norms.append(array_vector_norm(self.Opbasis.matvec(unit)))
-            self.norms = self.ncp.asarray(norms)
+            self.norms = self.ncp.stack(norms)
 
         # create variables to track the residual norm and iterations
         self.res = array_copy(self.y)
@@ -1213,7 +1218,9 @@ class OMP(Solver):
 
         """
         # add preallocate to keywords of solver
-        if self.preallocate and (engine == "pylops" or self.ncp != np):
+        if self.preallocate and (
+            engine == "pylops" or not is_numpy_namespace(self.ncp)
+        ):
             kwargs_solver["preallocate"] = True
 
         # compute inner products
@@ -1285,9 +1292,9 @@ class OMP(Solver):
         else:
             # OMP update
             Opcol = self.Op.apply_columns(cols)
-            if engine == "scipy" and self.ncp == np:
+            if engine == "scipy" and is_numpy_namespace(self.ncp):
                 x = lsqr(Opcol, self.y, iter_lim=self.niter_inner, **kwargs_solver)[0]
-            elif engine == "pylops" or self.ncp != np:
+            elif engine == "pylops" or not is_numpy_namespace(self.ncp):
                 x0_dtype = self.y.dtype if deps.array_api_enabled else Opcol.dtype
                 x = cgls(
                     Opcol,
@@ -1392,7 +1399,12 @@ class OMP(Solver):
 
         x_dtype = self.y.dtype if deps.array_api_enabled else self.Op.dtype
         xfin = self.ncp.zeros(int(self.Op.shape[1]), dtype=x_dtype)
-        xfin = inplace_set(self.ncp.asarray(x), xfin, self.ncp.asarray(cols))
+        x_arr = (
+            self.ncp.stack(x)
+            if isinstance(x, list) and len(x) > 0 and hasattr(x[0], "ndim")
+            else self.ncp.asarray(x)
+        )
+        xfin = inplace_set(x_arr, xfin, self.ncp.asarray(cols))
 
         if show:
             self._print_finalize(nbar=55)
@@ -3386,7 +3398,9 @@ class SplitBregman(Solver):
 
         """
         # add preallocate to keywords of solver
-        if self.preallocate and (engine == "pylops" or self.ncp != np):
+        if self.preallocate and (
+            engine == "pylops" or not is_numpy_namespace(self.ncp)
+        ):
             kwargs_solver["preallocate"] = True
 
         for _ in range(self.niter_inner):

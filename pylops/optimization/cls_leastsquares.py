@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Optional
 
 import numpy as np
+from array_api_compat import is_numpy_namespace
 from scipy.sparse.linalg import cg as sp_cg
 from scipy.sparse.linalg import lsqr as sp_lsqr
 
@@ -323,12 +324,12 @@ class NormalEquationsInversion(Solver):
             ``<0``: illegal input or breakdown
 
         """
-        if engine == "scipy" and self.ncp == np:
+        if engine == "scipy" and is_numpy_namespace(self.ncp):
             if "tol" in kwargs_solver:
                 kwargs_solver["atol"] = kwargs_solver["tol"]
                 kwargs_solver.pop("tol")
             xinv, istop = sp_cg(self.Op_normal, self.y_normal, x0=x, **kwargs_solver)
-        elif engine == "pylops" or self.ncp != np:
+        elif engine == "pylops" or not is_numpy_namespace(self.ncp):
             if show:
                 kwargs_solver["show"] = True
             xinv = cg(
@@ -748,13 +749,13 @@ class RegularizedInversion(Solver):
             Equal to ``r1norm`` if :math:`\epsilon=0`
 
         """
-        if engine == "scipy" and self.ncp == np:
+        if engine == "scipy" and is_numpy_namespace(self.ncp):
             if show:
                 kwargs_solver["show"] = 1
             xinv, istop, itn, r1norm, r2norm = sp_lsqr(
                 self.RegOp, self.datatot, x0=x, **kwargs_solver
             )[0:5]
-        elif engine == "pylops" or self.ncp != np:
+        elif engine == "pylops" or not is_numpy_namespace(self.ncp):
             if show:
                 kwargs_solver["show"] = True
             xinv, istop, itn, r1norm, r2norm = cgls(
@@ -1030,7 +1031,7 @@ class PreconditionedInversion(Solver):
             Equal to ``r1norm`` if :math:`\epsilon=0`
 
         """
-        if engine == "scipy" and self.ncp == np:
+        if engine == "scipy" and is_numpy_namespace(self.ncp):
             if show:
                 kwargs_solver["show"] = 1
             pinv, istop, itn, r1norm, r2norm = sp_lsqr(
@@ -1039,7 +1040,7 @@ class PreconditionedInversion(Solver):
                 x0=x,
                 **kwargs_solver,
             )[0:5]
-        elif engine == "pylops" or self.ncp != np:
+        elif engine == "pylops" or not is_numpy_namespace(self.ncp):
             if show:
                 kwargs_solver["show"] = True
             pinv, istop, itn, r1norm, r2norm = cgls(
