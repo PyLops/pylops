@@ -602,3 +602,70 @@ def test_array_api_disabled_by_default():
     )
     assert proc.returncode == 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
     assert "OK" in proc.stdout
+
+
+@pytest.mark.parametrize(
+    "subpackage",
+    [
+        "basicoperators",
+        "signalprocessing",
+        "avo",
+        "waveeqprocessing",
+        "medical",
+        "torchoperator",
+    ],
+)
+def test_xp_capabilities_coverage_and_schema(subpackage):
+    mod = __import__(f"pylops.{subpackage}", fromlist=["*"])
+    for name in mod.__all__:
+        obj = getattr(mod, name)
+        assert hasattr(obj, "__xp_capabilities__"), (
+            f"pylops.{subpackage}.{name} is missing __xp_capabilities__"
+        )
+        caps = obj.__xp_capabilities__
+        for key in ("np_only", "cpu_only", "jax_jit", "allow_dask_compute"):
+            assert isinstance(caps[key], bool), (
+                f"{subpackage}.{name}.__xp_capabilities__[{key!r}] must be bool"
+            )
+        assert isinstance(caps["skip_backends"], tuple)
+        for entry in caps["skip_backends"]:
+            assert isinstance(entry, tuple) and len(entry) == 2
+            assert isinstance(entry[0], str) and isinstance(entry[1], str)
+
+
+def test_xp_capabilities_solvers_schema():
+    from pylops.optimization.cls_basic import CG, CGLS, LSQR
+    from pylops.optimization.cls_leastsquares import (
+        NormalEquationsInversion,
+        PreconditionedInversion,
+        RegularizedInversion,
+    )
+    from pylops.optimization.cls_sparsity import (
+        FISTA,
+        IRLS,
+        ISTA,
+        OMP,
+        SPGL1,
+        SplitBregman,
+    )
+
+    for solver in (
+        CG,
+        CGLS,
+        LSQR,
+        NormalEquationsInversion,
+        RegularizedInversion,
+        PreconditionedInversion,
+        IRLS,
+        OMP,
+        ISTA,
+        FISTA,
+        SPGL1,
+        SplitBregman,
+    ):
+        caps = solver.__xp_capabilities__
+        assert isinstance(caps["np_only"], bool)
+        assert isinstance(caps["skip_backends"], tuple)
+        for entry in caps["skip_backends"]:
+            assert isinstance(entry, tuple) and len(entry) == 2
+            assert isinstance(entry[0], str) and isinstance(entry[1], str)
