@@ -73,7 +73,7 @@ class Imag(LinearOperator):
 
     def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
         xp = array_namespace(x)
-        im = xp.imag(x)
+        im = xp.imag(x) if xp.isdtype(x.dtype, "complex floating") else xp.zeros_like(x)
         res: ArrayProtocol = im if deps.array_api_enabled else im.astype(self.rdtype)
         return res
 

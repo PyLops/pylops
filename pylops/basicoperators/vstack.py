@@ -13,6 +13,7 @@ from pylops.basicoperators import MatrixMult, Zero
 from pylops.utils import deps
 from pylops.utils._internal import _get_dtype
 from pylops.utils.backend import (
+    array_concat,
     get_array_module,
     get_module,
     inplace_add,
@@ -185,8 +186,15 @@ class VStack(MultiOperator):
             if self.inoutengine is None
             else get_module(self.inoutengine[0])
         )
-        dtype = x.dtype if deps.array_api_enabled else self.dtype
-        y = ncp.zeros(self.nops, dtype=dtype)
+        if deps.array_api_enabled:
+            ys = [
+                ncp.zeros(int(oper.shape[0]), dtype=x.dtype)
+                if isinstance(oper, Zero)
+                else ncp.reshape(oper.matvec(x), (-1,))
+                for oper in self.ops
+            ]
+            return array_concat(ys, axis=0)
+        y = ncp.zeros(self.nops, dtype=self.dtype)
         for iop, oper in enumerate(self.ops):
             if not isinstance(oper, Zero):
                 y = inplace_set(
@@ -202,8 +210,18 @@ class VStack(MultiOperator):
             if self.inoutengine is None
             else get_module(self.inoutengine[1])
         )
-        dtype = x.dtype if deps.array_api_enabled else self.dtype
-        y = ncp.zeros(self.mops, dtype=dtype)
+        if deps.array_api_enabled:
+            y = None
+            for iop, oper in enumerate(self.ops):
+                if not isinstance(oper, Zero):
+                    res = ncp.reshape(
+                        oper.rmatvec(x[self.nnops[iop] : self.nnops[iop + 1]]), (-1,)
+                    )
+                    y = res if y is None else y + res
+            if y is None:
+                return ncp.zeros(self.mops, dtype=x.dtype)
+            return y
+        y = ncp.zeros(self.mops, dtype=self.dtype)
         for iop, oper in enumerate(self.ops):
             if not isinstance(oper, Zero):
                 y = inplace_add(

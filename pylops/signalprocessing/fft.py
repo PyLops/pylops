@@ -179,6 +179,8 @@ class _FFT_numpy(_BaseFFT):
                 )
             )
         else:
+            if deps.array_api_enabled:
+                x = _ensure_complex(xp, x)
             y = xp.asarray(
                 fft_mod.ifft(
                     x,

@@ -139,10 +139,10 @@ class Fredholm1(LinearOperator):
         if self.usematmul:
             return xp.matmul(self.G, x)
         ncp = get_array_module(x)
-        dtype = x.dtype if deps.array_api_enabled else self.dtype
+        dtype = xp.result_type(self.G, x) if deps.array_api_enabled else self.dtype
         y = ncp.zeros((self.nsl, self.nx, self.nz), dtype=dtype)
         for isl in range(self.nsl):
-            y = inplace_set(xp.matmul(self.G[isl], x[isl]), y, isl)
+            y = inplace_set(xp.matmul(self.G[isl, ...], x[isl, ...]), y, (isl, ...))
         return y
 
     def _rmatvec_matmul(self, xp, x: NDArray) -> ArrayProtocol:
@@ -156,18 +156,30 @@ class Fredholm1(LinearOperator):
     def _rmatvec_loop(self, xp, x: NDArray) -> ArrayProtocol:
         ncp = get_array_module(x)
         x_s = xp.reshape(x, (self.nsl, self.nx)) if self.nz == 1 else x
-        dtype = x.dtype if deps.array_api_enabled else self.dtype
+        ref = self.GT if hasattr(self, "GT") else self.G
+        dtype = xp.result_type(ref, x) if deps.array_api_enabled else self.dtype
         out_shape = (
             (self.nsl, self.ny) if self.nz == 1 else (self.nsl, self.ny, self.nz)
         )
         y = ncp.zeros(out_shape, dtype=dtype)
         if hasattr(self, "GT"):
             for isl in range(self.nsl):
-                y = inplace_set(xp.matmul(self.GT[isl], x_s[isl]), y, isl)
+                y = inplace_set(
+                    xp.matmul(self.GT[isl, ...], x_s[isl, ...]), y, (isl, ...)
+                )
+        elif self.nz == 1:
+            for isl in range(self.nsl):
+                y = inplace_set(
+                    xp.conj(xp.matmul(xp.conj(x_s[isl, ...]), self.G[isl, ...])),
+                    y,
+                    (isl, ...),
+                )
         else:
             for isl in range(self.nsl):
                 y = inplace_set(
-                    xp.conj(xp.matmul(xp.conj(x_s[isl].T), self.G[isl]).T), y, isl
+                    xp.conj(xp.matmul(xp.conj(x_s[isl, ...].T), self.G[isl, ...]).T),
+                    y,
+                    (isl, ...),
                 )
         return xp.reshape(y, (-1,))
 

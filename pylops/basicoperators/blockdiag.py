@@ -15,6 +15,7 @@ from pylops.orthogonaloperator import OrthogonalOperator, _product_orthogonality
 from pylops.utils import deps
 from pylops.utils._internal import _get_dtype
 from pylops.utils.backend import (
+    array_concat,
     get_array_module,
     get_module,
     inplace_set,
@@ -209,8 +210,15 @@ class BlockDiag(MultiOperator, OrthogonalOperator):
             if self.inoutengine is None
             else get_module(self.inoutengine[0])
         )
-        dtype = x.dtype if deps.array_api_enabled else self.dtype
-        y = ncp.zeros(self.nops, dtype=dtype)
+        if deps.array_api_enabled:
+            ys = [
+                ncp.reshape(
+                    oper.matvec(x[self.mmops[iop] : self.mmops[iop + 1]]), (-1,)
+                )
+                for iop, oper in enumerate(self.ops)
+            ]
+            return array_concat(ys, axis=0)
+        y = ncp.zeros(self.nops, dtype=self.dtype)
         for iop, oper in enumerate(self.ops):
             y = inplace_set(
                 ncp.reshape(
@@ -227,8 +235,15 @@ class BlockDiag(MultiOperator, OrthogonalOperator):
             if self.inoutengine is None
             else get_module(self.inoutengine[1])
         )
-        dtype = x.dtype if deps.array_api_enabled else self.dtype
-        y = ncp.zeros(self.mops, dtype=dtype)
+        if deps.array_api_enabled:
+            ys = [
+                ncp.reshape(
+                    oper.rmatvec(x[self.nnops[iop] : self.nnops[iop + 1]]), (-1,)
+                )
+                for iop, oper in enumerate(self.ops)
+            ]
+            return array_concat(ys, axis=0)
+        y = ncp.zeros(self.mops, dtype=self.dtype)
         for iop, oper in enumerate(self.ops):
             y = inplace_set(
                 ncp.reshape(

@@ -5,13 +5,14 @@ from collections.abc import Sequence
 
 import numpy as np
 import numpy.ma as np_ma
+from array_api_compat import is_array_api_obj, is_cupy_namespace
 
 from pylops.orthogonaloperator import OrthogonalOperator
+from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import (
     array_copy,
     get_array_module,
-    get_module_name,
     get_normalize_axis_index,
     inplace_add,
     xp_capabilities,
@@ -121,7 +122,7 @@ class Restriction(OrthogonalOperator):
         dtype: DTypeLike = "float64",
         name: str = "R",
     ) -> None:
-        ncp = get_array_module(iava)
+        ncp = get_array_module(iava) if is_array_api_obj(iava) else np
         dims = _value_or_sized_to_tuple(dims)
         axis = get_normalize_axis_index()(axis, len(dims))
         dimsd = list(dims)  # data dimensions
@@ -152,13 +153,18 @@ class Restriction(OrthogonalOperator):
         # normalize negative indices to positive ones (raises if out of bounds)
         iava = ncp.asarray(iava)
         n = dims[axis]
-        if iava.size > 0 and (int(iava.min()) < -n or int(iava.max()) >= n):
+        if iava.shape[0] > 0 and (int(ncp.min(iava)) < -n or int(ncp.max(iava)) >= n):
             msg = f"iava contains indices out of bounds for axis with size {n}"
             raise IndexError(msg)
         self.iava = ncp.where(iava < 0, iava + n, iava)
 
         # check whether any index in iava is repeated
-        self.repeated = ncp.unique(self.iava).size != self.iava.size
+        unique_iava = (
+            ncp.unique_values(self.iava)
+            if deps.array_api_enabled
+            else ncp.unique(self.iava)
+        )
+        self.repeated = unique_iava.shape[0] != self.iava.shape[0]
 
         # restriction without repeated indices is a coisometry (orthogonal
         # when all indices are selected, i.e., a permutation)
@@ -175,8 +181,7 @@ class Restriction(OrthogonalOperator):
             x = array_copy(x)
         x = ncp.reshape(x, self.dims)
         y = ncp.take(x, self.iava, axis=self.axis)
-        y = y.ravel()
-        return y
+        return ncp.reshape(y, (-1,))
 
     def _rmatvec(self, x: NDArray) -> NDArray:
         ncp = get_array_module(x)
@@ -186,7 +191,7 @@ class Restriction(OrthogonalOperator):
         indices = tuple(
             self.iava if ax == self.axis else slice(None) for ax in range(x.ndim)
         )
-        if get_module_name(ncp) == "cupy" and self.dtype.kind == "c":
+        if deps.cupy_enabled and is_cupy_namespace(ncp) and self.dtype.kind == "c":
             # work on real/imag separately for cupy arrays as cp.add.at does
             # not support complex dtype
             rdtype = ncp.real(ncp.ones(1, self.dtype)).dtype
@@ -204,10 +209,10 @@ class Restriction(OrthogonalOperator):
             )
             y = y_real + 1j * y_imag
         else:
-            y = ncp.zeros(self.dims, dtype=self.dtype)
+            dtype = x.dtype if deps.array_api_enabled else self.dtype
+            y = ncp.zeros(self.dims, dtype=dtype)
             y = inplace_add(x, y, indices, accumulate=self.repeated)
-        y = y.ravel()
-        return y
+        return ncp.reshape(y, (-1,))
 
     @xp_capabilities(np_only=True, reason="returns numpy.ma.MaskedArray")
     def mask(self, x: NDArray) -> NDArray:

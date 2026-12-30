@@ -10,7 +10,12 @@ from scipy.sparse.linalg import inv
 from pylops import LinearOperator
 from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import array_namespace, get_array_module, xp_capabilities
+from pylops.utils.backend import (
+    array_namespace,
+    get_array_module,
+    to_numpy_dtype,
+    xp_capabilities,
+)
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, ShapeLike
 
 if deps.cupy_enabled:
@@ -118,13 +123,15 @@ class MatrixMult(LinearOperator):
             )
             forceflat = None
         # Check dtype for correctness (upcast to complex when A is complex)
-        if self.complex and not np.iscomplexobj(np.ones(1, dtype=dtype)):
-            dtype = A.dtype
+        np_dtype = to_numpy_dtype(dtype)
+        if self.complex and not np.iscomplexobj(np.ones(1, dtype=np_dtype)):
+            np_dtype = to_numpy_dtype(A.dtype)
             warnings.warn(
-                "Matrix A is a complex object, dtype cast to %s" % dtype, stacklevel=2
+                "Matrix A is a complex object, dtype cast to %s" % np_dtype,
+                stacklevel=2,
             )
         super().__init__(
-            dtype=np.dtype(dtype),
+            dtype=np_dtype,
             dims=dims,
             dimsd=dimsd,
             explicit=explicit,
@@ -136,6 +143,8 @@ class MatrixMult(LinearOperator):
         ncp = get_array_module(x)
         if self.reshape:
             x = ncp.reshape(x, self.dimsflatten)
+        if self.complex and deps.array_api_enabled:
+            x = ncp.astype(x, ncp.result_type(self.A, x), copy=False)
         y = self.A @ x
         return ncp.reshape(y, (-1,)) if self.reshape else y
 
@@ -143,7 +152,12 @@ class MatrixMult(LinearOperator):
         ncp = get_array_module(x)
         if self.reshape:
             x = ncp.reshape(x, self.dimsdflatten)
-        y = ncp.conj(self.A.T @ ncp.conj(x)) if self.complex else self.A.T @ x
+        if self.complex:
+            if deps.array_api_enabled:
+                x = ncp.astype(x, ncp.result_type(self.A, x), copy=False)
+            y = ncp.conj(self.A.T @ ncp.conj(x))
+        else:
+            y = self.A.T @ x
         return ncp.reshape(y, (-1,)) if self.reshape else y
 
     def inv(self) -> NDArray:
