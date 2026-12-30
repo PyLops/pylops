@@ -25,11 +25,13 @@ from pylops.optimization.eigs import power_iteration
 from pylops.optimization.leastsquares import regularized_inversion
 from pylops.utils import deps
 from pylops.utils.backend import (
+    array_namespace,
     get_array_module,
     get_module_name,
     get_real_dtype,
     inplace_set,
     supports_preallocate,
+    xp_capabilities,
 )
 from pylops.utils.typing import (
     InputDimsLike,
@@ -72,9 +74,8 @@ def _hardthreshold(x: NDArray, thresh: float) -> NDArray:
         Tresholded vector
 
     """
-    x1 = x.copy()
-    x1[np.abs(x) <= sqrt(2 * thresh)] = 0.0
-    return x1
+    xp = array_namespace(x)
+    return xp.where(xp.abs(x) <= sqrt(2 * thresh), xp.zeros_like(x), x)
 
 
 def _softthreshold(x: NDArray, thresh: float) -> NDArray:
@@ -100,12 +101,14 @@ def _softthreshold(x: NDArray, thresh: float) -> NDArray:
         Tresholded vector
 
     """
-    if np.iscomplexobj(x):
+    xp = array_namespace(x)
+    if xp.isdtype(x.dtype, "complex floating"):
         # https://stats.stackexchange.com/questions/357339/soft-thresholding-
         # for-the-lasso-with-complex-valued-data
-        x1 = np.maximum(np.abs(x) - thresh, 0.0) * np.exp(1j * np.angle(x))
+        phase = xp.atan2(xp.imag(x), xp.real(x))
+        x1 = xp.maximum(xp.abs(x) - thresh, 0.0) * xp.exp(1j * phase)
     else:
-        x1 = np.maximum(np.abs(x) - thresh, 0.0) * np.sign(x)
+        x1 = xp.maximum(xp.abs(x) - thresh, 0.0) * xp.sign(x)
     return x1
 
 
@@ -135,18 +138,25 @@ def _halfthreshold(x: NDArray, thresh: float) -> NDArray:
             Since version 1.17.0 does not produce ``np.nan`` on bad input.
 
     """
-    ncp = get_array_module(x)
-    arg = ncp.ones_like(x)
-    arg[x != 0] = (thresh / 8.0) * (ncp.abs(x[x != 0.0]) / 3.0) ** (-1.5)
-    if ncp.iscomplexobj(arg):
-        arg.real = ncp.clip(arg.real, -1.0, 1.0)
-        arg.imag = ncp.clip(arg.imag, -1.0, 1.0)
+    xp = array_namespace(x)
+    nonzero = x != 0
+    safe_x = xp.where(nonzero, x, xp.ones_like(x))
+    arg = xp.where(
+        nonzero,
+        (thresh / 8.0) * (xp.abs(safe_x) / 3.0) ** (-1.5),
+        xp.ones_like(x),
+    )
+    if xp.isdtype(arg.dtype, "complex floating"):
+        arg = xp.clip(xp.real(arg), -1.0, 1.0) + 1j * xp.clip(xp.imag(arg), -1.0, 1.0)
     else:
-        arg = ncp.clip(arg, -1.0, 1.0)
-    phi = 2.0 / 3.0 * ncp.arccos(arg)
-    x1 = 2.0 / 3.0 * x * (1.0 + ncp.cos(2.0 * np.pi / 3.0 - phi))
-    x1[ncp.abs(x) <= (54.0 ** (1.0 / 3.0) / 4.0) * thresh ** (2.0 / 3.0)] = 0
-    return x1
+        arg = xp.clip(arg, -1.0, 1.0)
+    phi = 2.0 / 3.0 * xp.acos(arg)
+    x1 = 2.0 / 3.0 * x * (1.0 + xp.cos(2.0 * np.pi / 3.0 - phi))
+    return xp.where(
+        xp.abs(x) <= (54.0 ** (1.0 / 3.0) / 4.0) * thresh ** (2.0 / 3.0),
+        xp.zeros_like(x1),
+        x1,
+    )
 
 
 def _hardthreshold_percentile(x: NDArray, perc: float) -> NDArray:
@@ -1392,6 +1402,11 @@ class OMP(Solver):
         return x, self.nouter, self.cost
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="eager Python control flow; pass alpha explicitly on generic backends",
+)
 class ISTA(Solver):
     r"""Iterative Shrinkage-Thresholding Algorithm (ISTA).
 
@@ -1549,13 +1564,16 @@ class ISTA(Solver):
         costreg: float,
         xupdate: float,
     ) -> None:
+        is_c = array_namespace(x).isdtype(x.dtype, "complex floating")
         strx = (
-            f"  {x[0]:1.2e}   " if np.iscomplexobj(x) else f"     {x[0]:11.4e}        "
+            f"  {complex(x[0]):1.2e}   "
+            if is_c
+            else f"     {float(x[0]):11.4e}        "
         )
         msg = (
             f"{self.iiter:6g} "
             + strx
-            + f"{costdata:10.3e}   {costdata + costreg:9.3e}  {xupdate:10.3e}"
+            + f"{float(costdata):10.3e}   {float(costdata + costreg):9.3e}  {float(xupdate):10.3e}"
         )
         print(msg)
 
@@ -1734,10 +1752,13 @@ class ISTA(Solver):
 
         # prepare decay (if not passed)
         if perc is None and decay is None:
+            decay_dtype = (
+                self.ncp.real(self.ncp.ones(1, dtype=y.dtype)).dtype
+                if deps.array_api_enabled
+                else get_real_dtype(self.Op.dtype)
+            )
             self.decay = (
-                1.0
-                if niter is None
-                else self.ncp.ones(niter, dtype=get_real_dtype(self.Op.dtype))
+                1.0 if niter is None else self.ncp.ones(niter, dtype=decay_dtype)
             )
 
         # step size
@@ -1769,13 +1790,12 @@ class ISTA(Solver):
         self.thresh = eps * self.alpha * 0.5
 
         # initialize model and cost function
+        op_dtype = y.dtype if deps.array_api_enabled else self.Op.dtype
         if x0 is None:
             if y.ndim == 1:
-                x = self.ncp.zeros(int(self.Op.shape[1]), dtype=self.Op.dtype)
+                x = self.ncp.zeros(int(self.Op.shape[1]), dtype=op_dtype)
             else:
-                x = self.ncp.zeros(
-                    (int(self.Op.shape[1]), y.shape[1]), dtype=self.Op.dtype
-                )
+                x = self.ncp.zeros((int(self.Op.shape[1]), y.shape[1]), dtype=op_dtype)
         else:
             if y.ndim != x0.ndim:
                 # error for wrong dimensions
@@ -1786,7 +1806,7 @@ class ISTA(Solver):
                 msg = "Operator and input vector have different shapes"
                 raise ValueError(msg)
             else:
-                x = x0.copy()
+                x = self.ncp.asarray(x0, copy=True)
 
         # initialize other internal variabled
         if self.preallocate:
@@ -1837,7 +1857,7 @@ class ISTA(Solver):
         if self.preallocate:
             self.xold[:] = x[:]
         else:
-            xold = x.copy()
+            xold = self.ncp.asarray(x, copy=True)
 
         # compute residual
         if not self.preallocate:
@@ -1846,7 +1866,9 @@ class ISTA(Solver):
             self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
 
         if self.monitorres:
-            self.normres = np.linalg.norm(self.res if self.preallocate else res)
+            self.normres = self.ncp.linalg.vector_norm(
+                self.res if self.preallocate else res
+            )
             if self.normres > self.normresold:
                 msg = (
                     f"ISTA stopped at iteration {self.iiter} due to "
@@ -1912,18 +1934,21 @@ class ISTA(Solver):
 
         # compute model update norm
         if not self.preallocate:
-            xupdate = np.linalg.norm(x - xold)
+            xupdate = self.ncp.linalg.vector_norm(x - xold)
         else:
             self.ncp.subtract(
                 x,
                 self.xold,
                 out=self.xold,
             )
-            xupdate = np.linalg.norm(self.xold)
+            xupdate = self.ncp.linalg.vector_norm(self.xold)
 
         # compute cost functions
-        costdata = 0.5 * np.linalg.norm(self.res if self.preallocate else res) ** 2
-        costreg = self.eps * np.linalg.norm(x, ord=1)
+        costdata = (
+            0.5
+            * self.ncp.linalg.vector_norm(self.res if self.preallocate else res) ** 2
+        )
+        costreg = self.eps * self.ncp.linalg.vector_norm(x, ord=1)
         self.cost.append(float(costdata + costreg))
 
         self.iiter += 1
@@ -2100,6 +2125,11 @@ class ISTA(Solver):
         return x, self.iiter, self.cost
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="eager Python control flow; pass alpha explicitly on generic backends",
+)
 class FISTA(ISTA):
     r"""Fast Iterative Shrinkage-Thresholding Algorithm (FISTA).
 
@@ -2248,7 +2278,9 @@ class FISTA(ISTA):
 
         return memuse
 
-    def step(self, x: NDArray, z: NDArray, show: bool = False) -> NDArray:
+    def step(
+        self, x: NDArray, z: NDArray, show: bool = False
+    ) -> tuple[NDArray, NDArray, float]:
         r"""Run one step of solver
 
         Parameters
@@ -2274,7 +2306,7 @@ class FISTA(ISTA):
         if self.preallocate:
             self.xold[:] = x[:]
         else:
-            xold = x.copy()
+            xold = self.ncp.asarray(x, copy=True)
 
         # compute residual
         if not self.preallocate:
@@ -2283,7 +2315,9 @@ class FISTA(ISTA):
             self.ncp.subtract(self.y, self.Opmatvec(z), out=self.res)
 
         if self.monitorres:
-            self.normres = np.linalg.norm(self.res if self.preallocate else res)
+            self.normres = self.ncp.linalg.vector_norm(
+                self.res if self.preallocate else res
+            )
             if self.normres > self.normresold:
                 msg = (
                     f"FISTA stopped at iteration {self.iiter} due to "
@@ -2361,15 +2395,15 @@ class FISTA(ISTA):
 
         # check model update
         if not self.preallocate:
-            xupdate = np.linalg.norm(x - xold)
+            xupdate = self.ncp.linalg.vector_norm(x - xold)
         else:
             # note that x - xold has been already computed as part of the
             # intermediate calculation of x in model update step
-            xupdate = np.linalg.norm(self.xold)
+            xupdate = self.ncp.linalg.vector_norm(self.xold)
 
         # cost functions
-        costdata = 0.5 * np.linalg.norm(self.y - self.Op @ x) ** 2
-        costreg = self.eps * np.linalg.norm(x, ord=1)
+        costdata = 0.5 * self.ncp.linalg.vector_norm(self.y - self.Op @ x) ** 2
+        costreg = self.eps * self.ncp.linalg.vector_norm(x, ord=1)
         self.cost.append(float(costdata + costreg))
 
         self.iiter += 1
@@ -2406,7 +2440,7 @@ class FISTA(ISTA):
             Estimated model of size :math:`[M \times 1]`
 
         """
-        z = x.copy()
+        z = self.ncp.asarray(x, copy=True)
         xupdate = np.inf
         niter = self.niter if niter is None else niter
         if niter is None:

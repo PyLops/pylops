@@ -184,6 +184,35 @@ xpt.assert_close(VS.H @ y_vs, D.H @ y_vs[:4] + y_vs[4:], xp=xp)
 for op_cls in (BlockDiag, HStack, VStack):
     assert op_cls.__xp_capabilities__["np_only"] is False
 
+# Sparsity solvers: ISTA and FISTA (real + complex, soft/hard/half)
+from pylops.optimization.cls_sparsity import FISTA, ISTA
+
+x_sp = xp.asarray([0.0, 2.0, 0.0, -3.0], dtype=xp.float64)
+I_sp = Identity(4, dtype=np.float64)
+y_sp = I_sp @ x_sp
+for threshkind in ("soft", "hard", "half"):
+    x_ista = ISTA(I_sp).solve(
+        y=y_sp, niter=50, eps=0.05, alpha=0.5, threshkind=threshkind, show=True
+    )[0]
+    xpt.assert_close(x_ista, x_sp, atol=0.1, xp=xp)
+
+x_fista = FISTA(I_sp).solve(
+    y=y_sp, niter=50, eps=0.05, alpha=0.5, threshkind="soft", show=True
+)[0]
+xpt.assert_close(x_fista, x_sp, atol=0.1, xp=xp)
+
+# Complex ISTA / FISTA
+I_spc = Identity(2, dtype=np.complex128)
+x_istac = ISTA(I_spc).solve(
+    y=xc, niter=30, eps=0.01, alpha=0.5, threshkind="soft", show=False
+)[0]
+xpt.assert_close(x_istac, xc, atol=0.05, xp=xp)
+
+for sp_cls in (ISTA, FISTA):
+    assert sp_cls.__xp_capabilities__["np_only"] is False
+    assert sp_cls.__xp_capabilities__["jax_jit"] is False
+    assert sp_cls.__xp_capabilities__["allow_dask_compute"] is False
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False
