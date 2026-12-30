@@ -34,6 +34,7 @@ __all__ = [
     "get_real_dtype",
     "to_cupy",
     "to_numpy",
+    "to_numpy_dtype",
     "to_cupy_conditional",
     "to_numpy_conditional",
     "inplace_set",
@@ -49,7 +50,15 @@ from typing import Any, TypeVar
 
 import numpy as np
 import scipy.fft as sp_fft
-from array_api_compat import array_namespace as _compat_array_namespace
+from array_api_compat import (
+    array_namespace as _compat_array_namespace,
+)
+from array_api_compat import (
+    is_cupy_namespace,
+    is_jax_namespace,
+    is_numpy_namespace,
+    is_torch_namespace,
+)
 from array_api_extra import at as _xpx_at
 from scipy.linalg import block_diag, eigvals, lstsq, toeplitz
 from scipy.ndimage import gaussian_filter
@@ -145,11 +154,11 @@ def get_module_name(mod: ModuleType) -> str:
         parameter will be used to choose how to create the random vectors.
 
     """
-    if mod == np:
+    if is_numpy_namespace(mod):
         backend = "numpy"
-    elif deps.cupy_enabled and mod == cp:
+    elif deps.cupy_enabled and is_cupy_namespace(mod):
         backend = "cupy"
-    elif deps.jax_enabled and mod == jnp:
+    elif deps.jax_enabled and is_jax_namespace(mod):
         backend = "jax"
     else:
         msg = f"The provided module must be numpy, cupy, or jax, got {mod}"
@@ -773,6 +782,14 @@ def to_cupy(x: ArrayLike) -> ArrayLike:
     return x
 
 
+def to_numpy_dtype(dtype: Any) -> np.dtype[Any]:
+    """Convert a NumPy or Array API backend dtype to a :class:`numpy.dtype`."""
+    try:
+        return np.dtype(dtype)
+    except TypeError:
+        return np.dtype(str(dtype).split(".")[-1])
+
+
 def to_numpy(x: ArrayLike) -> NDArray:
     """Convert x to numpy array
 
@@ -863,7 +880,8 @@ def inplace_set(
 ) -> Any:
     """Perform inplace set based on input
 
-    When ``PYLOPS_ARRAY_API=1``, delegates to ``array_api_extra.at``.
+    Delegates to ``array_api_extra.at`` across NumPy, CuPy, JAX, PyTorch,
+    and other Array API compatible backends.
 
     Parameters
     ----------
@@ -892,7 +910,9 @@ def inplace_add(
     """Perform inplace add based on input
 
     Delegates to ``array_api_extra.at`` across NumPy, CuPy, JAX, PyTorch,
-    and other Array API compatible backends.
+    and other Array API compatible backends. When ``accumulate=True``,
+    uses backend-specific unbuffered scatter-add so repeated indices are
+    accumulated rather than overwritten.
 
     Parameters
     ----------
@@ -903,8 +923,8 @@ def inplace_add(
     idx : :obj:`list` or slice/tuple
         Indices to sum at
     accumulate : :obj:`bool`, optional
-        Kept for backwards compatibility; ``array_api_extra.at.add`` handles
-        repeated indices safely on all backends.
+        Whether to accumulate values at repeated indices (``True``) or not
+        (``False``). Defaults to ``False``.
 
     Returns
     -------
@@ -912,11 +932,18 @@ def inplace_add(
         Output array
 
     """
-    if accumulate and not deps.array_api_enabled:
-        ncp = get_array_module(y)
-        if not (deps.jax_enabled and isinstance(y, jnp.ndarray)):
-            ncp.add.at(y, idx, x)
+    if accumulate:
+        if isinstance(y, np.ndarray):
+            np.add.at(y, idx, x)
             return y
+        if deps.cupy_enabled and isinstance(y, cp.ndarray):
+            cp.add.at(y, idx, x)
+            return y
+        xp = array_namespace(y)
+        if is_torch_namespace(xp):
+            idx_tuple = idx if isinstance(idx, tuple) else (idx,)
+            y_any: Any = y
+            return y_any.index_put_(idx_tuple, x, accumulate=True)
     return _xpx_at(y)[idx].add(x)
 
 

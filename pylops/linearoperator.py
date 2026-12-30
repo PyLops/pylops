@@ -1687,9 +1687,6 @@ class _ScaledLinearOperator(LinearOperator):
         alpha = self.args[1].conjugate()
         return alpha * self.args[0]._rmatmat(x, pool=pool)
 
-    def _rmatmat(self, x: NDArray, pool: Tpool | None = None) -> NDArray:
-        return np.conj(self.args[1]) * self.args[0]._rmatmat(x, pool=pool)
-
     def _adjoint(self) -> LinearOperator:
         A, alpha = self.args
         return A.H * np.conj(alpha)
