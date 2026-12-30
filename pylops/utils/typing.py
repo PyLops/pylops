@@ -14,7 +14,7 @@ __all__ = [
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from multiprocessing.pool import Pool
-from typing import Any, Literal, Protocol, TypeAlias
+from typing import Any, Literal, Protocol, TypeAlias, TypeVar
 
 import numpy as np
 import numpy.typing as npt
@@ -39,6 +39,9 @@ class ArrayProtocol(Protocol):
 
     @property
     def T(self) -> "ArrayProtocol": ...
+
+
+_ArrayT = TypeVar("_ArrayT", bound=ArrayProtocol)
 
 
 class ArrayNamespace(Protocol):
@@ -68,7 +71,7 @@ class ArrayNamespace(Protocol):
         self, x: ArrayProtocol, /, *, dtype: Any = None, device: Any = None
     ) -> ArrayProtocol: ...
 
-    def reshape(self, x: ArrayProtocol, /, shape: tuple[int, ...]) -> ArrayProtocol: ...
+    def reshape(self, x: _ArrayT, /, shape: tuple[int, ...]) -> _ArrayT: ...
 
     def permute_dims(
         self, x: ArrayProtocol, /, axes: tuple[int, ...]
@@ -80,7 +83,7 @@ class ArrayNamespace(Protocol):
 
     def conj(self, x: ArrayProtocol, /) -> ArrayProtocol: ...
 
-    def real(self, x: ArrayProtocol, /) -> ArrayProtocol: ...
+    def real(self, x: _ArrayT, /) -> _ArrayT: ...
 
     def imag(self, x: ArrayProtocol, /) -> ArrayProtocol: ...
 

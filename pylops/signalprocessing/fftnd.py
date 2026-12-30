@@ -89,16 +89,14 @@ class _FFTND_numpy(_BaseFFTND):
     def _get_fft_module(x: NDArray):
         return get_array_module(x).fft
 
-    @reshaped
-    def _matvec(self, x: NDArray) -> ArrayProtocol:
-        xp = array_namespace(x)
-        fft_mod = self._get_fft_module(x)
-        axes = tuple(int(a) for a in self.axes)
-        nffts = tuple(int(n) for n in self.nffts)
-        if self._ifftshift_before_axes:
-            x = fft_mod.ifftshift(x, axes=self._ifftshift_before_axes)
-        if not self.clinear:
-            x = xp.real(x)
+    def _apply_forward_transform(
+        self,
+        x: NDArray,
+        xp,
+        fft_mod,
+        axes: tuple[int, ...],
+        nffts: tuple[int, ...],
+    ) -> ArrayProtocol:
         if self.real:
             y = xp.asarray(
                 fft_mod.rfftn(
@@ -112,22 +110,55 @@ class _FFTND_numpy(_BaseFFTND):
             # Apply scaling to obtain a correct adjoint for this operator
             y = _swapaxes(xp, y, -1, axes[-1])
             y = inplace_multiply(math.sqrt(2), y, self.slice)
-            y = _swapaxes(xp, y, axes[-1], -1)
-        else:
-            x_fft = _ensure_complex(xp, x) if deps.array_api_enabled else x
-            y = xp.asarray(
-                fft_mod.fftn(
-                    x_fft,
-                    s=nffts,
-                    axes=axes,
-                    **self._norm_kwargs,
-                    **self._kwargs_fft,
-                )
+            return _swapaxes(xp, y, axes[-1], -1)
+        x_fft = _ensure_complex(xp, x) if deps.array_api_enabled else x
+        return xp.asarray(
+            fft_mod.fftn(
+                x_fft,
+                s=nffts,
+                axes=axes,
+                **self._norm_kwargs,
+                **self._kwargs_fft,
             )
+        )
+
+    def _fit_ifft_length(
+        self,
+        xp,
+        y: ArrayProtocol,
+        axes: tuple[int, ...],
+        nffts: tuple[int, ...],
+    ) -> ArrayProtocol:
+        for ax, nfft in zip(axes, nffts, strict=True):
+            if nfft > self.dims[ax]:
+                y = xp.take(y, xp.arange(int(self.dims[ax])), axis=ax)
+        if self.doifftpad:
+            y = (
+                xpx.pad(y, self.ifftpad)
+                if deps.array_api_enabled
+                else np.pad(y, self.ifftpad)
+            )
+        return y
+
+    def _cast_array(self, xp, y: ArrayProtocol, dtype) -> ArrayProtocol:
+        if self._cast_output and not deps.array_api_enabled:
+            return xp.astype(y, dtype)
+        return y
+
+    @reshaped
+    def _matvec(self, x: NDArray) -> ArrayProtocol:
+        xp = array_namespace(x)
+        fft_mod = self._get_fft_module(x)
+        axes = tuple(map(int, self.axes))
+        nffts = tuple(map(int, self.nffts))
+        if self._ifftshift_before_axes:
+            x = fft_mod.ifftshift(x, axes=self._ifftshift_before_axes)
+        if not self.clinear:
+            x = xp.real(x)
+        y = self._apply_forward_transform(x, xp, fft_mod, axes, nffts)
         if self.norm is _FFTNorms.ONE_OVER_N:
             y = xp.multiply(y, self._scale)
-        if self._cast_output and not deps.array_api_enabled:
-            y = xp.astype(y, self.cdtype)
+        y = self._cast_array(xp, y, self.cdtype)
         if self._fftshift_after_axes:
             y = xp.asarray(fft_mod.fftshift(y, axes=self._fftshift_after_axes))
         return y
@@ -136,8 +167,8 @@ class _FFTND_numpy(_BaseFFTND):
     def _rmatvec(self, x: NDArray) -> ArrayProtocol:
         xp = array_namespace(x)
         fft_mod = self._get_fft_module(x)
-        axes = tuple(int(a) for a in self.axes)
-        nffts = tuple(int(n) for n in self.nffts)
+        axes = tuple(map(int, self.axes))
+        nffts = tuple(map(int, self.nffts))
         if self._fftshift_after_axes:
             x = fft_mod.ifftshift(x, axes=self._fftshift_after_axes)
         if self.real:
@@ -167,19 +198,10 @@ class _FFTND_numpy(_BaseFFTND):
             )
         if self.norm is _FFTNorms.NONE:
             y = xp.multiply(y, self._scale)
-        for ax, nfft in zip(axes, nffts, strict=True):
-            if nfft > self.dims[ax]:
-                y = xp.take(y, xp.arange(int(self.dims[ax])), axis=ax)
-        if self.doifftpad:
-            y = (
-                xpx.pad(y, self.ifftpad)
-                if deps.array_api_enabled
-                else np.pad(y, self.ifftpad)
-            )
+        y = self._fit_ifft_length(xp, y, axes, nffts)
         if not self.clinear:
             y = xp.real(y)
-        if self._cast_output and not deps.array_api_enabled:
-            y = xp.astype(y, self.rdtype)
+        y = self._cast_array(xp, y, self.rdtype)
         if self._ifftshift_before_axes:
             y = xp.asarray(fft_mod.fftshift(y, axes=self._ifftshift_before_axes))
         return y

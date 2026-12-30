@@ -145,16 +145,15 @@ class Fredholm1(LinearOperator):
             y = inplace_set(xp.matmul(self.G[isl], x[isl]), y, isl)
         return y
 
-    @reshaped
-    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
-        xp = array_namespace(x)
-        if self.usematmul:
-            if hasattr(self, "GT"):
-                y = xp.matmul(self.GT, x)
-            else:
-                xh = xp.conj(xp.permute_dims(x, (0, 2, 1)))
-                y = xp.conj(xp.permute_dims(xp.matmul(xh, self.G), (0, 2, 1)))
-            return xp.reshape(y, (-1,))
+    def _rmatvec_matmul(self, xp, x: NDArray) -> ArrayProtocol:
+        if hasattr(self, "GT"):
+            y = xp.matmul(self.GT, x)
+        else:
+            xh = xp.conj(xp.permute_dims(x, (0, 2, 1)))
+            y = xp.conj(xp.permute_dims(xp.matmul(xh, self.G), (0, 2, 1)))
+        return xp.reshape(y, (-1,))
+
+    def _rmatvec_loop(self, xp, x: NDArray) -> ArrayProtocol:
         ncp = get_array_module(x)
         x_s = xp.reshape(x, (self.nsl, self.nx)) if self.nz == 1 else x
         dtype = x.dtype if deps.array_api_enabled else self.dtype
@@ -171,3 +170,10 @@ class Fredholm1(LinearOperator):
                     xp.conj(xp.matmul(xp.conj(x_s[isl].T), self.G[isl]).T), y, isl
                 )
         return xp.reshape(y, (-1,))
+
+    @reshaped
+    def _rmatvec(self, x: NDArray) -> ArrayProtocol:
+        xp = array_namespace(x)
+        if self.usematmul:
+            return self._rmatvec_matmul(xp, x)
+        return self._rmatvec_loop(xp, x)

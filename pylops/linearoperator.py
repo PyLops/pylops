@@ -44,6 +44,7 @@ from pylops.utils.backend import (
 from pylops.utils.decorators import count
 from pylops.utils.estimators import trace_hutchinson, trace_hutchpp, trace_nahutchpp
 from pylops.utils.typing import (
+    ArrayNamespace,
     ArrayProtocol,
     DTypeLike,
     InputDimsLike,
@@ -802,6 +803,84 @@ class LinearOperator(_LinearOperator):
         Y = self._rmatmat(X, pool=pool)
         return Y
 
+    def _dot_operator(self, x: LinearOperator | spLinearOperator) -> LinearOperator:
+        # cast x to pylops linear operator if not already (this is done
+        # to allow mixing pylops and scipy operators)
+        Opx = aslinearoperator(x)
+        Op = _ProductLinearOperator(self, Opx)
+        self._copy_attributes(Op, exclude=["dims", "explicit", "forceflat", "name"])
+        Op.clinear = Op.clinear and Opx.clinear
+        Op.explicit = False
+        if self.forceflat is None:
+            Op.forceflat = Opx.forceflat
+        elif Opx.forceflat is None or self.forceflat == Opx.forceflat:
+            Op.forceflat = self.forceflat
+        else:
+            msg = f"Operators have conflicting forceflat: {Op.forceflat} != {Opx.forceflat}"
+            raise ValueError(msg)
+        Op.dims = Opx.dims
+        return Op
+
+    def _dot_scalar(self, x: float | complex) -> LinearOperator:
+        Op = _ScaledLinearOperator(self, x)
+        self._copy_attributes(Op, exclude=["explicit", "name"])
+        Op.explicit = False
+        return Op
+
+    def _validate_dot_array_ndim(self, x: NDArray) -> None:
+        if get_ndarray_multiplication():
+            return
+        if x.ndim > 2 or (x.ndim == 2 and x.shape[0] != self.shape[1]):
+            msg = (
+                "Operator can only be applied to 1d or 2d arrays. "
+                "Enable ndarray multiplication with pylops.set_ndarray_multiplication(True)."
+            )
+            raise ValueError(msg)
+
+    def _apply_dot_array(
+        self, xp: ArrayNamespace, x: NDArray, out_shape: tuple[int, ...] | None
+    ) -> NDArray:
+        if x.ndim == 1:
+            y = self.matvec(x)
+        elif x.ndim == 2:
+            y = self.matmat(x)
+        else:
+            msg = (
+                "Wrong shape.\nFor vector multiplication, expects either a 1d "
+                "array or an ndarray of size `dims`, when both `dims` and `dimsd` "
+                "are available.\nFor matrix multiplication, expects either a "
+                f"2d array with its first dimension equal to {self.shape[1]} or "
+                "an ndarray with `dims` in its first dimensions (and the number "
+                "of columns in the last one), when both `dims` and `dimsd` are "
+                "available.\n"
+                f"Instead, received an array of shape {x.shape}."
+            )
+            raise ValueError(msg)
+        if (
+            out_shape is not None
+            and not self.forceflat
+            and get_ndarray_multiplication()
+        ):
+            return xp.reshape(y, out_shape)
+        return y
+
+    def _dot_array(self, x: NDArray) -> NDArray:
+        self._validate_dot_array_ndim(x)
+        is_dims_shaped = x.shape == self.dims
+        is_dims_shaped_matrix = x.ndim > 1 and x.shape[:-1] == self.dims
+        xp = array_namespace(x)
+        if is_dims_shaped:
+            # (dims1, ..., dimsK) => (dims1 * ... * dimsK,) == self.shape
+            x = xp.reshape(x, (-1,))
+            out_shape: tuple[int, ...] | None = self.dimsd
+        elif is_dims_shaped_matrix and not self.forceflat:
+            # (dims1, ..., dimsK, P) => (dims1 * ... * dimsK, P)
+            x = xp.reshape(x, (-1, x.shape[-1]))
+            out_shape = (*self.dimsd, -1)
+        else:
+            out_shape = None
+        return self._apply_dot_array(xp, x, out_shape)
+
     @overload
     def dot(self, x: float | complex | LinearOperator) -> LinearOperator: ...
     @overload
@@ -847,83 +926,10 @@ class LinearOperator(_LinearOperator):
 
         """
         if isinstance(x, (LinearOperator, spLinearOperator)):
-            # cast x to pylops linear operator if not already (this is done
-            # to allow mixing pylops and scipy operators)
-            Opx = aslinearoperator(x)
-            Op = _ProductLinearOperator(self, Opx)
-            self._copy_attributes(Op, exclude=["dims", "explicit", "forceflat", "name"])
-            Op.clinear = Op.clinear and Opx.clinear
-            Op.explicit = False
-            if self.forceflat is None and Opx.forceflat is None:
-                Op.forceflat = None
-            elif self.forceflat is not None and Opx.forceflat is not None:
-                # Define forceflat only if differing, otherwise raise error
-                if self.forceflat != Opx.forceflat:
-                    msg = f"Operators have conflicting forceflat: {Op.forceflat} != {Opx.forceflat}"
-                    raise ValueError(msg)
-                Op.forceflat = self.forceflat
-            else:  # Only one of them is None
-                Op.forceflat = (
-                    self.forceflat if self.forceflat is not None else Opx.forceflat
-                )
-            Op.dims = Opx.dims
-            return Op
-        elif np.isscalar(x):
-            Op = _ScaledLinearOperator(self, x)
-            self._copy_attributes(
-                Op,
-                exclude=["explicit", "name"],
-            )
-            Op.explicit = False
-            return Op
-        else:
-            if not get_ndarray_multiplication() and (
-                x.ndim > 2 or (x.ndim == 2 and x.shape[0] != self.shape[1])
-            ):
-                msg = (
-                    "Operator can only be applied to 1d or 2d arrays. "
-                    "Enable ndarray multiplication with pylops.set_ndarray_multiplication(True)."
-                )
-                raise ValueError(msg)
-            is_dims_shaped = x.shape == self.dims
-            is_dims_shaped_matrix = len(x.shape) > 1 and x.shape[:-1] == self.dims
-            xp = array_namespace(x)
-            if is_dims_shaped:
-                # (dims1, ..., dimsK) => (dims1 * ... * dimsK,) == self.shape
-                x = xp.reshape(x, (-1,))
-            if is_dims_shaped_matrix and not self.forceflat:
-                # (dims1, ..., dimsK, P) => (dims1 * ... * dimsK, P)
-                x = xp.reshape(x, (-1, x.shape[-1]))
-            if x.ndim == 1:
-                y = self.matvec(x)
-                if (
-                    is_dims_shaped
-                    and not self.forceflat
-                    and get_ndarray_multiplication()
-                ):
-                    y = xp.reshape(y, self.dimsd)
-                return y
-            elif x.ndim == 2:
-                y = self.matmat(x)
-                if (
-                    is_dims_shaped_matrix
-                    and not self.forceflat
-                    and get_ndarray_multiplication()
-                ):
-                    y = xp.reshape(y, (*self.dimsd, -1))
-                return y
-            else:
-                msg = (
-                    "Wrong shape.\nFor vector multiplication, expects either a 1d "
-                    "array or an ndarray of size `dims`, when both `dims` and `dimsd` "
-                    "are available.\nFor matrix multiplication, expects either a "
-                    f"2d array with its first dimension equal to {self.shape[1]} or "
-                    "an ndarray with `dims` in its first dimensions (and the number "
-                    "of columns in the last one), when both `dims` and `dimsd` are "
-                    "available.\n"
-                    f"Instead, received an array of shape {x.shape}."
-                )
-                raise ValueError(msg)
+            return self._dot_operator(x)
+        if np.isscalar(x):
+            return self._dot_scalar(x)
+        return self._dot_array(x)
 
     @xp_capabilities(
         np_only=True,
