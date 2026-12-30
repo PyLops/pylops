@@ -1,12 +1,14 @@
 __all__ = ["MemoizeOperator"]
 
 
-import numpy as np
+from array_api_extra import isclose as _xpx_isclose
 
 from pylops import LinearOperator
-from pylops.utils.typing import NDArray
+from pylops.utils.backend import array_namespace, xp_capabilities
+from pylops.utils.typing import ArrayProtocol
 
 
+@xp_capabilities()
 class MemoizeOperator(LinearOperator):
     r"""Memoize Operator.
 
@@ -42,27 +44,29 @@ class MemoizeOperator(LinearOperator):
         super().__init__(Op=Op)
 
         self.max_neval = max_neval
-        self.store: list[tuple[NDArray, NDArray]] = []  # Store a list of (x, y)
+        self.store: list[tuple[ArrayProtocol, ArrayProtocol]] = []  # Store (x, y)
         self.neval = 0  # Number of evaluations of the operator
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        xp = array_namespace(x)
         for xstored, ystored in self.store:
-            if np.allclose(xstored, x):
+            if bool(xp.all(_xpx_isclose(xstored, x, xp=xp))):
                 return ystored
         if len(self.store) + 1 > self.max_neval:
             del self.store[0]  # Delete oldest
         y = self.Op._matvec(x)
         self.neval += 1
-        self.store.append((x.copy(), y.copy()))
+        self.store.append((xp.asarray(x, copy=True), xp.asarray(y, copy=True)))
         return y
 
-    def _rmatvec(self, y: NDArray) -> NDArray:
+    def _rmatvec(self, y: ArrayProtocol) -> ArrayProtocol:
+        xp = array_namespace(y)
         for xstored, ystored in self.store:
-            if np.allclose(ystored, y):
+            if bool(xp.all(_xpx_isclose(ystored, y, xp=xp))):
                 return xstored
         if len(self.store) + 1 > self.max_neval:
             del self.store[0]  # Delete oldest
         x = self.Op._rmatvec(y)
         self.neval += 1
-        self.store.append((x.copy(), y.copy()))
+        self.store.append((xp.asarray(x, copy=True), xp.asarray(y, copy=True)))
         return x

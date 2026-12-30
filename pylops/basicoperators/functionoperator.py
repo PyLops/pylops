@@ -4,9 +4,11 @@ from collections.abc import Callable
 from numbers import Integral
 
 from pylops import LinearOperator
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.typing import NDArray, ShapeLike
 
 
+@xp_capabilities(reason="depends on user-provided callable f / fc")
 class FunctionOperator(LinearOperator):
     r"""Function Operator.
 

@@ -343,6 +343,36 @@ for op_cls in (
 ):
     assert op_cls.__xp_capabilities__["np_only"] is False
 
+# Final basicoperators: MemoizeOperator, FunctionOperator + capability tags
+from pylops.basicoperators import (
+    FunctionOperator,
+    MemoizeOperator,
+    Smoothing1D,
+    Smoothing2D,
+    SmoothingND,
+    Spread,
+    ToCupy,
+)
+
+Memo = MemoizeOperator(D, max_neval=4)
+y_m1 = Memo @ x
+y_m2 = Memo @ x
+xpt.assert_close(y_m1, y_m2, xp=xp)
+assert Memo.neval == 1
+xpt.assert_close(Memo.H @ y_m1, x, xp=xp)
+assert Memo.neval == 1
+
+Fop = FunctionOperator(lambda v: 2.0 * v, lambda v: 2.0 * v, 4, dtype=np.float64)
+xpt.assert_close(Fop @ x, 2.0 * x, xp=xp)
+xpt.assert_close(Fop.H @ x, 2.0 * x, xp=xp)
+
+assert MemoizeOperator.__xp_capabilities__["np_only"] is False
+assert FunctionOperator.__xp_capabilities__["np_only"] is False
+assert ToCupy.__xp_capabilities__["np_only"] is True
+assert Spread.__xp_capabilities__["np_only"] is True
+for sm_cls in (Smoothing1D, Smoothing2D, SmoothingND):
+    assert any(b == "array_api_strict" for b, _ in sm_cls.__xp_capabilities__["skip_backends"])
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False

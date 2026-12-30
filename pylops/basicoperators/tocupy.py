@@ -5,10 +5,11 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import to_cupy, to_numpy
+from pylops.utils.backend import to_cupy, to_numpy, xp_capabilities
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
+@xp_capabilities(np_only=True, reason="explicit NumPy <-> CuPy transfer operator")
 class ToCupy(LinearOperator):
     r"""Convert to CuPy.
 

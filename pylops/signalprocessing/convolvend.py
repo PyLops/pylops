@@ -12,11 +12,15 @@ from pylops.utils.backend import (
     get_correlate,
     get_normalize_axis_index,
     to_cupy_conditional,
+    xp_capabilities,
 )
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "uses scipy.signal / cupyx.scipy.signal"),),
+)
 class ConvolveND(LinearOperator):
     r"""ND convolution operator.
 
