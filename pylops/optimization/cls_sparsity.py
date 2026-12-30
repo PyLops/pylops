@@ -241,6 +241,11 @@ def _halfthreshold_percentile(x: NDArray, perc: float) -> NDArray:
     return _halfthreshold(x, (4.0 / 54 ** (1.0 / 3.0) * thresh) ** 1.5)
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="eager Python control flow; routes non-numpy backends through PyLops CGLS/CG",
+)
 class IRLS(Solver):
     r"""Iteratively reweighted least squares.
 
@@ -376,9 +381,10 @@ class IRLS(Solver):
         print(head1)
 
     def _print_step(self, x: NDArray) -> None:
-        strx = f"{x[0]:1.2e}   " if np.iscomplexobj(x) else f"{x[0]:11.4e}"
+        is_c = array_namespace(x).isdtype(x.dtype, "complex floating")
+        strx = f"{complex(x[0]):1.2e}   " if is_c else f"{float(x[0]):11.4e}"
         str1 = f"{self.iiter:6g}        " + strx
-        str2 = f"         {self.rnorm:10.3e}"
+        str2 = f"         {float(self.rnorm):10.3e}"
         print(str1 + str2)
 
     def memory_usage(
@@ -491,13 +497,15 @@ class IRLS(Solver):
             self._step = self._step_data
         elif self.kind == "model":
             self._step = self._step_model
-            self.Iop = Identity(y.size, dtype=y.dtype)
+            self.Iop = Identity(int(self.Op.shape[0]), dtype=self.Op.dtype)
         elif self.kind == "datamodel":
             self._step = self._step_data
             # augment Op and y
             self.Op = VStack([self.Op, epsI * Identity(self.Op.shape[1])])
             self.epsI = 0.0  # as epsI is added to the augmented system already
-            self.y = self.ncp.hstack([self.y, self.ncp.zeros(self.Op.shape[1])])
+            self.y = self.ncp.concat(
+                [self.y, self.ncp.zeros(self.Op.shape[1], dtype=self.y.dtype)]
+            )
         else:
             msg = f"`kind` must be model, data or datamodel, got {kind}"
             raise NotImplementedError(msg)
@@ -511,7 +519,7 @@ class IRLS(Solver):
 
         # create variables to track the residual norm and iterations
         self.cost = [
-            float(np.linalg.norm(self.y)),
+            float(self.ncp.linalg.vector_norm(self.y)),
         ]
         self.iiter = 0
 
@@ -547,7 +555,7 @@ class IRLS(Solver):
                     self.rw = 1.0 / self.ncp.maximum(self.ncp.abs(self.r), self.epsR)
                 else:
                     self.rw = 1.0 / (self.ncp.abs(self.r) + self.epsR)
-                self.rw = self.rw / self.rw.max()
+                self.rw = self.rw / self.ncp.max(self.rw)
             else:
                 if self.threshR:
                     self.ncp.divide(
@@ -559,7 +567,7 @@ class IRLS(Solver):
                     self.ncp.divide(
                         1.0, (self.ncp.abs(self.r) + self.epsR), out=self.rw
                     )
-                self.ncp.divide(self.rw, self.rw.max(), out=self.rw)
+                self.ncp.divide(self.rw, self.ncp.max(self.rw), out=self.rw)
 
             R = Diagonal(self.ncp.sqrt(self.rw))
             x = regularized_inversion(
@@ -596,7 +604,14 @@ class IRLS(Solver):
                     cgls(
                         self.Op @ self.Op.H + (self.epsI**2) * self.Iop,
                         self.y,
-                        self.ncp.zeros(int(self.Op.shape[0]), dtype=self.Op.dtype),
+                        self.ncp.zeros(
+                            int(self.Op.shape[0]),
+                            dtype=(
+                                self.y.dtype
+                                if deps.array_api_enabled
+                                else self.Op.dtype
+                            ),
+                        ),
                         **kwargs_solver,
                     )[0]
                 )
@@ -606,12 +621,15 @@ class IRLS(Solver):
                 self.rw = self.ncp.zeros_like(x)
             if not self.preallocate:
                 self.rw = self.ncp.abs(x)
-                self.rw = self.rw / self.rw.max()
+                self.rw = self.rw / self.ncp.max(self.rw)
             else:
                 self.ncp.abs(x, out=self.rw)
-                self.ncp.divide(self.rw, self.rw.max(), out=self.rw)
+                self.ncp.divide(self.rw, self.ncp.max(self.rw), out=self.rw)
 
-            R = Diagonal(self.rw, dtype=self.rw.dtype)
+            R = Diagonal(
+                self.rw,
+                dtype=self.Op.dtype if deps.array_api_enabled else self.rw.dtype,
+            )
             if engine == "scipy" and self.ncp == np:
                 x = R.matvec(
                     self.Op.rmatvec(
@@ -628,7 +646,14 @@ class IRLS(Solver):
                         cgls(
                             self.Op @ R @ self.Op.H + self.epsI**2 * self.Iop,
                             self.y,
-                            self.ncp.zeros(int(self.Op.shape[0]), dtype=self.Op.dtype),
+                            self.ncp.zeros(
+                                int(self.Op.shape[0]),
+                                dtype=(
+                                    self.y.dtype
+                                    if deps.array_api_enabled
+                                    else self.Op.dtype
+                                ),
+                            ),
                             **kwargs_solver,
                         )[0]
                     )
@@ -677,7 +702,7 @@ class IRLS(Solver):
             self.r: NDArray = self.y - self.Op.matvec(x)
         else:
             self.ncp.subtract(self.y, self.Op.matvec(x), out=self.r)
-        self.rnorm = self.ncp.linalg.norm(self.r)
+        self.rnorm = self.ncp.linalg.vector_norm(self.r)
 
         self.iiter += 1
         self.cost.append(float(self.rnorm))
@@ -730,12 +755,15 @@ class IRLS(Solver):
         """
         nouter = nouter if self.nouter is None else self.nouter
         if x is not None:
-            self.x0 = x.copy()
+            self.x0 = self.ncp.asarray(x, copy=True)
             self.y = self.y - self.Op.matvec(x)
 
         # choose xold to ensure tolerance test is passed initially
-        xold = x.copy() + np.inf
-        while self.iiter < nouter and self.ncp.linalg.norm(x - xold) >= self.tolIRLS:
+        xold = self.ncp.asarray(x, copy=True) + np.inf
+        while (
+            self.iiter < nouter
+            and self.ncp.linalg.vector_norm(x - xold) >= self.tolIRLS
+        ):
             showstep = (
                 True
                 if show
@@ -746,7 +774,7 @@ class IRLS(Solver):
                 )
                 else False
             )
-            xold = x.copy()
+            xold = self.ncp.asarray(x, copy=True)
             x = self.step(x, engine, showstep, **kwargs_solver)
             self.callback(x)
             # check if any callback has raised a stop flag
@@ -2759,6 +2787,11 @@ class SPGL1(Solver):
         return xinv, pinv, info
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="eager Python control flow; routes non-numpy backends through PyLops CGLS",
+)
 class SplitBregman(Solver):
     r"""Split Bregman for mixed L2-L1 norms.
 
@@ -2877,9 +2910,10 @@ class SplitBregman(Solver):
         print(head1)
 
     def _print_step(self, x: NDArray) -> None:
-        strx = f"{x[0]:1.2e}   " if np.iscomplexobj(x) else f"{x[0]:11.4e}      "
+        is_c = array_namespace(x).isdtype(x.dtype, "complex floating")
+        strx = f"{complex(x[0]):1.2e}   " if is_c else f"{float(x[0]):11.4e}      "
         str1 = f"{self.iiter:6g}    " + strx
-        str2 = f"{self.costdata:10.3e}        {self.costtot:9.3e}"
+        str2 = f"{float(self.costdata):10.3e}        {float(self.costtot):9.3e}"
         print(str1 + str2)
 
     def memory_usage(
@@ -3030,13 +3064,10 @@ class SplitBregman(Solver):
         self._setpreallocate(preallocate)
 
         # L1 regularizations
+        op_dtype = y.dtype if deps.array_api_enabled else self.Op.dtype
         self.nregsL1 = len(RegsL1)
-        self.b = [
-            self.ncp.zeros(RegL1.shape[0], dtype=self.Op.dtype) for RegL1 in RegsL1
-        ]
-        self.d = [
-            self.ncp.zeros(RegL1.shape[0], dtype=self.Op.dtype) for RegL1 in RegsL1
-        ]
+        self.b = [self.ncp.zeros(RegL1.shape[0], dtype=op_dtype) for RegL1 in RegsL1]
+        self.d = [self.ncp.zeros(RegL1.shape[0], dtype=op_dtype) for RegL1 in RegsL1]
 
         # L2 regularizations
         self.nregsL2 = 0 if RegsL2 is None else len(RegsL2)
@@ -3044,7 +3075,7 @@ class SplitBregman(Solver):
             self.Regs = RegsL2 + RegsL1
             if dataregsL2 is None:
                 self.dataregsL2 = [
-                    self.ncp.zeros(Reg.shape[0], dtype=self.Op.dtype) for Reg in RegsL2
+                    self.ncp.zeros(Reg.shape[0], dtype=op_dtype) for Reg in RegsL2
                 ]
         else:
             self.Regs = RegsL1
@@ -3062,14 +3093,14 @@ class SplitBregman(Solver):
             ]
 
         self.x0 = x0
-        x = self.ncp.zeros(self.Op.shape[1], dtype=self.Op.dtype) if x0 is None else x0
+        x = self.ncp.zeros(self.Op.shape[1], dtype=op_dtype) if x0 is None else x0
 
         # create variables to track the residual norm and iterations
         self.cost: list[float] = []
         self.iiter = 0
 
         if show:
-            self._print_setup(np.iscomplexobj(x))
+            self._print_setup(array_namespace(x).isdtype(x.dtype, "complex floating"))
         return x
 
     def step(
@@ -3147,31 +3178,34 @@ class SplitBregman(Solver):
 
         # Bregman update
         for ireg in range(self.nregsL1):
-            self.b[ireg] += self.tau * (self.RegsL1[ireg].matvec(x) - self.d[ireg])
+            self.b[ireg] = self.b[ireg] + self.tau * (
+                self.RegsL1[ireg].matvec(x) - self.d[ireg]
+            )
 
         # compute residual norms
         self.costdata = (
-            self.mu / 2.0 * self.ncp.linalg.norm(self.y - self.Op.matvec(x)) ** 2
+            self.mu / 2.0 * self.ncp.linalg.vector_norm(self.y - self.Op.matvec(x)) ** 2
         )
         self.costregL2 = (
             0
             if self.RegsL2 is None
             else [
-                epsRL2 * self.ncp.linalg.norm(dataregL2 - RegL2.matvec(x)) ** 2
+                epsRL2 * self.ncp.linalg.vector_norm(dataregL2 - RegL2.matvec(x)) ** 2
                 for epsRL2, RegL2, dataregL2 in zip(
                     self.epsRL2s, self.RegsL2, self.dataregsL2, strict=True
                 )
             ]
         )
         self.costregL1 = [
-            self.ncp.linalg.norm(RegL1.matvec(x), ord=1)
+            self.ncp.linalg.vector_norm(RegL1.matvec(x), ord=1)
             for _, RegL1 in zip(self.epsRL1s, self.RegsL1, strict=True)
         ]
-        self.costtot = (
-            self.costdata
-            + self.ncp.sum(self.ncp.array(self.costregL2))
-            + self.ncp.sum(self.ncp.array(self.costregL1))
+        reg_l2_sum = (
+            self.costregL2
+            if isinstance(self.costregL2, (int, float))
+            else sum(self.costregL2)
         )
+        self.costtot = self.costdata + reg_l2_sum + sum(self.costregL1)
 
         # update history parameters
         self.iiter += 1
@@ -3216,11 +3250,12 @@ class SplitBregman(Solver):
             Estimated model of size :math:`[M \times 1]`
 
         """
-        xold = x.copy() + 1.1 * self.tol
+        xold = self.ncp.asarray(x, copy=True) + 1.1 * self.tol
         while (
-            self.ncp.linalg.norm(x - xold) > self.tol and self.iiter < self.niter_outer
+            self.ncp.linalg.vector_norm(x - xold) > self.tol
+            and self.iiter < self.niter_outer
         ):
-            xold = x.copy()
+            xold = self.ncp.asarray(x, copy=True)
             showstep = (
                 True
                 if show

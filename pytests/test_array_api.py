@@ -402,6 +402,30 @@ for ls_cls in (NormalEquationsInversion, RegularizedInversion, PreconditionedInv
     assert ls_cls.__xp_capabilities__["jax_jit"] is False
     assert ls_cls.__xp_capabilities__["allow_dask_compute"] is False
 
+# IRLS and SplitBregman
+from pylops.optimization.cls_sparsity import IRLS, SplitBregman
+
+x_irls = IRLS(D).solve(
+    y=y_data, nouter=5, epsI=1e-6, kind="model", niter=10, tol=1e-10
+)[0]
+xpt.assert_close(x_irls, x_true, atol=1e-3, xp=xp)
+
+x_sb = SplitBregman(D).solve(
+    y=y_data,
+    RegsL1=[Identity(4, dtype=np.float64)],
+    niter_outer=5,
+    niter_inner=2,
+    mu=1.0,
+    epsRL1s=[1e-3],
+    niter=10,
+)[0]
+xpt.assert_close(x_sb, x_true, atol=1e-2, xp=xp)
+
+for sp_cls in (IRLS, SplitBregman):
+    assert sp_cls.__xp_capabilities__["np_only"] is False
+    assert sp_cls.__xp_capabilities__["jax_jit"] is False
+    assert sp_cls.__xp_capabilities__["allow_dask_compute"] is False
+
 # Capability metadata checks
 for op_cls in (Zero, Identity, MatrixMult, FirstDerivative, SecondDerivative):
     assert op_cls.__xp_capabilities__["np_only"] is False
