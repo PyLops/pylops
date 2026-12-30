@@ -191,9 +191,9 @@ class _FFT2D_scipy(_BaseFFTND):
         if self.norm is _FFTNorms.ORTHO:
             self._norm_kwargs["norm"] = "ortho"
         elif self.norm is _FFTNorms.NONE:
-            self._scale = np.sqrt(np.prod(self.nffts))
+            self._scale = np.prod(self.nffts)
         elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = np.sqrt(1.0 / np.prod(self.nffts))
+            self._scale = 1.0 / np.prod(self.nffts)
 
     @reshaped
     def _matvec(self, x):
@@ -238,8 +238,12 @@ class _FFT2D_scipy(_BaseFFTND):
             )
         if self.norm is _FFTNorms.NONE:
             y *= self._scale
-        y = np.take(y, range(self.dims[self.axes[0]]), axis=self.axes[0])
-        y = np.take(y, range(self.dims[self.axes[1]]), axis=self.axes[1])
+        if self.nffts[0] > self.dims[self.axes[0]]:
+            y = np.take(y, np.arange(self.dims[self.axes[0]]), axis=self.axes[0])
+        if self.nffts[1] > self.dims[self.axes[1]]:
+            y = np.take(y, np.arange(self.dims[self.axes[1]]), axis=self.axes[1])
+        if self.doifftpad:
+            y = np.pad(y, self.ifftpad)
         if not self.clinear:
             y = np.real(y)
         if self.ifftshift_before.any():
@@ -251,7 +255,7 @@ class _FFT2D_scipy(_BaseFFTND):
             # A scalar divisor scales the operator (see LinearOperator.div)
             return super().__truediv__(y)
         if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale / self._scale
+            return self._rmatvec(y) / self._scale
         return self._rmatvec(y)
 
 
@@ -300,9 +304,9 @@ class _FFT2D_mklfft(_BaseFFTND):
             self._norm_kwargs["norm"] = "ortho"
             self._scale = np.sqrt(1 / np.prod(np.sqrt(self.nffts)))
         elif self.norm is _FFTNorms.NONE:
-            self._scale = np.sqrt(np.prod(self.nffts))
+            self._scale = np.prod(self.nffts)
         elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = np.sqrt(1.0 / np.prod(self.nffts))
+            self._scale = 1.0 / np.prod(self.nffts)
 
     @reshaped
     def _matvec(self, x):
@@ -368,7 +372,7 @@ class _FFT2D_mklfft(_BaseFFTND):
             # A scalar divisor scales the operator (see LinearOperator.div)
             return super().__truediv__(y)
         if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale / self._scale
+            return self._rmatvec(y) / self._scale
         return self._rmatvec(y)
 
 
