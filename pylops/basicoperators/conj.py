@@ -66,9 +66,7 @@ class Conj(LinearOperator):
         )
 
     def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
-        res: ArrayProtocol = array_namespace(x).conj(x)
-        return res
+        return array_namespace(x).conj(x)
 
     def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
-        res: ArrayProtocol = array_namespace(x).conj(x)
-        return res
+        return array_namespace(x).conj(x)

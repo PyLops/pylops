@@ -8,7 +8,7 @@ from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import array_namespace, to_cupy_conditional, xp_capabilities
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
 @xp_capabilities()
@@ -78,7 +78,7 @@ class Diagonal(LinearOperator):
 
     def __init__(
         self,
-        diag: NDArray,
+        diag: ArrayProtocol,
         dims: int | InputDimsLike | None = None,
         axis: int = -1,
         dtype: DTypeLike = "float64",
@@ -87,8 +87,12 @@ class Diagonal(LinearOperator):
         self.diag = diag
         self.axis = axis
         origdims = dims
-        dims = self.diag.shape if dims is None else _value_or_sized_to_tuple(dims)
-        super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dims, name=name)
+        dims_t = (
+            tuple(int(d) for d in self.diag.shape if d is not None)
+            if dims is None
+            else _value_or_sized_to_tuple(dims)
+        )
+        super().__init__(dtype=np.dtype(dtype), dims=dims_t, dimsd=dims_t, name=name)
 
         xp = array_namespace(self.diag)
         self.complex = bool(xp.isdtype(self.diag.dtype, "complex floating"))
@@ -98,21 +102,18 @@ class Diagonal(LinearOperator):
             self.diag = xp.reshape(self.diag, tuple(diagdims))
 
     @reshaped
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
         if type(self.diag) is not type(x):
             self.diag = to_cupy_conditional(x, self.diag)
-        y = self.diag * x
-        return y
+        return array_namespace(self.diag, x).multiply(self.diag, x)
 
     @reshaped
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
         if type(self.diag) is not type(x):
             self.diag = to_cupy_conditional(x, self.diag)
-        diagadj = (
-            array_namespace(self.diag).conj(self.diag) if self.complex else self.diag
-        )
-        y = diagadj * x
-        return y
+        xp = array_namespace(self.diag, x)
+        diagadj = xp.conj(self.diag) if self.complex else self.diag
+        return xp.multiply(diagadj, x)
 
     def matrix(self) -> ArrayProtocol:
         """Return diagonal matrix as dense :obj:`numpy.ndarray`

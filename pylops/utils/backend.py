@@ -43,7 +43,7 @@ from typing import Any, TypeVar
 
 import numpy as np
 import scipy.fft as sp_fft
-from array_api_compat import array_namespace
+from array_api_compat import array_namespace as _compat_array_namespace
 from array_api_extra import at as _xpx_at
 from scipy.linalg import block_diag, lstsq, toeplitz
 from scipy.ndimage import gaussian_filter
@@ -53,6 +53,7 @@ from scipy.sparse import csc_matrix, csr_matrix, dia_matrix, eye
 from pylops.utils import deps
 from pylops.utils.typing import (
     ArrayLike,
+    ArrayNamespace,
     ArrayProtocol,
     DTypeLike,
     NDArray,
@@ -146,7 +147,13 @@ def get_module_name(mod: ModuleType) -> str:
     return backend
 
 
-def array_swapaxes(x: ArrayProtocol, axis1: int, axis2: int) -> Any:
+def array_namespace(*xs: ArrayProtocol) -> ArrayNamespace:
+    """Return the typed Array API namespace for the provided arrays."""
+    ns: ArrayNamespace = _compat_array_namespace(*xs)
+    return ns
+
+
+def array_swapaxes(x: ArrayProtocol, axis1: int, axis2: int) -> ArrayProtocol:
     """Swap two axes of ``x`` using ``permute_dims``."""
     xp = array_namespace(x)
     axes = list(range(x.ndim))

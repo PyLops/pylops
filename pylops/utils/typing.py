@@ -3,6 +3,7 @@ __all__ = [
     "NDArray",
     "ArrayLike",
     "ArrayProtocol",
+    "ArrayNamespace",
     "InputDimsLike",
     "SamplingLike",
     "ShapeLike",
@@ -38,6 +39,98 @@ class ArrayProtocol(Protocol):
 
     @property
     def ndim(self) -> int: ...
+
+    @property
+    def T(self) -> "ArrayProtocol": ...
+
+
+class ArrayNamespace(Protocol):
+    """Minimal structural protocol for an Array API module namespace."""
+
+    def asarray(
+        self, obj: Any, /, *, dtype: Any = None, copy: bool | None = None
+    ) -> ArrayProtocol: ...
+
+    def zeros(
+        self, shape: int | tuple[int, ...], /, *, dtype: Any = None, device: Any = None
+    ) -> ArrayProtocol: ...
+
+    def zeros_like(
+        self, x: ArrayProtocol, /, *, dtype: Any = None, device: Any = None
+    ) -> ArrayProtocol: ...
+
+    def ones(
+        self, shape: int | tuple[int, ...], /, *, dtype: Any = None, device: Any = None
+    ) -> ArrayProtocol: ...
+
+    def ones_like(
+        self, x: ArrayProtocol, /, *, dtype: Any = None, device: Any = None
+    ) -> ArrayProtocol: ...
+
+    def reshape(self, x: ArrayProtocol, /, shape: tuple[int, ...]) -> ArrayProtocol: ...
+
+    def permute_dims(
+        self, x: ArrayProtocol, /, axes: tuple[int, ...]
+    ) -> ArrayProtocol: ...
+
+    def flip(
+        self, x: ArrayProtocol, /, *, axis: int | tuple[int, ...] | None = None
+    ) -> ArrayProtocol: ...
+
+    def conj(self, x: ArrayProtocol, /) -> ArrayProtocol: ...
+
+    def real(self, x: ArrayProtocol, /) -> ArrayProtocol: ...
+
+    def imag(self, x: ArrayProtocol, /) -> ArrayProtocol: ...
+
+    def sum(
+        self,
+        x: ArrayProtocol,
+        /,
+        *,
+        axis: int | tuple[int, ...] | None = None,
+        dtype: Any = None,
+        keepdims: bool = False,
+    ) -> ArrayProtocol: ...
+
+    def stack(
+        self, arrays: Sequence[ArrayProtocol], /, *, axis: int = 0
+    ) -> ArrayProtocol: ...
+
+    def cumulative_sum(
+        self,
+        x: ArrayProtocol,
+        /,
+        *,
+        axis: int | None = None,
+        dtype: Any = None,
+        include_initial: bool = False,
+    ) -> ArrayProtocol: ...
+
+    def isdtype(self, dtype: Any, kind: str | tuple[str, ...]) -> bool: ...
+
+    def multiply(self, x1: Any, x2: Any, /) -> ArrayProtocol: ...
+
+    def subtract(self, x1: Any, x2: Any, /) -> ArrayProtocol: ...
+
+    def divide(self, x1: Any, x2: Any, /) -> ArrayProtocol: ...
+
+    def take(
+        self, x: ArrayProtocol, indices: ArrayProtocol, /, *, axis: int | None = None
+    ) -> ArrayProtocol: ...
+
+    def arange(
+        self,
+        start: int | float,
+        /,
+        stop: int | float | None = None,
+        step: int | float = 1,
+        *,
+        dtype: Any = None,
+        device: Any = None,
+    ) -> ArrayProtocol: ...
+
+    def __getattr__(self, name: str) -> Any: ...
 
 
 FloatingNDArray = npt.NDArray[np.floating]
