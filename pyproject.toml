@@ -220,7 +220,7 @@ known-first-party = ["pylops"]
 
 [tool.mypy]
 files = ["pylops", ]
-python_version = "3.12"
+python_version = "3.11"
 mypy_path = "pylops"
 strict = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
