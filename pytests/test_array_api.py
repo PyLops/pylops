@@ -432,7 +432,7 @@ from pylops.optimization.cls_sparsity import OMP, SPGL1
 assert OMP.__xp_capabilities__["np_only"] is False
 assert OMP.__xp_capabilities__["jax_jit"] is False
 assert OMP.__xp_capabilities__["allow_dask_compute"] is False
-assert OMP.__xp_capabilities__["skip_backends"] == ("array_api_strict",)
+assert [b for b, _ in OMP.__xp_capabilities__["skip_backends"]] == ["array_api_strict"]
 assert SPGL1.__xp_capabilities__["np_only"] is True
 
 # Capability metadata checks

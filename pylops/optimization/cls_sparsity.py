@@ -818,7 +818,7 @@ class IRLS(Solver):
         show: bool = False,
         itershow: tuple[int, int, int] = (10, 10, 10),
         **kwargs_solver,
-    ) -> NDArray:
+    ) -> tuple[NDArray, int]:
         r"""Run entire solver
 
         Parameters
@@ -872,6 +872,8 @@ class IRLS(Solver):
         -------
         x : :obj:`numpy.ndarray`
             Estimated model of size :math:`[N \times 1]`
+        nouter : :obj:`int`
+            Number of effective outer iterations
 
         """
         self.setup(
@@ -896,13 +898,18 @@ class IRLS(Solver):
             **kwargs_solver,
         )
         self.finalize(show)
-        return x, self.nouter
+        return x, self.iiter
 
 
 @xp_capabilities(
     jax_jit=False,
     allow_dask_compute=False,
-    skip_backends=("array_api_strict",),
+    skip_backends=(
+        (
+            "array_api_strict",
+            "fancy-index scatter in _ColumnLinearOperator._matvec and OMP.finalize is unsupported",
+        ),
+    ),
     reason="eager Python control flow with data-dependent column selection and fancy-index scatter (unsupported by array_api_strict)",
 )
 class OMP(Solver):
