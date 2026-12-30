@@ -12,15 +12,10 @@ __all__ = [
 ]
 
 from collections.abc import Sequence
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
-
-from pylops.utils.deps import torch_enabled
-
-if torch_enabled:
-    import torch
 
 # numpy generic types
 NDArray = npt.NDArray[np.number]
@@ -148,10 +143,7 @@ ShapeLike = tuple[int, ...]
 DTypeLike = npt.DTypeLike
 
 # torch generic types
-if torch_enabled:
-    TensorTypeLike = torch.Tensor
-else:
-    TensorTypeLike = None
+TensorTypeLike: TypeAlias = ArrayProtocol
 
 # pylops specific types
 Tctengine = Literal["cpu", "cuda"]

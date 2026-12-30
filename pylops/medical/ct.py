@@ -8,7 +8,12 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils import deps
-from pylops.utils.backend import get_array_module, get_module_name, to_numpy
+from pylops.utils.backend import (
+    get_array_module,
+    get_module_name,
+    to_numpy,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import (
     DTypeLike,
@@ -26,6 +31,10 @@ if astra_message is None:
     import astra.experimental
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="wraps external ASTRA Toolbox",
+)
 class CT2D(LinearOperator):
     r"""2D Computerized Tomography
 

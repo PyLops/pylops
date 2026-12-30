@@ -95,7 +95,7 @@ def nonstationary_convmtx(
     H: NDArray,
     n: int,
     hc: int = 0,
-    pad: tuple[int] = (0, 0),
+    pad: tuple[int, int] = (0, 0),
     sparse: bool = False,
 ) -> NDArray:
     r"""Convolution matrix from a bank of filters

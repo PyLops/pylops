@@ -451,13 +451,16 @@ class Seislet(LinearOperator):
 
         # define padding for length to be power of 2
         dims = slopes.shape
+        if len(dims) != 2:
+            msg = f"slopes must be a 2D array, got shape {dims}"
+            raise ValueError(msg)
         ndimpow2 = 2 ** ceil(log(dims[0], 2))
-        dimsd = [ndimpow2] + list(dims[1:])
+        dimsd = (ndimpow2, dims[1])
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
 
         pad = [(0, ndimpow2 - self.dims[0])] + [(0, 0)] * (len(self.dims) - 1)
         self.pad = Pad(self.dims, pad, dtype=self.dtype)
-        self.nx, self.nt = self.dimsd
+        self.nx, self.nt = dimsd
 
         # define levels
         nlevels_max = int(np.log2(self.dimsd[0]))
@@ -472,7 +475,7 @@ class Seislet(LinearOperator):
         self.levels_cum = np.insert(np.cumsum(self.levels_size), 0, 0)
 
         self.dx, self.dt = sampling
-        self.slopes = (self.pad * slopes.ravel()).reshape(self.dimsd)
+        self.slopes = self.pad.matvec(slopes.ravel()).reshape(self.dimsd)
         self.inv = inv
 
     def _matvec(self, x: NDArray) -> NDArray:

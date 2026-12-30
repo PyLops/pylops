@@ -7,6 +7,7 @@ __all__ = [
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
+from typing import overload
 
 import numpy as np
 import scipy as sp
@@ -330,10 +331,20 @@ class LinearOperator(_LinearOperator):
     def name(self):
         del self._name
 
-    def __mul__(self, x: float | LinearOperator) -> LinearOperator:
+    @overload
+    def __mul__(self, x: float | complex | LinearOperator) -> LinearOperator: ...
+    @overload
+    def __mul__(self, x: NDArray) -> NDArray: ...
+    def __mul__(
+        self, x: float | complex | LinearOperator | NDArray
+    ) -> LinearOperator | NDArray:
         return self.dot(x)
 
-    def __matmul__(self, other):
+    @overload
+    def __matmul__(self, other: LinearOperator) -> LinearOperator: ...
+    @overload
+    def __matmul__(self, other: NDArray) -> NDArray: ...
+    def __matmul__(self, other: LinearOperator | NDArray) -> LinearOperator | NDArray:
         if np.isscalar(other):
             msg = "Scalar not allowed, use * instead"
             raise ValueError(msg)
@@ -654,7 +665,13 @@ class LinearOperator(_LinearOperator):
         Y = self._rmatmat(X)
         return Y
 
-    def dot(self, x: NDArray) -> NDArray:
+    @overload
+    def dot(self, x: float | complex | LinearOperator) -> LinearOperator: ...
+    @overload
+    def dot(self, x: NDArray) -> NDArray: ...
+    def dot(
+        self, x: float | complex | LinearOperator | NDArray
+    ) -> LinearOperator | NDArray:
         """Matrix-matrix or matrix-vector multiplication.
 
         Parameters

@@ -26,6 +26,7 @@ from pylops.utils.backend import (
     get_lstsq,
     get_module_name,
     inplace_set,
+    xp_capabilities,
 )
 from pylops.utils.signalprocessing import convmtx, nonstationary_convmtx
 from pylops.utils.typing import NDArray, ShapeLike
@@ -137,6 +138,12 @@ def _PoststackLinearModelling(
     return Pop
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "delegates to Convolve1D (skip array_api_strict)"),
+    ),
+    reason="delegates to FirstDerivative and Convolve1D",
+)
 def PoststackLinearModelling(
     wav: NDArray,
     nt0: int,
@@ -224,6 +231,17 @@ def PoststackLinearModelling(
     return Pop
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=(
+        (
+            "array_api_strict",
+            "delegates to Convolve1D/regularized_inversion/splitbregman",
+        ),
+    ),
+    reason="eager inversion wrapper using scipy lsqr / regularized_inversion / splitbregman",
+)
 def PoststackInversion(
     data: NDArray,
     wav: NDArray,

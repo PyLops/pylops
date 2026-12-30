@@ -15,7 +15,7 @@ from numpy import cos, sin, tan
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module
+from pylops.utils.backend import get_array_module, xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, NDArray, Tavolinearization
 
@@ -196,8 +196,8 @@ def zoeppritz_element(
         ]
     )
     refl = zoeppritz_scattering(vp1, vs1, rho1, vp0, vs0, rho0, theta1)
-    element = np.where(elements == element)
-    return np.squeeze(refl[element])
+    idx = np.where(elements == element)
+    return np.squeeze(refl[idx])
 
 
 def zoeppritz_pp(
@@ -295,38 +295,42 @@ def approx_zoeppritz_pp(
     """
     ncp = get_array_module(theta1)
 
-    vp1, vs1, rho1 = ncp.array(vp1), ncp.array(vs1), ncp.array(rho1)
-    vp0, vs0, rho0 = ncp.array(vp0), ncp.array(vs0), ncp.array(rho0)
+    vp1_a, vs1_a, rho1_a = ncp.array(vp1), ncp.array(vs1), ncp.array(rho1)
+    vp0_a, vs0_a, rho0_a = ncp.array(vp0), ncp.array(vs0), ncp.array(rho0)
 
     # Incident P
-    theta1 = theta1[:, np.newaxis] if vp1.size > 1 else theta1
-    theta1 = ncp.deg2rad(theta1)
+    theta1_a = (
+        theta1[:, np.newaxis]
+        if vp1_a.size > 1 and not isinstance(theta1, (int, float))
+        else theta1
+    )
+    theta1_a = ncp.deg2rad(theta1_a)
 
     # Ray parameter and reflected P
-    p = ncp.sin(theta1) / vp1
-    theta0 = ncp.arcsin(p * vp0)
+    p = ncp.sin(theta1_a) / vp1_a
+    theta0 = ncp.arcsin(p * vp0_a)
 
     # Reflected S
-    phi1 = ncp.arcsin(p * vs1)
+    phi1 = ncp.arcsin(p * vs1_a)
     # Transmitted S
-    phi0 = ncp.arcsin(p * vs0)
+    phi0 = ncp.arcsin(p * vs0_a)
 
     # Coefficients
-    a = rho0 * (1 - 2 * np.sin(phi0) ** 2.0) - rho1 * (1 - 2 * np.sin(phi1) ** 2.0)
-    b = rho0 * (1 - 2 * np.sin(phi0) ** 2.0) + 2 * rho1 * np.sin(phi1) ** 2.0
-    c = rho1 * (1 - 2 * np.sin(phi1) ** 2.0) + 2 * rho0 * np.sin(phi0) ** 2.0
-    d = 2 * (rho0 * vs0**2 - rho1 * vs1**2)
+    a = rho0_a * (1 - 2 * np.sin(phi0) ** 2.0) - rho1_a * (1 - 2 * np.sin(phi1) ** 2.0)
+    b = rho0_a * (1 - 2 * np.sin(phi0) ** 2.0) + 2 * rho1_a * np.sin(phi1) ** 2.0
+    c = rho1_a * (1 - 2 * np.sin(phi1) ** 2.0) + 2 * rho0_a * np.sin(phi0) ** 2.0
+    d = 2 * (rho0_a * vs0_a**2 - rho1_a * vs1_a**2)
 
-    E = (b * np.cos(theta1) / vp1) + (c * np.cos(theta0) / vp0)
-    F = (b * np.cos(phi1) / vs1) + (c * np.cos(phi0) / vs0)
-    G = a - d * np.cos(theta1) / vp1 * np.cos(phi0) / vs0
-    H = a - d * np.cos(theta0) / vp0 * np.cos(phi1) / vs1
+    E = (b * np.cos(theta1_a) / vp1_a) + (c * np.cos(theta0) / vp0_a)
+    F = (b * np.cos(phi1) / vs1_a) + (c * np.cos(phi0) / vs0_a)
+    G = a - d * np.cos(theta1_a) / vp1_a * np.cos(phi0) / vs0_a
+    H = a - d * np.cos(theta0) / vp0_a * np.cos(phi1) / vs1_a
 
     D = E * F + G * H * p**2
 
     rpp = (1 / D) * (
-        F * (b * (ncp.cos(theta1) / vp1) - c * (ncp.cos(theta0) / vp0))
-        - H * p**2 * (a + d * (ncp.cos(theta1) / vp1) * (ncp.cos(phi0) / vs0))
+        F * (b * (ncp.cos(theta1_a) / vp1_a) - c * (ncp.cos(theta0) / vp0_a))
+        - H * p**2 * (a + d * (ncp.cos(theta1_a) / vp1_a) * (ncp.cos(phi0) / vs0_a))
     )
 
     return rpp
@@ -394,14 +398,14 @@ def akirichards(
     ncp = get_array_module(theta)
 
     theta = ncp.deg2rad(theta)
-    vsvp = vsvp * ncp.ones(n) if not isinstance(vsvp, ncp.ndarray) else vsvp
+    vsvp_a = vsvp * ncp.ones(n) if isinstance(vsvp, (int, float)) else vsvp
 
-    theta = theta[:, np.newaxis] if vsvp.size > 1 else theta
-    vsvp = vsvp[:, np.newaxis].T if vsvp.size > 1 else vsvp
+    theta = theta[:, np.newaxis] if vsvp_a.size > 1 else theta
+    vsvp_a = vsvp_a[:, np.newaxis].T if vsvp_a.size > 1 else vsvp_a
 
-    G1 = 1.0 / (2.0 * cos(theta) ** 2) + 0 * vsvp
-    G2 = -4.0 * vsvp**2 * np.sin(theta) ** 2
-    G3 = 0.5 - 2.0 * vsvp**2 * sin(theta) ** 2
+    G1 = 1.0 / (2.0 * cos(theta) ** 2) + 0 * vsvp_a
+    G2 = -4.0 * vsvp_a**2 * np.sin(theta) ** 2
+    G3 = 0.5 - 2.0 * vsvp_a**2 * sin(theta) ** 2
 
     return G1, G2, G3
 
@@ -470,14 +474,14 @@ def fatti(
     ncp = get_array_module(theta)
 
     theta = ncp.deg2rad(theta)
-    vsvp = vsvp * ncp.ones(n) if not isinstance(vsvp, ncp.ndarray) else vsvp
+    vsvp_a = vsvp * ncp.ones(n) if isinstance(vsvp, (int, float)) else vsvp
 
-    theta = theta[:, np.newaxis] if vsvp.size > 1 else theta
-    vsvp = vsvp[:, np.newaxis].T if vsvp.size > 1 else vsvp
+    theta = theta[:, np.newaxis] if vsvp_a.size > 1 else theta
+    vsvp_a = vsvp_a[:, np.newaxis].T if vsvp_a.size > 1 else vsvp_a
 
-    G1 = 0.5 * (1 + np.tan(theta) ** 2) + 0 * vsvp
-    G2 = -4 * vsvp**2 * np.sin(theta) ** 2
-    G3 = 0.5 * (4 * vsvp**2 * np.sin(theta) ** 2 - tan(theta) ** 2)
+    G1 = 0.5 * (1 + np.tan(theta) ** 2) + 0 * vsvp_a
+    G2 = -4 * vsvp_a**2 * np.sin(theta) ** 2
+    G3 = 0.5 * (4 * vsvp_a**2 * np.sin(theta) ** 2 - tan(theta) ** 2)
 
     return G1, G2, G3
 
@@ -569,6 +573,10 @@ def ps(
     return G1, G2, G3
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "not yet tested with array_api_strict"),),
+    reason="NumPy/CuPy/JAX AVO modelling via get_array_module",
+)
 class AVOLinearModelling(LinearOperator):
     r"""AVO Linearized modelling.
 
@@ -647,14 +655,14 @@ class AVOLinearModelling(LinearOperator):
         theta: NDArray,
         vsvp: float | NDArray = 0.5,
         nt0: int = 1,
-        spatdims: int | tuple[int] | None = None,
+        spatdims: int | tuple[int, ...] | None = None,
         linearization: Tavolinearization = "akirich",
         dtype: DTypeLike = "float64",
         name: str = "A",
     ) -> None:
         self.ncp = get_array_module(theta)
 
-        self.nt0 = nt0 if not isinstance(vsvp, self.ncp.ndarray) else len(vsvp)
+        self.nt0 = nt0 if isinstance(vsvp, (int, float)) else len(vsvp)
         self.ntheta = len(theta)
         self.spatdims = () if spatdims is None else _value_or_sized_to_tuple(spatdims)
 
@@ -670,11 +678,9 @@ class AVOLinearModelling(LinearOperator):
                 "%s not an available linearization..." % linearization
             )
         self.npars = len(Gs)
-        dims: tuple[int, ...] = (self.nt0, self.npars)
-        dimsd: tuple[int, ...] = (self.nt0, self.ntheta)
-        if spatdims is not None:
-            dims += self.spatdims
-            dimsd += self.spatdims
+        spat = tuple(int(d) for d in self.spatdims)
+        dims: tuple[int, ...] = (self.nt0, self.npars, *spat)
+        dimsd: tuple[int, ...] = (self.nt0, self.ntheta, *spat)
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
 
         self.G = self.ncp.concatenate(
