@@ -9,6 +9,7 @@ from collections.abc import Callable
 from functools import wraps
 
 from pylops.config import disabled_ndarray_multiplication
+from pylops.utils.backend import array_ravel, array_reshape, array_swapaxes
 
 
 def disable_ndarray_multiplication(func: Callable) -> Callable:
@@ -58,13 +59,13 @@ def add_ndarray_support_to_solver(func: Callable) -> Callable:
         if "x0" in kwargs and kwargs["x0"] is not None:
             if kwargs["x0"].ndim == 1:
                 x0flat = True
-            kwargs["x0"] = kwargs["x0"].ravel()
+            kwargs["x0"] = array_ravel(kwargs["x0"])
         with disabled_ndarray_multiplication():
-            res = list(func(A, b.ravel(), *args, **kwargs))
+            res = list(func(A, array_ravel(b), *args, **kwargs))
         # reshape if x0 was provided unflattened
         # (unless the operator has forceflat=True)
         if not x0flat and not getattr(A, "forceflat", None):
-            res[0] = res[0].reshape(getattr(A, "dims", (A.shape[1],)))
+            res[0] = array_reshape(res[0], getattr(A, "dims", (A.shape[1],)))
         return tuple(res)
 
     return wrapper
@@ -140,13 +141,13 @@ def reshaped(
 
         @wraps(f)
         def wrapper(self, x):
-            x = x.reshape(getattr(self, inp_dims))
+            x = array_reshape(x, getattr(self, inp_dims))
             if swapaxis:
-                x = x.swapaxes(self.axis, axis)
+                x = array_swapaxes(x, self.axis, axis)
             y = f(self, x)
             if swapaxis:
-                y = y.swapaxes(self.axis, axis)
-            y = y.ravel()
+                y = array_swapaxes(y, self.axis, axis)
+            y = array_ravel(y)
             return y
 
         return wrapper

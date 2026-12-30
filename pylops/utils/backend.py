@@ -2,6 +2,13 @@ __all__ = [
     "get_module",
     "get_module_name",
     "get_array_module",
+    "array_namespace",
+    "array_is_complex",
+    "array_reshape",
+    "array_ravel",
+    "array_swapaxes",
+    "array_conj",
+    "array_diag",
     "get_normalize_axis_index",
     "get_convolve",
     "get_fftconvolve",
@@ -33,6 +40,7 @@ __all__ = [
 
 from collections.abc import Callable
 from types import ModuleType
+from typing import Any
 
 import numpy as np
 import scipy.fft as sp_fft
@@ -43,6 +51,9 @@ from scipy.sparse import csc_matrix, csr_matrix, dia_matrix, eye
 
 from pylops.utils import deps
 from pylops.utils.typing import ArrayLike, DTypeLike, NDArray, Tfftengine_ncj
+
+if deps.array_api_enabled:
+    from array_api_compat import array_namespace as _compat_array_namespace
 
 if deps.cupy_enabled:
     import cupy as cp
@@ -131,6 +142,71 @@ def get_module_name(mod: ModuleType) -> str:
     return backend
 
 
+def array_namespace(*xs: Any) -> ModuleType:
+    """Return the Array API namespace for the provided arrays.
+
+    When ``PYLOPS_ARRAY_API=1`` and ``array-api-compat`` is installed,
+    this delegates to :func:`array_api_compat.array_namespace`.
+    Otherwise, it falls back to :func:`get_array_module` on the first array.
+    """
+    if deps.array_api_enabled:
+        ns: ModuleType = _compat_array_namespace(*xs)
+        return ns
+    return get_array_module(xs[0])
+
+
+def array_is_complex(x: Any) -> bool:
+    """Return ``True`` if ``x`` has a complex floating-point dtype."""
+    if deps.array_api_enabled:
+        xp = _compat_array_namespace(x)
+        return bool(xp.isdtype(x.dtype, "complex floating"))
+    return bool(get_array_module(x).iscomplexobj(x))
+
+
+def array_reshape(x: Any, shape: tuple[int, ...]) -> Any:
+    """Reshape ``x`` using Array API when enabled, otherwise ``x.reshape``."""
+    if deps.array_api_enabled:
+        xp = _compat_array_namespace(x)
+        return xp.reshape(x, shape)
+    return x.reshape(shape)
+
+
+def array_ravel(x: Any) -> Any:
+    """Flatten ``x`` to 1D using Array API when enabled, otherwise ``x.ravel``."""
+    if deps.array_api_enabled:
+        xp = _compat_array_namespace(x)
+        return xp.reshape(x, (-1,))
+    return x.ravel()
+
+
+def array_swapaxes(x: Any, axis1: int, axis2: int) -> Any:
+    """Swap two axes of ``x`` using Array API when enabled."""
+    if deps.array_api_enabled:
+        xp = _compat_array_namespace(x)
+        axes = list(range(x.ndim))
+        axes[axis1], axes[axis2] = axes[axis2], axes[axis1]
+        return xp.permute_dims(x, tuple(axes))
+    return x.swapaxes(axis1, axis2)
+
+
+def array_conj(x: Any) -> Any:
+    """Return the complex conjugate of ``x`` using Array API when enabled."""
+    if deps.array_api_enabled:
+        xp = _compat_array_namespace(x)
+        return xp.conj(x)
+    return x.conj()
+
+
+def array_diag(x: Any) -> Any:
+    """Build a 2D diagonal matrix from a 1D array using Array API when enabled."""
+    if deps.array_api_enabled:
+        xp = _compat_array_namespace(x)
+        d = xp.reshape(x, (-1,))
+        return xp.eye(d.shape[0], dtype=d.dtype, device=d.device) * d[:, None]
+    ncp = get_array_module(x)
+    return ncp.diag(x.squeeze())
+
+
 def get_array_module(x: ArrayLike) -> ModuleType:
     """Returns correct numerical module based on input
 
@@ -146,6 +222,9 @@ def get_array_module(x: ArrayLike) -> ModuleType:
         (:mod:`numpy`, :mod:`cupy`, or , :mod:`jax`)
 
     """
+    if deps.array_api_enabled:
+        ns: ModuleType = _compat_array_namespace(x)
+        return ns
     if deps.cupy_enabled or deps.jax_enabled:
         if deps.jax_enabled and isinstance(x, jnp.ndarray):
             return jnp
@@ -603,8 +682,12 @@ def to_numpy(x: ArrayLike) -> NDArray:
     return x
 
 
-def to_cupy_conditional(x: ArrayLike, y: ArrayLike) -> ArrayLike:
+def to_cupy_conditional(x: Any, y: Any) -> Any:
     """Convert y to cupy array conditional to x being a cupy array
+
+    When ``PYLOPS_ARRAY_API=1``, silent cross-backend transfers are disabled;
+    mismatched array namespaces raise ``TypeError`` via
+    :func:`array_namespace`.
 
     Parameters
     ----------
@@ -619,6 +702,9 @@ def to_cupy_conditional(x: ArrayLike, y: ArrayLike) -> ArrayLike:
         Converted array
 
     """
+    if deps.array_api_enabled:
+        array_namespace(y, x)
+        return y
     if deps.cupy_enabled:
         if cp.get_array_module(x) == cp and cp.get_array_module(y) != cp:
             with cp.cuda.Device(x.device):
