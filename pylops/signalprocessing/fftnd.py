@@ -72,17 +72,6 @@ class _FFTND_numpy(_BaseFFTND):
             )
 
         self._kwargs_fft = kwargs_fft
-        self._norm_kwargs = {"norm": None}  # equivalent to "backward" in Numpy/Scipy
-        if self.norm is _FFTNorms.ORTHO:
-            self._norm_kwargs["norm"] = "ortho"
-        elif self.norm is _FFTNorms.NONE:
-            self._scale = float(np.prod(self.nffts))
-        elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = 1.0 / float(np.prod(self.nffts))
-        self.slice = tuple(
-            [slice(None, None)] * (len(self.dims) - 1)
-            + [slice(1, 1 + (int(self.nffts[-1]) - 1) // 2)]
-        )
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:
@@ -158,11 +147,6 @@ class _FFTND_numpy(_BaseFFTND):
             y = ncp.fft.fftshift(y, axes=shift_axes)
         return y
 
-    def __truediv__(self, y: NDArray) -> NDArray:
-        if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale
-        return self._rmatvec(y)
-
 
 class _FFTND_scipy(_BaseFFTND):
     """N-dimensional Fast-Fourier Transform using SciPy"""
@@ -192,13 +176,6 @@ class _FFTND_scipy(_BaseFFTND):
             dtype=dtype,
         )
         self._kwargs_fft = kwargs_fft
-        self._norm_kwargs = {"norm": None}  # equivalent to "backward" in Numpy/Scipy
-        if self.norm is _FFTNorms.ORTHO:
-            self._norm_kwargs["norm"] = "ortho"
-        elif self.norm is _FFTNorms.NONE:
-            self._scale = np.prod(self.nffts)
-        elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = 1.0 / np.prod(self.nffts)
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:
@@ -256,11 +233,6 @@ class _FFTND_scipy(_BaseFFTND):
             y = sp_fft.fftshift(y, axes=self.axes[self.ifftshift_before])
         return y
 
-    def __truediv__(self, y: NDArray) -> NDArray:
-        if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale
-        return self._rmatvec(y)
-
 
 class _FFTND_mklfft(_BaseFFTND):
     """N-dimensional Fast-Fourier Transform using MKL FFT"""
@@ -290,13 +262,6 @@ class _FFTND_mklfft(_BaseFFTND):
             dtype=dtype,
         )
         self._kwargs_fft = kwargs_fft
-        self._norm_kwargs = {"norm": None}  # equivalent to "backward" in Numpy/Scipy
-        if self.norm is _FFTNorms.ORTHO:
-            self._norm_kwargs["norm"] = "ortho"
-        elif self.norm is _FFTNorms.NONE:
-            self._scale = np.prod(self.nffts)
-        elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = 1.0 / np.prod(self.nffts)
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:
@@ -355,11 +320,6 @@ class _FFTND_mklfft(_BaseFFTND):
         if self.ifftshift_before.any():
             y = scipy.fft.fftshift(y, axes=self.axes[self.ifftshift_before])
         return y
-
-    def __truediv__(self, y: NDArray) -> NDArray:
-        if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale
-        return self._rmatvec(y)
 
 
 @xp_capabilities(

@@ -930,6 +930,8 @@ pars_fft2dnd_small_cpx = [
 def test_FFT2D_small_complex(par):
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
+    if par["engine"] != "numpy" and backend == "cupy":
+        pytest.skip(f"{par['engine']} does not work with CuPy arrays")
     np.random.seed(5)
     dtype, decimal = par["dtype_precision"]
     norm = par["norm"]
@@ -947,6 +949,7 @@ def test_FFT2D_small_complex(par):
         dims=x.shape,
         axes=(0, 1),
         norm=norm,
+        engine=par["engine"],
         dtype=dtype,
     )
 
@@ -976,6 +979,69 @@ def test_FFT2D_small_complex(par):
     x_inv = FFTop / y.ravel()
     x_inv = x_inv.reshape(x.shape)
     assert_array_almost_equal(x_inv, x, decimal=decimal)
+
+
+par_lists_fft2d_norm = dict(
+    dims=[(8, 10)],
+    nffts=[(None, None), (16, 12), (7, 10), (8, 7), (16, 7)],
+    norm=["ortho", "none", "1/n"],
+    real=[False, True],
+    engine=["numpy", "scipy", "mkl_fft"],
+)
+pars_fft2d_norm = [
+    dict(zip(par_lists_fft2d_norm.keys(), value, strict=True))
+    for value in itertools.product(*par_lists_fft2d_norm.values())
+]
+
+
+@pytest.mark.parametrize("par", pars_fft2d_norm)
+def test_FFT2D_norm_nffts(par):
+    """Forward, dot-test and division for FFT2D with every norm and with nffts
+    larger or smaller than dims"""
+    if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
+        pytest.skip("mkl_fft is not installed")
+    if par["engine"] != "numpy" and backend == "cupy":
+        pytest.skip(f"{par['engine']} does not work with CuPy arrays")
+    dims = par["dims"]
+    nffts = tuple(
+        n if nfft is None else nfft for n, nfft in zip(dims, par["nffts"], strict=True)
+    )
+
+    FFTop = FFT2D(
+        dims=dims,
+        nffts=par["nffts"],
+        norm=par["norm"],
+        real=par["real"],
+        engine=par["engine"],
+        dtype=np.float64 if par["real"] else np.complex128,
+    )
+
+    x = np.random.normal(0.0, 1.0, dims)
+    if not par["real"]:
+        x = x + 1j * np.random.normal(0.0, 1.0, dims)
+
+    # Compute FFT of x independently
+    if par["real"]:
+        y_true = np.fft.rfft2(x, s=nffts)
+        y_true[..., 1 : 1 + (nffts[-1] - 1) // 2] *= np.sqrt(2)
+    else:
+        y_true = np.fft.fft2(x, s=nffts)
+    if par["norm"] == "ortho":
+        y_true /= np.sqrt(nffts[0] * nffts[1])
+    elif par["norm"] == "1/n":
+        y_true /= nffts[0] * nffts[1]
+
+    y = FFTop @ x
+    assert_array_almost_equal(y, y_true, decimal=10)
+    assert dottest(
+        FFTop, *FFTop.shape, complexflag=2 if par["real"] else 3, backend=backend
+    )
+
+    # Division recovers the samples of x that are not truncated by nffts
+    x_true = np.zeros_like(x)
+    x_true[: nffts[0], : nffts[1]] = x[: nffts[0], : nffts[1]]
+    x_inv = (FFTop / y.ravel()).reshape(dims)
+    assert_array_almost_equal(x_inv, x_true, decimal=10)
 
 
 @pytest.mark.parametrize("par", pars_fft2dnd_small_cpx)

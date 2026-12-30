@@ -141,6 +141,23 @@ class _BaseFFT(LinearOperator):
         clinear = False if self.real or np.issubdtype(dtype, np.floating) else True
         super().__init__(dtype=self.cdtype, dims=dims, dimsd=dimsd, clinear=clinear)
 
+        self._norm_kwargs: dict[str, str | None] = {"norm": None}
+        if self.norm is _FFTNorms.ORTHO:
+            self._norm_kwargs["norm"] = "ortho"
+        elif self.norm is _FFTNorms.NONE:
+            self._scale = float(self.nfft)
+        elif self.norm is _FFTNorms.ONE_OVER_N:
+            self._scale = 1.0 / float(self.nfft)
+        self.slice = tuple(
+            [slice(None, None)] * (len(self.dims) - 1)
+            + [slice(1, 1 + (int(self.nfft) - 1) // 2)]
+        )
+
+    def __truediv__(self, y: NDArray) -> NDArray:
+        if self.norm is not _FFTNorms.ORTHO:
+            return self._rmatvec(y) / self._scale
+        return self._rmatvec(y)
+
     def _matvec(self, x: NDArray) -> NDArray:
         msg = "_BaseFFT does not provide _matvec. It must be implemented separately."
         raise NotImplementedError(msg)
@@ -300,6 +317,23 @@ class _BaseFFTND(LinearOperator):
         self.cdtype = get_complex_dtype(dtype)
         clinear = False if self.real or np.issubdtype(dtype, np.floating) else True
         super().__init__(dtype=self.cdtype, dims=dims, dimsd=dimsd, clinear=clinear)
+
+        self._norm_kwargs: dict[str, str | None] = {"norm": None}
+        if self.norm is _FFTNorms.ORTHO:
+            self._norm_kwargs["norm"] = "ortho"
+        elif self.norm is _FFTNorms.NONE:
+            self._scale = float(np.prod(self.nffts))
+        elif self.norm is _FFTNorms.ONE_OVER_N:
+            self._scale = 1.0 / float(np.prod(self.nffts))
+        self.slice = tuple(
+            [slice(None, None)] * (len(self.dims) - 1)
+            + [slice(1, 1 + (int(self.nffts[-1]) - 1) // 2)]
+        )
+
+    def __truediv__(self, y: NDArray) -> NDArray:
+        if self.norm is not _FFTNorms.ORTHO:
+            return self._rmatvec(y) / self._scale
+        return self._rmatvec(y)
 
     def _matvec(self, x: NDArray) -> NDArray:
         msg = "_BaseFFT does not provide _matvec. It must be implemented separately."

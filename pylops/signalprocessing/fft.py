@@ -82,17 +82,6 @@ class _FFT_numpy(_BaseFFT):
             )
 
         self._kwargs_fft = kwargs_fft
-        self._norm_kwargs = {"norm": None}  # equivalent to "backward" in Numpy/Scipy
-        if self.norm is _FFTNorms.ORTHO:
-            self._norm_kwargs["norm"] = "ortho"
-        elif self.norm is _FFTNorms.NONE:
-            self._scale = float(self.nfft)
-        elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = 1.0 / float(self.nfft)
-        self.slice = tuple(
-            [slice(None, None)] * (len(self.dims) - 1)
-            + [slice(1, 1 + (int(self.nfft) - 1) // 2)]
-        )
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:
@@ -167,11 +156,6 @@ class _FFT_numpy(_BaseFFT):
             y = y.astype(self.rdtype)
         return y
 
-    def __truediv__(self, y: NDArray) -> NDArray:
-        if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale
-        return self._rmatvec(y)
-
 
 class _FFT_scipy(_BaseFFT):
     """One dimensional Fast-Fourier Transform using SciPy"""
@@ -202,13 +186,6 @@ class _FFT_scipy(_BaseFFT):
         )
 
         self._kwargs_fft = kwargs_fft
-        self._norm_kwargs = {"norm": None}  # equivalent to "backward" in Numpy/Scipy
-        if self.norm is _FFTNorms.ORTHO:
-            self._norm_kwargs["norm"] = "ortho"
-        elif self.norm is _FFTNorms.NONE:
-            self._scale = self.nfft
-        elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = 1.0 / self.nfft
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:
@@ -264,11 +241,6 @@ class _FFT_scipy(_BaseFFT):
         if self.ifftshift_before:
             y = scipy.fft.fftshift(y, axes=self.axis)
         return y
-
-    def __truediv__(self, y: NDArray) -> NDArray:
-        if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale
-        return self._rmatvec(y)
 
 
 class _FFT_fftw(_BaseFFT):
@@ -464,14 +436,6 @@ class _FFT_mklfft(_BaseFFT):
             dtype=dtype,
         )
         self._kwargs_fft = kwargs_fft
-        self._norm_kwargs = {"norm": None}
-        if self.norm is _FFTNorms.ORTHO:
-            self._norm_kwargs["norm"] = "ortho"
-            self._scale = np.sqrt(1 / self.nfft)
-        elif self.norm is _FFTNorms.NONE:
-            self._scale = self.nfft
-        elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = 1.0 / self.nfft
 
     @reshaped
     def _matvec(self, x: NDArray) -> NDArray:
@@ -521,11 +485,6 @@ class _FFT_mklfft(_BaseFFT):
         if self.ifftshift_before:
             y = scipy.fft.fftshift(y, axes=self.axis)
         return y
-
-    def __truediv__(self, y: NDArray) -> NDArray:
-        if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale
-        return self._rmatvec(y)
 
 
 @xp_capabilities(

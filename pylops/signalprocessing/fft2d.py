@@ -24,7 +24,7 @@ from pylops.utils.backend import (
     xp_capabilities,
 )
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, Tfftnorm
+from pylops.utils.typing import DTypeLike, InputDimsLike, Tfftnorm
 
 mkl_fft_message = deps.mkl_fft_import("the mkl fft module")
 
@@ -82,19 +82,6 @@ class _FFT2D_numpy(_BaseFFTND):
         del self.fs
 
         self._kwargs_fft = kwargs_fft
-        self._norm_kwargs: dict[str, None | str] = {
-            "norm": None
-        }  # equivalent to "backward" in Numpy/Scipy
-        if self.norm is _FFTNorms.ORTHO:
-            self._norm_kwargs["norm"] = "ortho"
-        elif self.norm is _FFTNorms.NONE:
-            self._scale = float(np.prod(self.nffts))
-        elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = 1.0 / float(np.prod(self.nffts))
-        self.slice = tuple(
-            [slice(None, None)] * (len(self.dims) - 1)
-            + [slice(1, 1 + (int(self.nffts[-1]) - 1) // 2)]
-        )
 
     @reshaped
     def _matvec(self, x):
@@ -171,11 +158,6 @@ class _FFT2D_numpy(_BaseFFTND):
             y = ncp.fft.fftshift(y, axes=shift_axes)
         return y
 
-    def __truediv__(self, y: NDArray) -> NDArray:
-        if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale
-        return self._rmatvec(y)
-
 
 class _FFT2D_scipy(_BaseFFTND):
     """Two dimensional Fast-Fourier Transform using SciPy"""
@@ -217,15 +199,6 @@ class _FFT2D_scipy(_BaseFFTND):
         del self.fs
 
         self._kwargs_fft = kwargs_fft
-        self._norm_kwargs: dict[str, None | str] = {
-            "norm": None
-        }  # equivalent to "backward" in Numpy/Scipy
-        if self.norm is _FFTNorms.ORTHO:
-            self._norm_kwargs["norm"] = "ortho"
-        elif self.norm is _FFTNorms.NONE:
-            self._scale = np.sqrt(np.prod(self.nffts))
-        elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = np.sqrt(1.0 / np.prod(self.nffts))
 
     @reshaped
     def _matvec(self, x):
@@ -270,18 +243,17 @@ class _FFT2D_scipy(_BaseFFTND):
             )
         if self.norm is _FFTNorms.NONE:
             y *= self._scale
-        y = np.take(y, range(self.dims[self.axes[0]]), axis=self.axes[0])
-        y = np.take(y, range(self.dims[self.axes[1]]), axis=self.axes[1])
+        if self.nffts[0] > self.dims[self.axes[0]]:
+            y = np.take(y, np.arange(self.dims[self.axes[0]]), axis=self.axes[0])
+        if self.nffts[1] > self.dims[self.axes[1]]:
+            y = np.take(y, np.arange(self.dims[self.axes[1]]), axis=self.axes[1])
+        if self.doifftpad:
+            y = np.pad(y, self.ifftpad)
         if not self.clinear:
             y = np.real(y)
         if self.ifftshift_before.any():
             y = scipy.fft.fftshift(y, axes=self.axes[self.ifftshift_before])
         return y
-
-    def __truediv__(self, y: NDArray) -> NDArray:
-        if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale / self._scale
-        return self._rmatvec(y)
 
 
 class _FFT2D_mklfft(_BaseFFTND):
@@ -324,14 +296,6 @@ class _FFT2D_mklfft(_BaseFFTND):
         del self.fs
 
         self._kwargs_fft = kwargs_fft
-        self._norm_kwargs: dict[str, None | str] = {"norm": None}
-        if self.norm is _FFTNorms.ORTHO:
-            self._norm_kwargs["norm"] = "ortho"
-            self._scale = np.sqrt(1 / np.prod(np.sqrt(self.nffts)))
-        elif self.norm is _FFTNorms.NONE:
-            self._scale = np.sqrt(np.prod(self.nffts))
-        elif self.norm is _FFTNorms.ONE_OVER_N:
-            self._scale = np.sqrt(1.0 / np.prod(self.nffts))
 
     @reshaped
     def _matvec(self, x):
@@ -391,11 +355,6 @@ class _FFT2D_mklfft(_BaseFFTND):
         if self.ifftshift_before.any():
             y = scipy.fft.fftshift(y, axes=self.axes[self.ifftshift_before])
         return y
-
-    def __truediv__(self, y: NDArray) -> NDArray:
-        if self.norm is not _FFTNorms.ORTHO:
-            return self._rmatvec(y) / self._scale / self._scale
-        return self._rmatvec(y)
 
 
 @xp_capabilities(
