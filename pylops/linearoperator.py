@@ -9,7 +9,6 @@ import warnings
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from multiprocessing import Pool
 from multiprocessing.pool import Pool as PoolClass
 from typing import Any, overload
 
@@ -54,6 +53,7 @@ from pylops.utils.typing import (
     NDArray,
     ShapeLike,
     Tbackend,
+    Tfftengine_ncj,
     Tpool,
 )
 
@@ -169,6 +169,7 @@ class LinearOperator(_LinearOperator):
             explicit = (
                 getattr(self.Op, "explicit", False) if explicit is None else explicit
             )
+            self.A: Any
             if explicit and hasattr(Op, "A"):
                 self.A = Op.A
             forceflat = (
@@ -218,7 +219,7 @@ class LinearOperator(_LinearOperator):
         del self._dtype
 
     @property
-    def shape(self):
+    def shape(self) -> tuple[int, int]:
         _shape = getattr(self, "_shape", None)
         if _shape is None:  # Cannot find shape, falling back on dims and dimsd
             dims = getattr(self, "_dims", None)
@@ -251,15 +252,15 @@ class LinearOperator(_LinearOperator):
             elif np.prod(dims) != new_shape[1]:
                 msg = "New shape incompatible with dims"
                 raise ValueError(msg)
-        self._shape = new_shape
+        self._shape = (int(new_shape[0]), int(new_shape[1]))
 
     @shape.deleter
-    def shape(self):
+    def shape(self) -> None:
         del self._shape
 
     @property
-    def dims(self):
-        _dims = getattr(self, "_dims", None)
+    def dims(self) -> tuple[int, ...]:
+        _dims: tuple[int, ...] | None = getattr(self, "_dims", None)
         if _dims is None:
             shape = getattr(self, "_shape", None)
             if shape is None:
@@ -285,12 +286,12 @@ class LinearOperator(_LinearOperator):
                 raise ValueError(msg)
 
     @dims.deleter
-    def dims(self):
+    def dims(self) -> None:
         del self._dims
 
     @property
-    def dimsd(self):
-        _dimsd = getattr(self, "_dimsd", None)
+    def dimsd(self) -> tuple[int, ...]:
+        _dimsd: tuple[int, ...] | None = getattr(self, "_dimsd", None)
         if _dimsd is None:
             shape = getattr(self, "_shape", None)
             if shape is None:
@@ -316,58 +317,60 @@ class LinearOperator(_LinearOperator):
                 raise ValueError(msg)
 
     @dimsd.deleter
-    def dimsd(self):
+    def dimsd(self) -> None:
         del self._dimsd
 
     @property
-    def clinear(self):
-        return getattr(self, "_clinear", True)
+    def clinear(self) -> bool:
+        return bool(getattr(self, "_clinear", True))
 
     @clinear.setter
     def clinear(self, new_clinear: bool) -> None:
         self._clinear = bool(new_clinear)
 
     @clinear.deleter
-    def clinear(self):
+    def clinear(self) -> None:
         del self._clinear
 
     @property
-    def explicit(self):
-        return getattr(self, "_explicit", False)
+    def explicit(self) -> bool:
+        return bool(getattr(self, "_explicit", False))
 
     @explicit.setter
     def explicit(self, new_explicit: bool) -> None:
         self._explicit = bool(new_explicit)
 
     @explicit.deleter
-    def explicit(self):
+    def explicit(self) -> None:
         del self._explicit
 
     @property
-    def forceflat(self):
-        return getattr(self, "_forceflat", None)
+    def forceflat(self) -> bool | None:
+        val: bool | None = getattr(self, "_forceflat", None)
+        return val
 
     @forceflat.setter
-    def forceflat(self, new_forceflat: bool) -> None:
+    def forceflat(self, new_forceflat: bool | None) -> None:
         # note that this can also be None so we check before forcing bool
         self._forceflat = (
             new_forceflat if new_forceflat is None else bool(new_forceflat)
         )
 
     @forceflat.deleter
-    def forceflat(self):
+    def forceflat(self) -> None:
         del self._forceflat
 
     @property
-    def name(self):
-        return getattr(self, "_name", None)
+    def name(self) -> str | None:
+        val: str | None = getattr(self, "_name", None)
+        return val
 
     @name.setter
-    def name(self, new_name: str) -> None:
+    def name(self, new_name: str | None) -> None:
         self._name = new_name
 
     @name.deleter
-    def name(self):
+    def name(self) -> None:
         del self._name
 
     @overload
@@ -408,15 +411,15 @@ class LinearOperator(_LinearOperator):
         else:
             return NotImplemented
 
-    def __rmatmul__(self, other):
+    def __rmatmul__(self, other: Any) -> LinearOperator:
         if np.isscalar(other):
             msg = "Scalar not allowed, use * instead"
             raise ValueError(msg)
         return self.__rmul__(other)
 
     def __pow__(self, p: int) -> LinearOperator:
-        if np.isscalar(p):
-            Op = _PowerLinearOperator(self, p)
+        if isinstance(p, (int, np.integer)):
+            Op = _PowerLinearOperator(self, int(p))
             self._copy_attributes(
                 Op,
                 exclude=[
@@ -480,10 +483,10 @@ class LinearOperator(_LinearOperator):
         Op.explicit = False
         return Op
 
-    def __sub__(self, x):
+    def __sub__(self, x: LinearOperator) -> LinearOperator:
         return self.__add__(-x)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         M, N = self.shape
         if self.dtype is None:
             dt = "unspecified dtype"
@@ -551,7 +554,7 @@ class LinearOperator(_LinearOperator):
         y = np.vstack(ys).T
         return y
 
-    def _matmat_multiproc(self, X: NDArray, pool: Pool) -> NDArray:
+    def _matmat_multiproc(self, X: NDArray, pool: PoolClass) -> NDArray:
         """Matrix-matrix multiplication (multiprocess version)"""
         if sp.sparse.issparse(X):
             ys = pool.starmap(
@@ -614,7 +617,7 @@ class LinearOperator(_LinearOperator):
         y = np.vstack(ys).T
         return y
 
-    def _rmatmat_multiproc(self, X: NDArray, pool: Pool) -> NDArray:
+    def _rmatmat_multiproc(self, X: NDArray, pool: PoolClass) -> NDArray:
         """Matrix-matrix adjoint multiplication (multiprocess version)"""
         if sp.sparse.issparse(X):
             ys = pool.starmap(
@@ -980,22 +983,13 @@ class LinearOperator(_LinearOperator):
             Scaled operator or estimated model.
 
         """
-        xest = self.__truediv__(y, niter=niter, densesolver=densesolver)
-        return xest
-
-    def __truediv__(
-        self,
-        y: NDArray | float,
-        niter: int = 100,
-        densesolver: str = "scipy",
-    ) -> NDArray | LinearOperator:
-        if np.isscalar(y):
+        if isinstance(y, (int, float, complex, np.number)):
             # A scalar divisor scales the operator, symmetric with ``Op * a``
             return self * (1 / y)
         if self.explicit is True:
             if sp.sparse.issparse(self.A):
                 # use scipy solver for sparse matrices
-                xest = spsolve(self.A, y)
+                xest: NDArray = spsolve(self.A, y)
             elif isinstance(self.A, np.ndarray):
                 # use scipy solvers for dense matrices (used for backward
                 # compatibility, could be switched to numpy equivalents)
@@ -1028,9 +1022,15 @@ class LinearOperator(_LinearOperator):
                 )[0]
         return xest
 
+    def __truediv__(
+        self,
+        y: NDArray | float,
+    ) -> NDArray | LinearOperator:
+        return self.div(y)
+
     def todense(
         self,
-        backend: str = "numpy",
+        backend: Tfftengine_ncj = "numpy",
     ) -> NDArray:
         r"""Return dense matrix.
 
@@ -1073,12 +1073,12 @@ class LinearOperator(_LinearOperator):
 
         # Apply operator
         if Op.shape[1] == shapemin:
-            matrix = Op.matmat(identity)
+            matrix: NDArray = Op.matmat(identity)
         else:
             matrix = ncp.conj(Op.rmatmat(identity)).T
         return matrix
 
-    def tosparse(self) -> NDArray:
+    def tosparse(self) -> csr_matrix:
         r"""Return sparse matrix.
 
         The operator in converted into its sparse (CSR) matrix equivalent. In order
@@ -1135,7 +1135,7 @@ class LinearOperator(_LinearOperator):
         niter: int | None = None,
         uselobpcg: bool = False,
         backend: Tbackend = "numpy",
-        **kwargs_eig: dict[str, Any],
+        **kwargs_eig: Any,
     ) -> NDArray:
         r"""N-most significant eigenvalues of a linear operator.
 
@@ -1345,7 +1345,8 @@ class LinearOperator(_LinearOperator):
             key = key(eigenvalues)
             idx = ncp.argsort(key if which[0] == "S" else -key)[:neigs]
             eigenvalues = eigenvalues[idx]
-        return -ncp.sort(-eigenvalues)
+        res: NDArray = -ncp.sort(-eigenvalues)
+        return res
 
     @xp_capabilities(
         np_only=True,
@@ -1355,7 +1356,7 @@ class LinearOperator(_LinearOperator):
         self,
         uselobpcg: bool = False,
         backend: Tbackend = "numpy",
-        **kwargs_eig: dict[str, Any],
+        **kwargs_eig: Any,
     ) -> float:
         r"""Condition number of linear operator.
 
@@ -1428,14 +1429,14 @@ class LinearOperator(_LinearOperator):
             ).item()
             cond = lmax / lmin
 
-        return cond
+        return float(np.real(cond))
 
     def lipschitz(
         self,
         square: bool = False,
         power_iter: bool = False,
-        backend: str = "numpy",
-        **kwargs_eig: dict[str, Any],
+        backend: Tfftengine_ncj = "numpy",
+        **kwargs_eig: Any,
     ) -> float:
         r"""Lipschitz constant of linear operator.
 
@@ -1483,12 +1484,15 @@ class LinearOperator(_LinearOperator):
         if backend == "jax" or power_iter:
             maxeig = power_iteration(
                 Op1,
-                dtype=Op1.dtype,
+                dtype=str(Op1.dtype),
                 backend=backend,
                 **kwargs_eig,
             )[0]
         else:
-            maxeig = Op1.eigs(neigs=1, symmetric=True, backend=backend, **kwargs_eig)[0]
+            eig_backend: Tbackend = "cupy" if backend == "cupy" else "numpy"
+            maxeig = Op1.eigs(
+                neigs=1, symmetric=True, backend=eig_backend, **kwargs_eig
+            )[0]
         maxeig = ncp.abs(maxeig)
         lip = float(maxeig) if square else float(ncp.sqrt(maxeig))
         return lip
@@ -1575,9 +1579,9 @@ class LinearOperator(_LinearOperator):
         self,
         neval: int | None = None,
         method: str | None = None,
-        backend: str = "numpy",
-        **kwargs_trace: dict[str, Any],
-    ) -> float:
+        backend: Tbackend = "numpy",
+        **kwargs_trace: Any,
+    ) -> float | complex:
         r"""Trace of linear operator.
 
         Returns the trace (or its estimate) of the linear operator.
@@ -1632,7 +1636,8 @@ class LinearOperator(_LinearOperator):
         method_l = method.lower()
         if method_l == "explicit":
             A = self.A if self.explicit else self.todense(backend=backend)
-            return ncp.trace(A)
+            res: float | complex = ncp.trace(A)
+            return res
         elif method_l == "hutchinson":
             return trace_hutchinson(self, neval=neval, backend=backend, **kwargs_trace)
         elif method_l == "hutch++":
@@ -1747,7 +1752,7 @@ class _ColumnLinearOperator(LinearOperator):
         self.Op = Op
         self.cols = cols
         self._shape = (Op.shape[0], len(cols))
-        self._dims = len(cols)
+        self._dims = (len(cols),)
         if self.explicit:
             if deps.array_api_enabled:
                 xp = array_namespace(Op.A)
@@ -1844,7 +1849,7 @@ class _ProductLinearOperator(LinearOperator):
     """Product of Linear Operators"""
 
     def __init__(self, A: LinearOperator, B: LinearOperator):
-        if not isinstance(A, LinearOperator) or not isinstance(B, LinearOperator):
+        if any(not isinstance(op, LinearOperator) for op in (A, B)):
             msg = (
                 f"Both operands have to be a LinearOperator - got {type(A)}, {type(B)}"
             )
@@ -1882,7 +1887,7 @@ class _SumLinearOperator(LinearOperator):
         A: LinearOperator,
         B: LinearOperator,
     ) -> None:
-        if not isinstance(A, LinearOperator) or not isinstance(B, LinearOperator):
+        if any(not isinstance(op, LinearOperator) for op in (A, B)):
             msg = "Both operands have to be a LinearOperator"
             raise ValueError(msg)
         if A.shape != B.shape:
@@ -1931,7 +1936,7 @@ class _PowerLinearOperator(LinearOperator):
         super().__init__(dtype=A.dtype, shape=A.shape)
         self.args = (A, p)
 
-    def _power(self, fun: Callable, x: ArrayT, **kwargs) -> ArrayT:
+    def _power(self, fun: Callable[..., ArrayT], x: ArrayT, **kwargs: Any) -> ArrayT:
         res: ArrayT = array_copy(x)
         for _ in range(self.args[1]):
             res = fun(res, **kwargs)

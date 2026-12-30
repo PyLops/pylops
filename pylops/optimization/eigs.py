@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from pylops.utils.backend import array_vector_norm, get_module
-from pylops.utils.typing import NDArray, Tbackend
+from pylops.utils.typing import NDArray, Tfftengine_ncj
 
 if TYPE_CHECKING:
     from pylops.linearoperator import LinearOperator
@@ -16,7 +16,7 @@ def power_iteration(
     niter: int = 10,
     tol: float = 1e-5,
     dtype: str = "float32",
-    backend: Tbackend = "numpy",
+    backend: Tfftengine_ncj = "numpy",
 ) -> tuple[float, NDArray, int]:
     """Power iteration algorithm.
 
