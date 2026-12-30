@@ -18,6 +18,7 @@ from pylops.utils.backend import (
     array_vector_norm,
     get_array_module,
     supports_preallocate,
+    xp_capabilities,
 )
 from pylops.utils.typing import NDArray, Tmemunit
 
@@ -25,6 +26,11 @@ if TYPE_CHECKING:
     from pylops.linearoperator import LinearOperator
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="uses eager Python control flow and scalar history tracking",
+)
 class CG(Solver):
     r"""Conjugate gradient
 
@@ -396,6 +402,11 @@ class CG(Solver):
         return x, self.iiter, self.cost
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="uses eager Python control flow and scalar history tracking",
+)
 class CGLS(Solver):
     r"""Conjugate gradient least squares
 
@@ -839,6 +850,11 @@ class CGLS(Solver):
         return x, self.istop, self.iiter, self.r1norm, self.r2norm, self.cost
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="uses eager Python control flow and scalar history tracking",
+)
 class LSQR(Solver):
     r"""LSQR
 

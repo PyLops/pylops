@@ -15,6 +15,7 @@ __all__ = [
     "supports_preallocate",
     "xp_device",
     "xp_float_to_complex",
+    "xp_capabilities",
     "get_normalize_axis_index",
     "get_convolve",
     "get_fftconvolve",
@@ -46,7 +47,7 @@ __all__ = [
 
 from collections.abc import Callable
 from types import ModuleType
-from typing import Any
+from typing import Any, TypeVar
 
 import numpy as np
 import scipy.fft as sp_fft
@@ -263,6 +264,44 @@ def xp_float_to_complex(dtype: DTypeLike, xp: ModuleType | None = None) -> Any:
     if deps.array_api_enabled and xp is not None:
         return (xp.ones(1, dtype=dtype) + 1j * xp.ones(1, dtype=dtype)).dtype
     return get_complex_dtype(dtype)
+
+
+_CapT = TypeVar("_CapT")
+
+
+def xp_capabilities(
+    *,
+    skip_backends: tuple[tuple[str, str], ...] = (),
+    xfail_backends: tuple[tuple[str, str], ...] = (),
+    cpu_only: bool = False,
+    np_only: bool = False,
+    reason: str | None = None,
+    exceptions: tuple[str, ...] = (),
+    allow_dask_compute: bool = False,
+    jax_jit: bool = True,
+) -> Callable[[_CapT], _CapT]:
+    """Attach Array API capability metadata to an operator, solver, or method.
+
+    Adapted from ``scipy._lib._array_api.xp_capabilities``,
+    this decorator records backend/execution metadata on ``obj.__xp_capabilities__``
+    with zero runtime overhead so tests and docs can inspect support declaratively.
+    """
+    capabilities: dict[str, Any] = {
+        "skip_backends": skip_backends,
+        "xfail_backends": xfail_backends,
+        "cpu_only": cpu_only,
+        "np_only": np_only,
+        "reason": reason,
+        "exceptions": exceptions,
+        "allow_dask_compute": allow_dask_compute,
+        "jax_jit": jax_jit,
+    }
+
+    def decorator(obj: _CapT) -> _CapT:
+        obj.__xp_capabilities__ = capabilities  # type: ignore[attr-defined]
+        return obj
+
+    return decorator
 
 
 def get_array_module(x: ArrayProtocol | ArrayLike) -> ModuleType:

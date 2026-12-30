@@ -30,6 +30,7 @@ from pylops.utils.backend import (
     get_array_module,
     get_module,
     get_sparse_eye,
+    xp_capabilities,
 )
 from pylops.utils.decorators import count
 from pylops.utils.estimators import trace_hutchinson, trace_hutchpp, trace_nahutchpp
@@ -729,6 +730,10 @@ class LinearOperator(_LinearOperator):
                 )
                 raise ValueError(msg)
 
+    @xp_capabilities(
+        np_only=True,
+        reason="uses scipy.sparse.linalg solvers (spsolve / lsqr) by default",
+    )
     def div(
         self,
         y: NDArray,
@@ -896,6 +901,10 @@ class LinearOperator(_LinearOperator):
         matrix = csr_matrix((entries, (j, i)), shape=self.shape, dtype=self.dtype)
         return matrix
 
+    @xp_capabilities(
+        np_only=True,
+        reason="uses scipy.sparse.linalg / scipy.linalg eigensolvers",
+    )
     def eigs(
         self,
         neigs: int | None = None,
@@ -1050,6 +1059,10 @@ class LinearOperator(_LinearOperator):
                     )
         return -np.sort(-eigenvalues)
 
+    @xp_capabilities(
+        np_only=True,
+        reason="delegates to eigs() (scipy.sparse.linalg / scipy.linalg)",
+    )
     def cond(
         self,
         uselobpcg: bool = False,

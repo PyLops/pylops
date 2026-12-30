@@ -105,6 +105,17 @@ yc_data = Dc @ xc
 x_cglsc = CGLS(Dc).solve(y=yc_data, niter=10, tol=1e-10, show=True)[0]
 xpt.assert_close(x_cglsc, xc, atol=1e-6, xp=xp)
 
+# Capability metadata checks
+assert D.__xp_capabilities__["np_only"] is False
+assert D.__xp_capabilities__["cpu_only"] is False
+assert D.div.__xp_capabilities__["np_only"] is True
+assert D.eigs.__xp_capabilities__["np_only"] is True
+assert D.cond.__xp_capabilities__["np_only"] is True
+for solver_cls in (CG, CGLS, LSQR):
+    assert solver_cls.__xp_capabilities__["np_only"] is False
+    assert solver_cls.__xp_capabilities__["jax_jit"] is False
+    assert solver_cls.__xp_capabilities__["allow_dask_compute"] is False
+
 print("OK")
 """
 

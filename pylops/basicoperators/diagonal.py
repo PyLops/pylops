@@ -13,11 +13,13 @@ from pylops.utils.backend import (
     array_ravel,
     array_reshape,
     to_cupy_conditional,
+    xp_capabilities,
 )
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 
+@xp_capabilities()
 class Diagonal(LinearOperator):
     r"""Diagonal operator.
 
