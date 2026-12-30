@@ -510,15 +510,19 @@ class LinearOperator(_LinearOperator):
         Op.dimsd = self.dims
         return Op
 
-    def adjoint(self):
+    def adjoint(self) -> LinearOperator:
         return self._adjoint()
 
-    H: Callable[[LinearOperator], LinearOperator] = property(adjoint)
+    @property
+    def H(self) -> LinearOperator:
+        return self.adjoint()
 
-    def transpose(self):
+    def transpose(self) -> LinearOperator:
         return self._transpose()
 
-    T: Callable[[LinearOperator], LinearOperator] = property(transpose)
+    @property
+    def T(self) -> LinearOperator:
+        return self.transpose()
 
     @count(forward=True)
     def matvec(self, x: NDArray) -> NDArray:
