@@ -13,7 +13,9 @@ if TYPE_CHECKING:
     from pylops.linearoperator import LinearOperator
 
 
-@xp_capabilities()
+@xp_capabilities(
+    reason="serial mode (nproc=1) supports Array API; multiproc/multithread use numpy"
+)
 class Kronecker(MultiOperator, OrthogonalOperator):
     r"""Kronecker operator.
 

@@ -49,7 +49,10 @@ logger = logging.getLogger(__name__)
 
 
 @xp_capabilities(
-    reason="Array API supported with engine='numpy'; scipy/fftw/mkl_fft engines are NumPy/CPU-only"
+    reason=(
+        "Array API supported with engine='numpy', or engine='scipy' "
+        "(SciPy >= 1.13, SCIPY_ARRAY_API=1); fftw/mkl_fft engines are NumPy/CPU-only"
+    )
 )
 class _FFT_numpy(_BaseFFT):
     """One dimensional Fast-Fourier Transform using NumPy"""

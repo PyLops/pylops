@@ -783,7 +783,8 @@ def test_xp_capabilities_solvers_schema():
         SplitBregman,
     ):
         caps = solver.__xp_capabilities__
-        assert isinstance(caps["np_only"], bool)
+        for key in ("np_only", "cpu_only", "jax_jit", "allow_dask_compute"):
+            assert isinstance(caps[key], bool)
         assert isinstance(caps["skip_backends"], tuple)
         for entry in caps["skip_backends"]:
             assert isinstance(entry, tuple) and len(entry) == 2

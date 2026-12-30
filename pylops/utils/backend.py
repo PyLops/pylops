@@ -173,7 +173,8 @@ def get_module_name(mod: ModuleType) -> str:
 
 def array_namespace(*xs: ArrayProtocol) -> ArrayNamespace:
     """Return the typed Array API namespace for the provided arrays."""
-    ns: ArrayNamespace = _compat_array_namespace(*xs)
+    raw: Any = _compat_array_namespace(*xs)
+    ns: ArrayNamespace = raw
     return ns
 
 
