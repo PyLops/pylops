@@ -1256,8 +1256,16 @@ class LSQR(Solver):
                 self.u = self.u / self.beta
             else:
                 self.ncp.divide(self.u, self.beta, out=self.u)
-            self.anorm = self.ncp.sqrt(
-                self.anorm**2.0 + self.alfa**2.0 + self.beta**2.0 + self.damp**2.0
+            f64 = self.ncp.float64
+            self.anorm = self.ncp.hypot(
+                self.ncp.hypot(
+                    self.ncp.asarray(self.anorm, dtype=f64),
+                    self.ncp.asarray(self.alfa, dtype=f64),
+                ),
+                self.ncp.hypot(
+                    self.ncp.asarray(self.beta, dtype=f64),
+                    self.ncp.asarray(self.damp, dtype=f64),
+                ),
             )
             if not self.preallocate:
                 self.v = self.Op.rmatvec(self.u) - self.beta * self.v
@@ -1273,7 +1281,11 @@ class LSQR(Solver):
 
         # use a plane rotation to eliminate the damping parameter.
         # This alters the diagonal (rhobar) of the lower-bidiagonal matrix.
-        self.rhobar1 = self.ncp.sqrt(self.rhobar**2.0 + self.damp**2.0)
+        f64 = self.ncp.float64
+        self.rhobar1 = self.ncp.hypot(
+            self.ncp.asarray(self.rhobar, dtype=f64),
+            self.ncp.asarray(self.damp, dtype=f64),
+        )
         self.cs1 = self.rhobar / self.rhobar1
         self.sn1 = self.damp / self.rhobar1
         self.psi = self.sn1 * self.phibar
@@ -1281,7 +1293,10 @@ class LSQR(Solver):
 
         # use a plane rotation to eliminate the subdiagonal element (beta)
         # of the lower-bidiagonal matrix, giving an upper-bidiagonal matrix.
-        self.rho = self.ncp.sqrt(self.rhobar1**2.0 + self.beta**2.0)
+        self.rho = self.ncp.hypot(
+            self.ncp.asarray(self.rhobar1, dtype=f64),
+            self.ncp.asarray(self.beta, dtype=f64),
+        )
         self.cs = self.rhobar1 / self.rho
         self.sn = self.beta / self.rho
         self.theta = self.sn * self.alfa
@@ -1316,7 +1331,10 @@ class LSQR(Solver):
         self.rhs = self.phi - self.delta * self.z
         self.zbar = self.rhs / self.gambar
         self.xnorm = self.ncp.sqrt(self.xxnorm + self.zbar**2.0)
-        self.gamma = self.ncp.sqrt(self.gambar**2.0 + self.theta**2.0)
+        self.gamma = self.ncp.hypot(
+            self.ncp.asarray(self.gambar, dtype=f64),
+            self.ncp.asarray(self.theta, dtype=f64),
+        )
         self.cs2 = self.gambar / self.gamma
         self.sn2 = self.theta / self.gamma
         self.z = self.rhs / self.gamma
