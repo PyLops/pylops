@@ -1,0 +1,28 @@
+name: Array API Testing
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+      - dev
+
+jobs:
+  array-api:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source repository
+        uses: actions/checkout@v6
+      - name: Install uv with Python 3.13
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - name: Install dependencies and pylops
+        run: uv sync --locked --group dev
+      - name: Test Array API suite
+        env:
+          PYLOPS_ARRAY_API: "1"
+          SCIPY_ARRAY_API: "1"
+        run: uv run pytest --color=yes pytests/test_array_api.py
