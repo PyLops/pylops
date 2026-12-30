@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
@@ -21,6 +21,47 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/bc/a8/eb55fab589c56f9b6be2b3fd6997aa04bb6f3da93b01154ce6fc8e799db2/anytree-2.13.0.tar.gz", hash = "sha256:c9d3aa6825fdd06af7ebb05b4ef291d2db63e62bb1f9b7d9b71354be9d362714", size = 48389, upload-time = "2025-04-08T21:06:30.662Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/7b/98/f6aa7fe0783e42be3093d8ef1b0ecdc22c34c0d69640dfb37f56925cb141/anytree-2.13.0-py3-none-any.whl", hash = "sha256:4cbcf10df36b1f1cba131b7e487ff3edafc9d6e932a3c70071b5b768bab901ff", size = 45077, upload-time = "2025-04-08T21:06:29.494Z" },
+]
+
+[[package]]
+name = "array-api-compat"
+version = "1.16.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/da/88/d7b0f89b1ad0f42ef94b8440fff87b7c0b69701b3c30a5b160fdbc850f25/array_api_compat-1.16.0.tar.gz", hash = "sha256:c8117cb4d6c7aacaec38c2705f72509e342c20b1a716a04cb5397a611f122d51", size = 134991, upload-time = "2026-10-25T18:37:17.582Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d0/09/cab56a48b7e83609831c96f36658f9e30421877875071f2413eb591cf756/array_api_compat-1.16.0-py3-none-any.whl", hash = "sha256:0464934d7d5f1e9b728b2e248da52400630b1fcb46b70073eab3c7ae084290aa", size = 81744, upload-time = "2026-10-25T18:37:15.934Z" },
+]
+
+[[package]]
+name = "array-api-extra"
+version = "0.11.5"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+dependencies = [
+    { name = "array-api-compat" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/6d/89/4d216d35f391b0a289d9b6c83f387c3d65b1629f6bb2cf03c7693503cf97/array_api_extra-0.11.5.tar.gz", hash = "sha256:1f0de7dde3326a7157a63ddbcfab7409b38248f0685e5a0670bd9044a54fcac0", size = 112803, upload-time = "2026-10-25T12:34:39.431Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1b/52/859ec72a8a22d616307a933de7edbb9a14b004873a7ac3d830f29dc96880/array_api_extra-0.11.5-py3-none-any.whl", hash = "sha256:872814852b992595ee84ed1356bebb74c6c1b12b6c1546f0169cc4b5ceb59b60", size = 120294, upload-time = "2026-10-25T12:34:37.884Z" },
+]
+
+[[package]]
+name = "array-api-extra"
+version = "0.12.0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.12.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+dependencies = [
+    { name = "array-api-compat" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f2/e3/57b892606a33d453254d301c717e2b0f85b3bf649727db21bf66137961fc/array_api_extra-0.12.0.tar.gz", hash = "sha256:30b720e704c8fc49db40a2e0511af4be6aaae7b9e616c4d67da39e358c22e617", size = 114081, upload-time = "2026-12-07T12:56:23.086Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0c/09/9e5abe76448ceb2cbb4c9608ac152b7fa1f4eadc6e29410358d5a4f3af66/array_api_extra-0.12.0-py3-none-any.whl", hash = "sha256:b78b902a19c69e8b067912bbea3b2b450d98430b8475070c98fe6e6e5b6fe073", size = 121338, upload-time = "2026-12-07T12:56:21.757Z" },
 ]
 
 [[package]]
@@ -1084,6 +1125,9 @@ wheels = [
 name = "pylops"
 source = { editable = "../../" }
 dependencies = [
+    { name = "array-api-compat" },
+    { name = "array-api-extra", version = "0.11.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "array-api-extra", version = "0.12.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "numpy" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://software.repos.intel.com/python/pypi" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://software.repos.intel.com/python/pypi" }, marker = "python_full_version >= '3.12'" },
@@ -1118,6 +1162,8 @@ stat = [
 
 [package.metadata]
 requires-dist = [
+    { name = "array-api-compat" },
+    { name = "array-api-extra" },
     { name = "astra-toolbox", marker = "sys_platform == 'linux' and extra == 'advanced'" },
     { name = "cupy-cuda12x", marker = "extra == 'gpu-cu12'" },
     { name = "cupy-cuda13x", marker = "extra == 'gpu-cu13'" },
@@ -1150,6 +1196,7 @@ provides-extras = ["advanced", "deep", "deep-cu126", "deep-cu128", "deep-cu13", 
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "array-api-strict" },
     { name = "autopep8" },
     { name = "coverage" },
     { name = "mypy" },
