@@ -51,6 +51,10 @@ class ArrayNamespace(Protocol):
         self, obj: Any, /, *, dtype: Any = None, copy: bool | None = None
     ) -> ArrayProtocol: ...
 
+    def astype(
+        self, x: ArrayProtocol, dtype: Any, /, *, copy: bool = True
+    ) -> ArrayProtocol: ...
+
     def zeros(
         self, shape: int | tuple[int, ...], /, *, dtype: Any = None, device: Any = None
     ) -> ArrayProtocol: ...

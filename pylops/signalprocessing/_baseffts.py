@@ -15,7 +15,13 @@ from pylops.utils.backend import (
     get_normalize_axis_index,
     get_real_dtype,
 )
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import (
+    ArrayNamespace,
+    ArrayProtocol,
+    DTypeLike,
+    InputDimsLike,
+    NDArray,
+)
 
 
 class _FFTNorms(Enum):
@@ -24,7 +30,9 @@ class _FFTNorms(Enum):
     ONE_OVER_N = auto()
 
 
-def _swapaxes(xp, x, axis1: int, axis2: int):
+def _swapaxes(
+    xp: ArrayNamespace, x: ArrayProtocol, axis1: int, axis2: int
+) -> ArrayProtocol:
     """Swap two axes using Array API permute_dims."""
     ndim = x.ndim
     a1 = axis1 % ndim
@@ -36,7 +44,7 @@ def _swapaxes(xp, x, axis1: int, axis2: int):
     return xp.permute_dims(x, tuple(perm))
 
 
-def _ensure_complex(xp, x):
+def _ensure_complex(xp: ArrayNamespace, x: ArrayProtocol) -> ArrayProtocol:
     """Promote real floating arrays to matching complex dtype for Array API fft."""
     if not xp.isdtype(x.dtype, "complex floating"):
         cdtype = xp.complex64 if x.dtype == xp.float32 else xp.complex128
@@ -139,7 +147,12 @@ class _BaseFFT(LinearOperator):
         self.rdtype = get_real_dtype(dtype) if self.real else np.dtype(dtype)
         self.cdtype = get_complex_dtype(dtype)
         clinear = False if self.real or np.issubdtype(dtype, np.floating) else True
-        super().__init__(dtype=self.cdtype, dims=dims, dimsd=dimsd, clinear=clinear)
+        super().__init__(
+            dtype=self.cdtype,
+            dims=tuple(int(d) for d in dims),
+            dimsd=tuple(int(d) for d in dimsd),
+            clinear=clinear,
+        )
 
         self._norm_kwargs: dict[str, str | None] = {"norm": None}
         if self.norm is _FFTNorms.ORTHO:
@@ -153,7 +166,12 @@ class _BaseFFT(LinearOperator):
             + [slice(1, 1 + (int(self.nfft) - 1) // 2)]
         )
 
-    def __truediv__(self, y: NDArray) -> NDArray:
+    def __truediv__(
+        self,
+        y: NDArray,
+        niter: int = 100,
+        densesolver: str = "scipy",
+    ) -> NDArray:
         if self.norm is not _FFTNorms.ORTHO:
             return self._rmatvec(y) / self._scale
         return self._rmatvec(y)
@@ -198,11 +216,11 @@ class _BaseFFTND(LinearOperator):
             )
 
         nffts = _value_or_sized_to_array(nffts, repeat=self.naxes)
-        if len(nffts[np.equal(nffts, None)]) > 0:  # Found None(s) in nffts
-            nffts[np.equal(nffts, None)] = np.array(
-                [dims[d] for d, n in zip(axes, nffts, strict=True) if n is None]
+        if any(n is None for n in nffts):  # Found None(s) in nffts
+            nffts = np.array(
+                [dims[d] if n is None else n for d, n in zip(axes, nffts, strict=True)],
+                dtype=dims.dtype,
             )
-            nffts = nffts.astype(np.array(dims).dtype)
         _raise_on_wrong_dtype(nffts, np.integer, "nffts")
         self.nffts = _value_or_sized_to_tuple(
             nffts
@@ -223,6 +241,13 @@ class _BaseFFTND(LinearOperator):
             fftshift_after, repeat=self.naxes
         )
         _raise_on_wrong_dtype(self.fftshift_after, bool, "fftshift_after")
+
+        self._ifftshift_before_axes: tuple[int, ...] = tuple(
+            int(a) for a, s in zip(self.axes, self.ifftshift_before, strict=True) if s
+        )
+        self._fftshift_after_axes: tuple[int, ...] = tuple(
+            int(a) for a, s in zip(self.axes, self.fftshift_after, strict=True) if s
+        )
 
         if (
             self.naxes != len(self.nffts)
@@ -316,7 +341,12 @@ class _BaseFFTND(LinearOperator):
         self.rdtype = get_real_dtype(dtype) if self.real else np.dtype(dtype)
         self.cdtype = get_complex_dtype(dtype)
         clinear = False if self.real or np.issubdtype(dtype, np.floating) else True
-        super().__init__(dtype=self.cdtype, dims=dims, dimsd=dimsd, clinear=clinear)
+        super().__init__(
+            dtype=self.cdtype,
+            dims=tuple(int(d) for d in dims),
+            dimsd=tuple(int(d) for d in dimsd),
+            clinear=clinear,
+        )
 
         self._norm_kwargs: dict[str, str | None] = {"norm": None}
         if self.norm is _FFTNorms.ORTHO:
@@ -330,7 +360,12 @@ class _BaseFFTND(LinearOperator):
             + [slice(1, 1 + (int(self.nffts[-1]) - 1) // 2)]
         )
 
-    def __truediv__(self, y: NDArray) -> NDArray:
+    def __truediv__(
+        self,
+        y: NDArray,
+        niter: int = 100,
+        densesolver: str = "scipy",
+    ) -> NDArray:
         if self.norm is not _FFTNorms.ORTHO:
             return self._rmatvec(y) / self._scale
         return self._rmatvec(y)
