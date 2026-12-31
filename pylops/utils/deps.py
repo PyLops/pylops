@@ -14,6 +14,7 @@ __all__ = [
     "spgl1_enabled",
     "sympy_enabled",
     "torch_enabled",
+    "array_api_enabled",
 ]
 
 import os
@@ -325,3 +326,7 @@ sympy_enabled = util.find_spec("sympy") is not None
 torch_enabled = util.find_spec("torch") is not None
 pytensor_enabled = util.find_spec("pytensor") is not None
 mkl_fft_enabled = util.find_spec("mkl_fft") is not None
+array_api_enabled: bool = os.getenv("PYLOPS_ARRAY_API", "0").strip().lower() in (
+    "1",
+    "true",
+)

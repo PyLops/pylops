@@ -1,12 +1,16 @@
 __all__ = ["Gradient"]
 
 
+from typing import Any
+
 from pylops import LinearOperator
 from pylops.basicoperators import FirstDerivative, VStack
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, Tderivkind
+from pylops.utils.backend import xp_capabilities
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike, Tderivkind
 
 
+@xp_capabilities()
 class Gradient(LinearOperator):
     r"""Gradient.
 
@@ -96,7 +100,7 @@ class Gradient(LinearOperator):
                 FirstDerivative(
                     dims=dims,
                     axis=iax,
-                    sampling=sampling[iax],
+                    sampling=float(sampling[iax]),
                     edge=edge,
                     kind=kind,
                     dtype=dtype,
@@ -106,8 +110,8 @@ class Gradient(LinearOperator):
         )
         super().__init__(Op=Op, dims=dims, dimsd=(ndims, *dims), name=name)
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: ArrayProtocol) -> Any:
         return super()._matvec(x)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: ArrayProtocol) -> Any:
         return super()._rmatvec(x)

@@ -8,15 +8,17 @@ import numpy as np
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
 from pylops.utils.backend import (
-    get_array_module,
+    array_zeros,
     get_normalize_axis_index,
     inplace_add,
     inplace_set,
+    xp_capabilities,
 )
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, Tderivkind
 
 
+@xp_capabilities()
 class FirstDerivative(LinearOperator):
     r"""First derivative.
 
@@ -157,8 +159,7 @@ class FirstDerivative(LinearOperator):
 
     @reshaped(swapaxis=True)
     def _matvec_forward(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = array_zeros(x, dtype=self.dtype)
         # y[..., :-1] = (x[..., 1:] - x[..., :-1]) / self.sampling
         y = inplace_set(
             (x[..., 1:] - x[..., :-1]) / self.sampling, y, self._slice[None][-1]
@@ -167,19 +168,16 @@ class FirstDerivative(LinearOperator):
 
     @reshaped(swapaxis=True)
     def _rmatvec_forward(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = array_zeros(x, dtype=self.dtype)
         # y[..., :-1] -= x[..., :-1]
         y = inplace_add(-x[..., :-1], y, self._slice[None][-1])
         # y[..., 1:] += x[..., :-1]
         y = inplace_add(x[..., :-1], y, self._slice[1][None])
-        y /= self.sampling
-        return y
+        return y / self.sampling
 
     @reshaped(swapaxis=True)
     def _matvec_centered3(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = array_zeros(x, dtype=self.dtype)
         # y[..., 1:-1] = 0.5 * (x[..., 2:] - x[..., :-2])
         y = inplace_set(0.5 * (x[..., 2:] - x[..., :-2]), y, self._slice[1][-1])
         if self.edge:
@@ -187,13 +185,11 @@ class FirstDerivative(LinearOperator):
             y = inplace_set(x[..., 1] - x[..., 0], y, self._sample[0])
             # y[..., -1] = x[..., -1] - x[..., -2]
             y = inplace_set(x[..., -1] - x[..., -2], y, self._sample[-1])
-        y /= self.sampling
-        return y
+        return y / self.sampling
 
     @reshaped(swapaxis=True)
     def _rmatvec_centered3(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = array_zeros(x, dtype=self.dtype)
         # y[..., :-2] -= 0.5 * x[..., 1:-1]
         y = inplace_add(-0.5 * x[..., 1:-1], y, self._slice[None][-2])
         # y[..., 2:] += 0.5 * x[..., 1:-1]
@@ -207,13 +203,11 @@ class FirstDerivative(LinearOperator):
             y = inplace_add(-x[..., -1], y, self._sample[-2])
             # y[..., -1] += x[..., -1]
             y = inplace_add(x[..., -1], y, self._sample[-1])
-        y /= self.sampling
-        return y
+        return y / self.sampling
 
     @reshaped(swapaxis=True)
     def _matvec_centered5(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = array_zeros(x, dtype=self.dtype)
         # y[..., 2:-2] = (
         #     x[..., :-4] / 12.0
         #     - 2 * x[..., 1:-3] / 3.0
@@ -239,13 +233,11 @@ class FirstDerivative(LinearOperator):
             y = inplace_set(0.5 * (x[..., -1] - x[..., -3]), y, self._sample[-2])
             # y[..., -1] = x[..., -1] - x[..., -2]
             y = inplace_set(x[..., -1] - x[..., -2], y, self._sample[-1])
-        y /= self.sampling
-        return y
+        return y / self.sampling
 
     @reshaped(swapaxis=True)
     def _rmatvec_centered5(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = array_zeros(x, dtype=self.dtype)
         # y[..., :-4] += x[..., 2:-2] / 12.0
         y = inplace_add(x[..., 2:-2] / 12.0, y, self._slice[None][-4])
         # y[..., 1:-3] -= 2.0 * x[..., 2:-2] / 3.0
@@ -267,13 +259,11 @@ class FirstDerivative(LinearOperator):
             y = inplace_add(-x[..., -1], y, self._sample[-2])
             # y[..., -1] += 0.5 * x[..., -2] + x[..., -1]
             y = inplace_add(0.5 * x[..., -2] + x[..., -1], y, self._sample[-1])
-        y /= self.sampling
-        return y
+        return y / self.sampling
 
     @reshaped(swapaxis=True)
     def _matvec_backward(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = array_zeros(x, dtype=self.dtype)
         # y[..., 1:] = (x[..., 1:] - x[..., :-1]) / self.sampling
         y = inplace_set(
             (x[..., 1:] - x[..., :-1]) / self.sampling, y, self._slice[1][None]
@@ -282,11 +272,9 @@ class FirstDerivative(LinearOperator):
 
     @reshaped(swapaxis=True)
     def _rmatvec_backward(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        y = ncp.zeros(x.shape, self.dtype)
+        y = array_zeros(x, dtype=self.dtype)
         # y[..., :-1] -= x[..., 1:]
         y = inplace_add(-x[..., 1:], y, self._slice[None][-1])
         # y[..., 1:] += x[..., 1:]
         y = inplace_add(x[..., 1:], y, self._slice[1][None])
-        y /= self.sampling
-        return y
+        return y / self.sampling

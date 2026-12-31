@@ -15,10 +15,12 @@ from pylops.optimization.leastsquares import preconditioned_inversion
 from pylops.signalprocessing import FFT, Fredholm1
 from pylops.utils import dottest as Dottest
 from pylops.utils.backend import (
+    array_concat,
     get_array_module,
     get_fftconvolve,
     get_module_name,
     to_cupy_conditional,
+    xp_capabilities,
 )
 from pylops.utils.typing import NDArray, Tfftengine_nsf
 
@@ -127,6 +129,12 @@ def _MDC(
     return MDCop
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "uses to_cupy_conditional and FFT/Fredholm1/Transpose"),
+    ),
+    reason="composite operator over Transpose, FFT, and Fredholm1",
+)
 def MDC(
     G: NDArray,
     nt: int,
@@ -261,6 +269,14 @@ def MDC(
     return MOp
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=(
+        ("array_api_strict", "uses filtfilt, get_fftconvolve, and scipy lsqr"),
+    ),
+    reason="eager inversion wrapper over MDC",
+)
 def MDD(
     G: NDArray,
     d: NDArray,
@@ -421,8 +437,8 @@ def MDD(
 
     # Add negative part to data and model
     if twosided and add_negative:
-        G = ncp.concatenate((ncp.zeros((ns, nr, nt - 1), dtype=G.dtype), G), axis=-1)
-        d = ncp.concatenate(
+        G = array_concat((ncp.zeros((ns, nr, nt - 1), dtype=G.dtype), G), axis=-1)
+        d = array_concat(
             (ncp.zeros((*d.shape[:-1], nt - 1), dtype=d.dtype), d), axis=-1
         )
     # Bring kernel to frequency domain

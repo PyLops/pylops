@@ -1,18 +1,20 @@
 __all__ = ["Sum"]
 
 import logging
+from typing import Any
 
 import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module
+from pylops.utils.backend import get_array_module, xp_capabilities
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 logger = logging.getLogger(__name__)
 
 
+@xp_capabilities()
 class Sum(LinearOperator):
     r"""Sum operator.
 
@@ -99,22 +101,23 @@ class Sum(LinearOperator):
         super().__init__(
             dtype=np.dtype(dtype),
             dims=dims,
-            dimsd=dimsd,
+            dimsd=tuple(dimsd),
             forceflat=forceflat,
             name=name,
         )
 
-        # array of ones with dims of model in self.axis for np.tile in adjoint mode
-        self._tile = np.ones(len(self.dims), dtype=int)
-        self._tile[self.axis] = self.dims[self.axis]
+        # tuple of ones with dims of model in self.axis for tile in adjoint mode
+        tile = [1] * len(self.dims)
+        tile[self.axis] = int(self.dims[self.axis])
+        self._tile = tuple(tile)
 
     @reshaped
-    def _matvec(self, x: NDArray) -> NDArray:
-        return x.sum(axis=self.axis)
-
-    @reshaped
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: ArrayProtocol) -> Any:
         ncp = get_array_module(x)
-        y = ncp.expand_dims(x, self.axis)
-        y = ncp.tile(y, self._tile)
-        return y
+        return ncp.sum(x, axis=self.axis)
+
+    @reshaped
+    def _rmatvec(self, x: ArrayProtocol) -> Any:
+        ncp = get_array_module(x)
+        y = ncp.expand_dims(x, axis=self.axis)
+        return ncp.tile(y, self._tile)

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 
+from pylops.utils.backend import array_vector_norm
 from pylops.utils.metrics import mae, mse, psnr, snr
 from pylops.utils.typing import NDArray
 
@@ -171,7 +172,7 @@ class CostToDataCallback(Callbacks):
         self.stop = False
 
     def on_setup_end(self, solver: "Solver", x: NDArray) -> None:
-        self.ynorm = solver.ncp.linalg.norm(solver.y)
+        self.ynorm = array_vector_norm(solver.y)
 
     def on_step_end(self, solver: "Solver", x: NDArray) -> None:
         if solver.cost[-1] < self.rtol * self.ynorm:

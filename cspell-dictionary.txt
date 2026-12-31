@@ -49,6 +49,7 @@ aperturemin
 aperturetap
 aptap
 aradon
+arange
 argwhere
 arnorm
 Arop
@@ -83,6 +84,7 @@ basicoperators
 Basym
 Beramos
 Bezir
+BGGR
 bidiagonalization
 bilinearly
 bior
@@ -112,9 +114,9 @@ Bsymbolic
 btol
 byot
 bysource
-Candès
 cako
 cand
+Candès
 caplog
 capsys
 causalintegration
@@ -127,6 +129,7 @@ cdtype
 centeredh
 CFLAGS
 cgls
+cglsc
 cgsolve
 Chartrand
 checklevel
@@ -152,6 +155,7 @@ complexcast
 complexflag
 complexfloating
 compositeops
+conjadjoint
 conjop
 conlim
 convfunc
@@ -277,8 +281,8 @@ dottest
 downgoing
 dpoint
 dpsf
-drho
 Draganov
+drho
 dsamp
 dshape
 dshift
@@ -311,6 +315,7 @@ edgecolor
 edgecolors
 ehthumbs
 eigensolver
+eigensolvers
 eigh
 eigs
 eigsdict
@@ -358,6 +363,7 @@ Filho
 filippo
 filt
 filterdata
+finfo
 firstderivative
 fista
 fistasolve
@@ -379,6 +385,7 @@ Frawley
 Frenk
 Frobenius
 fromflat
+fromlist
 fromx
 Frop
 fshift
@@ -391,6 +398,7 @@ gaoflow
 gaussianity
 gaussians
 gazx
+GBRG
 gbtrf
 gbtrs
 Geophy
@@ -406,6 +414,7 @@ goncharov
 Gopjax
 Gpop
 gradcheck
+GRBG
 griddata
 gridspec
 gsub
@@ -528,6 +537,7 @@ irls
 irlssolve
 isample
 iscomplexobj
+isdtype
 ishift
 isintlike
 isjax
@@ -539,6 +549,7 @@ isscan
 isshape
 issubdtype
 ista
+istac
 istart
 istasolve
 istop
@@ -616,7 +627,9 @@ lobpcg
 logspace
 logx
 lowpass
+lreg
 lrop
+lscaled
 lskopintseva
 lsqr
 lsqrsolve
@@ -626,9 +639,9 @@ Lyubov
 madj
 maecmp
 maesame
-makeaxis
 majorization
 majorize
+makeaxis
 Manen
 marchenko
 Mardan
@@ -713,6 +726,7 @@ ndimpad
 ndimpow
 ndims
 nearestinterp
+negadjoint
 Negrello
 neigs
 neigsmax
@@ -747,6 +761,7 @@ nitero
 niteromp
 njit
 nkeys
+nlarge
 nlevels
 nlines
 nmask
@@ -758,6 +773,8 @@ nnops
 nodir
 nogil
 noinplace
+nonorm
+nonorthogonal
 nonstatconvolve
 nonstationary
 nops
@@ -789,6 +806,7 @@ nrhs
 nsamples
 nselected
 nsize
+nsmall
 nsmooth
 nsmoothx
 nsmoothz
@@ -866,7 +884,9 @@ padbeg
 padd
 padend
 padop
+padtruncate
 parmod
+parops
 parord
 parpwd
 parwav
@@ -891,6 +911,7 @@ pmax
 posargs
 posedness
 poststack
+poweradjoint
 powerlimits
 PPPS
 PPSP
@@ -903,6 +924,7 @@ Preop
 prependpath
 prestack
 prisae
+productadjoint
 proposedname
 pseudoreshape
 psfadj
@@ -953,7 +975,9 @@ rbio
 rcallback
 rcond
 rdtype
+realdtype
 realimag
+realinput
 realop
 recdata
 recii
@@ -982,6 +1006,7 @@ rfft
 rfftfreq
 rfftn
 rgap
+RGGB
 rhobar
 rhodw
 rholap
@@ -1013,7 +1038,9 @@ ropdtype
 Ropn
 ROTF
 rowspan
+rproduct
 rrho
+rscaled
 rsolve
 rtol
 Rtwosided
@@ -1040,6 +1067,7 @@ seislet
 seismicevents
 seismicinterpolation
 semilogy
+semiorthogonal
 servedoc
 setp
 setpreallocate
@@ -1399,6 +1427,7 @@ xspgl
 xstack
 xstored
 xsub
+xsym
 xticks
 xtrue
 xupdate
@@ -1409,6 +1438,7 @@ xytext
 yana
 yblock
 ycached
+ycomplex
 ycusi
 ydec
 yextremes
@@ -1434,6 +1464,7 @@ yreft
 yreg
 ystack
 ystored
+ysym
 yticklabels
 yticks
 Yuxi
@@ -1451,24 +1482,4 @@ zprop
 zrec
 ztop
 Zunino
-RGGB
-BGGR
-GRBG
-GBRG
-conjadjoint
-lscaled
-negadjoint
-nlarge
-nonorm
-nonorthogonal
-nsmall
-padtruncate
-parops
-poweradjoint
-productadjoint
-realdtype
-realinput
-rproduct
-rscaled
-semiorthogonal
-ycomplex
+gdims

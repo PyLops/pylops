@@ -10,7 +10,11 @@ import numpy as np
 from pylops import LinearOperator
 from pylops.signalprocessing import Convolve2D
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module, get_normalize_axis_index
+from pylops.utils.backend import (
+    get_array_module,
+    get_normalize_axis_index,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, SamplingLike
 
@@ -58,6 +62,10 @@ def standard_deviation_from_attenuation(
     return sigma
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "delegates to Convolve2D"),),
+    reason="delegates to Convolve2D",
+)
 class Downsample2D(LinearOperator):
     r"""2D downsampling operator.
 

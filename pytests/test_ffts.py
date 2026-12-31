@@ -1095,6 +1095,8 @@ def test_FFT2D_norm_nffts(par):
 def test_FFTND_small_complex(par):
     if par["engine"] == "mkl_fft" and not mkl_fft_enabled:
         pytest.skip("mkl_fft is not installed")
+    if par["engine"] != "numpy" and backend == "cupy":
+        pytest.skip(f"{par['engine']} does not work with CuPy arrays")
     dtype, decimal = par["dtype_precision"]
     norm = par["norm"]
 
@@ -1111,6 +1113,7 @@ def test_FFTND_small_complex(par):
         dims=x.shape,
         axes=(0, 1),
         norm=norm,
+        engine=par["engine"],
         dtype=dtype,
     )
 

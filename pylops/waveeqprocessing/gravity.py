@@ -9,6 +9,7 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils import deps
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, NDArray, Tengine_nn
 
@@ -26,6 +27,10 @@ logger = logging.getLogger(__name__)
 GAMMA = 6.6743e-3
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="uses NumPy/Numba kernels",
+)
 class Gravity(LinearOperator):
     r"""Gravity modelling operator.
 

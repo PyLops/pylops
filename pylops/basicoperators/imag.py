@@ -4,10 +4,13 @@ __all__ = ["Imag"]
 import numpy as np
 
 from pylops import LinearOperator
+from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.backend import array_namespace, xp_capabilities
+from pylops.utils.typing import ArrayT, DTypeLike, InputDimsLike
 
 
+@xp_capabilities()
 class Imag(LinearOperator):
     r"""Imag operator.
 
@@ -68,8 +71,12 @@ class Imag(LinearOperator):
         )
         self.rdtype = np.real(np.ones(1, self.dtype)).dtype
 
-    def _matvec(self, x: NDArray) -> NDArray:
-        return x.imag.astype(self.rdtype)
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        xp = array_namespace(x)
+        im = xp.imag(x) if xp.isdtype(x.dtype, "complex floating") else xp.zeros_like(x)
+        return im if deps.array_api_enabled else xp.astype(im, self.rdtype)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        return (0 + 1j * x.real).astype(self.dtype)
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        xp = array_namespace(x)
+        c: ArrayT = 1j * xp.real(x)
+        return c if deps.array_api_enabled else xp.astype(c, self.dtype)

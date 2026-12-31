@@ -8,6 +8,7 @@ import numpy as np
 from pylops import LinearOperator
 from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
@@ -20,6 +21,10 @@ else:
     cUDCT = None
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="delegates to external curvelets library",
+)
 class UDCT(LinearOperator):
     r"""Uniform Discrete Curvelet Transform
 

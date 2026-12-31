@@ -5,9 +5,11 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.backend import array_namespace, xp_capabilities
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
+@xp_capabilities()
 class Conj(LinearOperator):
     r"""Complex conjugate operator.
 
@@ -63,8 +65,8 @@ class Conj(LinearOperator):
             dtype=np.dtype(dtype), dims=dims, dimsd=dims, clinear=False, name=name
         )
 
-    def _matvec(self, x: NDArray) -> NDArray:
-        return x.conj()
+    def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        return array_namespace(x).conj(x)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        return x.conj()
+    def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        return array_namespace(x).conj(x)

@@ -1,16 +1,19 @@
 __all__ = ["Pad"]
 
 from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
+from array_api_extra import pad as _xpx_pad
 
 from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
+@xp_capabilities()
 class Pad(OrthogonalOperator):
     r"""Pad operator.
 
@@ -88,23 +91,36 @@ class Pad(OrthogonalOperator):
             raise ValueError(msg)
         dims = _value_or_sized_to_tuple(dims)
         # Accept (padbeg, padend) and [(padbeg, padend)]
-        self.pad: Sequence = [pad] if len(dims) == 1 and len(pad) == 2 else pad
-        dimsd = [
+        self.pad: Sequence[tuple[int, int]]
+        if (
+            len(dims) == 1
+            and len(pad) == 2
+            and isinstance(pad[0], (int, np.integer))
+            and isinstance(pad[1], (int, np.integer))
+        ):
+            self.pad = [(int(pad[0]), int(pad[1]))]
+        else:
+            self.pad = [
+                (int(p[0]), int(p[1]))
+                for p in pad
+                if not isinstance(p, (int, np.integer))
+            ]
+        dimsd = tuple(
             dim + before + after
             for dim, (before, after) in zip(dims, self.pad, strict=True)
-        ]
+        )
         super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
         # zero-padding is an isometry (orthogonal when no padding is applied)
         self.ortkind = "full" if self.shape[0] == self.shape[1] else "isometry"
 
     @reshaped
-    def _matvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        return ncp.pad(x, self.pad, mode="constant")
+    def _matvec(self, x: Any) -> Any:
+        return _xpx_pad(x, self.pad, mode="constant")
 
     @reshaped
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        for ax, (before, _) in enumerate(self.pad):
-            x = ncp.take(x, ncp.arange(before, before + self.dims[ax]), axis=ax)
-        return x
+    def _rmatvec(self, x: ArrayProtocol) -> Any:
+        slices = tuple(
+            slice(before, before + dim)
+            for dim, (before, _) in zip(self.dims, self.pad, strict=True)
+        )
+        return x[slices]

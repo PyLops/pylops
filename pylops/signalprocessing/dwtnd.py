@@ -7,6 +7,7 @@ import numpy as np
 from pylops.basicoperators import Pad
 from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils import deps
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 from .dwt import _adjointwavelet, _checklevel, _checkwavelet, _orthogonalwavelet
@@ -17,6 +18,10 @@ if pywt_message is None:
     import pywt
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="delegates to external pywt library",
+)
 class DWTND(OrthogonalOperator):
     """N-dimensional Wavelet operator.
 
@@ -102,16 +107,20 @@ class DWTND(OrthogonalOperator):
         _checklevel(level)
 
         # define padding for length to be power of 2
-        ndimpow2 = [max(2 ** ceil(log(dims[ax], 2)), 2**level) for ax in axes]
-        pad = [(0, 0)] * len(dims)
-        for i, ax in enumerate(axes):
-            pad[ax] = (0, ndimpow2[i] - dims[ax])
-        self.pad = Pad(dims, pad)
-        self.axes = axes
-        dimsd = list(dims)
-        for i, ax in enumerate(axes):
+        dims_t = tuple(int(d) for d in dims)
+        axes_t = tuple(int(ax) for ax in axes)
+        ndimpow2 = [max(2 ** ceil(log(dims_t[ax], 2)), 2**level) for ax in axes_t]
+        pad = [(0, 0)] * len(dims_t)
+        for i, ax in enumerate(axes_t):
+            pad[ax] = (0, ndimpow2[i] - dims_t[ax])
+        self.pad = Pad(dims_t, pad)
+        self.axes = axes_t
+        dimsd = list(dims_t)
+        for i, ax in enumerate(axes_t):
             dimsd[ax] = ndimpow2[i]
-        super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
+        super().__init__(
+            dtype=np.dtype(dtype), dims=dims_t, dimsd=tuple(dimsd), name=name
+        )
 
         # apply transform once again to find out slices
         _, self.sl = pywt.coeffs_to_array(

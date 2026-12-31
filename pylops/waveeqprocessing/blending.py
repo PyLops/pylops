@@ -10,11 +10,22 @@ import numpy as np
 from pylops import LinearOperator
 from pylops.basicoperators import BlockDiag, HStack, Pad
 from pylops.signalprocessing import Shift
-from pylops.utils.backend import get_array_module, inplace_add, inplace_set
+from pylops.utils.backend import (
+    get_array_module,
+    inplace_add,
+    inplace_set,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, NDArray
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "uses inplace_add/inplace_set scatter accumulation"),
+    ),
+    reason="NumPy/CuPy/JAX blending via inplace_add/inplace_set",
+)
 class BlendingContinuous(LinearOperator):
     r"""Continuous blending operator
 
@@ -245,6 +256,10 @@ class BlendingContinuous(LinearOperator):
             self._rmatvec = self._rmatvec_largerecs
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "delegates to Pad/BlockDiag/Shift"),),
+    reason="composite blending operator via BlockDiag, HStack, Pad, Shift",
+)
 def BlendingGroup(
     nt: int,
     nr: int,
@@ -349,6 +364,10 @@ def BlendingGroup(
     return Bop
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "delegates to Pad/BlockDiag/Shift"),),
+    reason="composite blending operator via BlockDiag, HStack, Pad, Shift",
+)
 def BlendingHalf(
     nt: int,
     nr: int,

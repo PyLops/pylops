@@ -1,9 +1,11 @@
 __all__ = ["LinearRegression"]
 
 from pylops.basicoperators import Regression
-from pylops.utils.typing import DTypeLike, NDArray
+from pylops.utils.backend import xp_capabilities
+from pylops.utils.typing import ArrayProtocol, DTypeLike
 
 
+@xp_capabilities()
 class LinearRegression(Regression):
     r"""Linear regression.
 
@@ -68,5 +70,7 @@ class LinearRegression(Regression):
     ``order=1``.
     """
 
-    def __init__(self, taxis: NDArray, dtype: DTypeLike = "float64", name: str = "L"):
+    def __init__(
+        self, taxis: ArrayProtocol, dtype: DTypeLike = "float64", name: str = "L"
+    ) -> None:
         super().__init__(taxis=taxis, order=1, dtype=dtype, name=name)

@@ -1,12 +1,13 @@
 __all__ = ["DTCWT"]
 
-from typing import Any, NewType
+from typing import Protocol
 
 import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils import deps
 from pylops.utils._internal import _value_or_sized_to_tuple
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
@@ -15,13 +16,21 @@ dtcwt_message = deps.dtcwt_import("the dtcwt module")
 if dtcwt_message is None:
     import dtcwt
 
-    pyramid_type = dtcwt.numpy.common.Pyramid
-else:
-    pyramid_type = Any
 
-PyramidType = NewType("PyramidType", pyramid_type)
+class PyramidType(Protocol):
+    """Minimal structural protocol for ``dtcwt.Pyramid``."""
+
+    @property
+    def lowpass(self) -> NDArray: ...
+
+    @property
+    def highpasses(self) -> tuple[NDArray, ...]: ...
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="delegates to external dtcwt library",
+)
 class DTCWT(LinearOperator):
     r"""Dual-Tree Complex Wavelet Transform
 
@@ -151,7 +160,7 @@ class DTCWT(LinearOperator):
 
     def _interpret_coeffs(
         self,
-        dims: int | InputDimsLike,
+        dims: InputDimsLike,
         axis: int,
     ) -> None:
         x = np.ones(dims[axis])

@@ -11,7 +11,7 @@ from scipy.sparse.linalg import lsqr
 from pylops import Diagonal, Identity, LinearOperator, Pad, aslinearoperator
 from pylops.signalprocessing import FFT
 from pylops.utils import dottest as Dottest
-from pylops.utils.backend import to_cupy_conditional
+from pylops.utils.backend import to_cupy_conditional, xp_capabilities
 from pylops.utils.tapers import taper2d, taper3d
 from pylops.utils.typing import DTypeLike, NDArray, SamplingLike, Tfftengine_nsf
 
@@ -71,6 +71,12 @@ class _PhaseShift(LinearOperator):
         return y.ravel()
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "uses to_cupy_conditional and taper2d/taper3d"),
+    ),
+    reason="composite operator over Pad, FFT, and Diagonal",
+)
 def PhaseShift(
     vel: float,
     dz: float,
@@ -199,6 +205,12 @@ def PhaseShift(
     return Pop
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=(("array_api_strict", "uses to_cupy_conditional and scipy lsqr"),),
+    reason="eager inversion wrapper over PhaseShift",
+)
 def Deghosting(
     p: NDArray,
     nt: int,

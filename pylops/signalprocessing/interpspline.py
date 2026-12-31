@@ -14,7 +14,7 @@ from scipy.sparse import csr_matrix
 from pylops import LinearOperator
 from pylops.signalprocessing._interp_utils import _clip_iava_above_last_sample_index
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_normalize_axis_index
+from pylops.utils.backend import get_normalize_axis_index, xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import (
     DTypeLike,
@@ -557,6 +557,10 @@ def _make_cubic_spline_x_csr(
     )
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="uses scipy.linalg.get_lapack_funcs and scipy.sparse.csr_matrix",
+)
 class InterpCubicSpline(LinearOperator):
     r"""
     Cubic spline interpolation operator.

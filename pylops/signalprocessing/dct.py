@@ -7,10 +7,12 @@ from scipy import fft
 
 from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
+from pylops.utils.backend import array_namespace, xp_capabilities
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import ArrayT, DTypeLike, InputDimsLike
 
 
+@xp_capabilities(reason="Array API supported with SciPy >= 1.13 and SCIPY_ARRAY_API=1")
 class DCT(OrthogonalOperator):
     r"""Discrete Cosine Transform.
 
@@ -90,13 +92,19 @@ class DCT(OrthogonalOperator):
         )
 
     @reshaped
-    def _matvec(self, x: NDArray) -> NDArray:
-        return fft.dctn(
-            x, axes=self.axes, type=self.type, norm="ortho", workers=self.workers
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = array_namespace(x).asarray(
+            fft.dctn(
+                x, axes=self.axes, type=self.type, norm="ortho", workers=self.workers
+            )
         )
+        return res
 
     @reshaped
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        return fft.idctn(
-            x, axes=self.axes, type=self.type, norm="ortho", workers=self.workers
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = array_namespace(x).asarray(
+            fft.idctn(
+                x, axes=self.axes, type=self.type, norm="ortho", workers=self.workers
+            )
         )
+        return res

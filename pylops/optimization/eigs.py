@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from pylops.utils.backend import get_module
-from pylops.utils.typing import NDArray, Tbackend
+from pylops.utils.backend import array_vector_norm, get_module
+from pylops.utils.typing import NDArray, Tfftengine_ncj
 
 if TYPE_CHECKING:
     from pylops.linearoperator import LinearOperator
@@ -16,7 +16,7 @@ def power_iteration(
     niter: int = 10,
     tol: float = 1e-5,
     dtype: str = "float32",
-    backend: Tbackend = "numpy",
+    backend: Tfftengine_ncj = "numpy",
 ) -> tuple[float, NDArray, int]:
     """Power iteration algorithm.
 
@@ -63,7 +63,7 @@ def power_iteration(
     b_k = ncp.random.rand(Op.shape[1]).astype(dtype) + cmpx * ncp.random.rand(
         Op.shape[1]
     ).astype(dtype)
-    b_k = b_k / ncp.linalg.norm(b_k)
+    b_k = b_k / array_vector_norm(b_k)
 
     maxeig_old = 0.0
     for _iiter in range(niter):
@@ -74,7 +74,7 @@ def power_iteration(
         maxeig = ncp.vdot(b_k, b1_k)
 
         # renormalize the vector
-        b_k = b1_k / ncp.linalg.norm(b1_k)
+        b_k = b1_k / array_vector_norm(b1_k)
 
         if ncp.abs(maxeig - maxeig_old) < tol * maxeig_old:
             break

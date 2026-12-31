@@ -8,6 +8,7 @@ import numpy as np
 from pylops.basicoperators import Pad
 from pylops.orthogonaloperator import OrthogonalOperator
 from pylops.utils import deps
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
 
 from .dwt import _adjointwavelet, _checklevel, _checkwavelet, _orthogonalwavelet
@@ -18,6 +19,10 @@ if pywt_message is None:
     import pywt
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="delegates to external pywt library",
+)
 class SWT2D(OrthogonalOperator):
     """Two dimensional Stationary Wavelet operator.
 

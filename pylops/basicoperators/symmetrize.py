@@ -1,15 +1,26 @@
 __all__ = ["Symmetrize"]
 
 
+from typing import Any
+
 import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module, inplace_add, inplace_set
+from pylops.utils.backend import (
+    array_copy,
+    array_swapaxes,
+    array_zeros,
+    get_array_module,
+    inplace_add,
+    inplace_set,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import ArrayProtocol, DTypeLike, InputDimsLike
 
 
+@xp_capabilities()
 class Symmetrize(LinearOperator):
     r"""Symmetrize along an axis.
 
@@ -94,19 +105,22 @@ class Symmetrize(LinearOperator):
             [slice(None, None)] * (len(dims) - 1) + [slice(None, self.nsym - 1)]
         )
 
-        super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dimsd, name=name)
+        super().__init__(
+            dtype=np.dtype(dtype), dims=dims, dimsd=tuple(dimsd), name=name
+        )
 
     @reshaped(swapaxis=True)
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: ArrayProtocol) -> Any:
         ncp = get_array_module(x)
-        y = ncp.zeros(self.dimsd, dtype=self.dtype)
-        y = y.swapaxes(self.axis, -1)
+        y = array_zeros(x, self.dimsd, dtype=self.dtype)
+        y = array_swapaxes(y, self.axis, -1)
         y = inplace_set(x, y, self._slicensym_1)
-        y = inplace_set(x[..., -1:0:-1], y, self._slice_nsym_1)
+        y = inplace_set(ncp.flip(x, axis=-1)[..., :-1], y, self._slice_nsym_1)
         return y
 
     @reshaped(swapaxis=True)
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        y = x[..., self.nsym - 1 :].copy()
-        y = inplace_add(x[..., self.nsym - 2 :: -1], y, self._slice1)
+    def _rmatvec(self, x: ArrayProtocol) -> Any:
+        ncp = get_array_module(x)
+        y = array_copy(x[..., self.nsym - 1 :])
+        y = inplace_add(ncp.flip(x[..., : self.nsym - 1], axis=-1), y, self._slice1)
         return y

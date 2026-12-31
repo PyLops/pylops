@@ -9,7 +9,7 @@ import numpy as np
 from pylops import LinearOperator
 from pylops.basicoperators import Diagonal, Restriction
 from pylops.signalprocessing import FFT2D, Bilinear
-from pylops.utils.backend import get_module
+from pylops.utils.backend import get_module, xp_capabilities
 from pylops.utils.typing import (
     DTypeLike,
     InputDimsLike,
@@ -20,6 +20,10 @@ from pylops.utils.typing import (
 )
 
 
+@xp_capabilities(
+    skip_backends=(("array_api_strict", "delegates to Restriction/Bilinear scatter"),),
+    reason="delegates to FFT2D, Diagonal, Restriction, and Bilinear",
+)
 class MRI2D(LinearOperator):
     r"""2D Magnetic Resonance Imaging
 

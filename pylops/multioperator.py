@@ -5,9 +5,10 @@ __all__ = ["MultiOperator"]
 import concurrent.futures as mt
 import multiprocessing as mp
 import threading
+from typing import Any
 
 from pylops import LinearOperator
-from pylops.utils.typing import NDArray, Tparallel_kind, Tpool
+from pylops.utils.typing import Tparallel_kind, Tpool
 
 
 class MultiOperator(LinearOperator):
@@ -100,7 +101,7 @@ class MultiOperator(LinearOperator):
         msg = "parallel_kind cannot be changed after construction"
         raise AttributeError(msg)
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: Any) -> Any:
         if self.nproc == 1:
             y = self._matvec_serial(x)
         else:
@@ -110,7 +111,7 @@ class MultiOperator(LinearOperator):
                 y = self._matvec_multithread(x)
         return y
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: Any) -> Any:
         if self.nproc == 1:
             y = self._rmatvec_serial(x)
         else:

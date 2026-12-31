@@ -14,6 +14,7 @@ from pylops.utils.backend import (
     get_fftconvolve,
     get_oaconvolve,
     to_cupy_conditional,
+    xp_capabilities,
 )
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
@@ -284,6 +285,14 @@ class _Convolve1Dlong(LinearOperator):
         return y.sum(axis=self.sumaxes, keepdims=True) if self.sumaxes else y
 
 
+@xp_capabilities(
+    skip_backends=(
+        (
+            "array_api_strict",
+            "uses scipy.signal / cupyx.scipy.signal / jax.scipy.signal",
+        ),
+    ),
+)
 class Convolve1D(LinearOperator):
     r"""1D convolution operator.
 

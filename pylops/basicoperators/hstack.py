@@ -1,28 +1,33 @@
 __all__ = ["HStack"]
 
-import numpy as np
-import scipy as sp
-
-# need to check scipy version since the interface submodule changed into
-# _interface from scipy>=1.8.0
-sp_version = sp.__version__.split(".")
-if int(sp_version[0]) <= 1 and int(sp_version[1]) < 8:
-    from scipy.sparse.linalg.interface import LinearOperator as spLinearOperator
-else:
-    from scipy.sparse.linalg._interface import (
-        LinearOperator as spLinearOperator,
-    )
-
 from collections.abc import Sequence
+from multiprocessing.pool import Pool
+
+import numpy as np
+from scipy.sparse.linalg._interface import (
+    LinearOperator as spLinearOperator,
+)
 
 from pylops import LinearOperator, MultiOperator
 from pylops._multioperator import _matvec_rmatvec_map, _matvec_rmatvec_map_mt
 from pylops.basicoperators import MatrixMult, Zero
+from pylops.utils import deps
 from pylops.utils._internal import _get_dtype
-from pylops.utils.backend import get_array_module, get_module, inplace_add, inplace_set
+from pylops.utils.backend import (
+    array_concat,
+    array_zeros,
+    get_array_module,
+    get_module,
+    inplace_add,
+    inplace_set,
+    xp_capabilities,
+)
 from pylops.utils.typing import NDArray, Tinoutengine, Tparallel_kind
 
 
+@xp_capabilities(
+    reason="serial mode (nproc=1) supports Array API; multiproc/multithread use numpy"
+)
 class HStack(MultiOperator):
     r"""Horizontal stacking.
 
@@ -184,11 +189,24 @@ class HStack(MultiOperator):
             if self.inoutengine is None
             else get_module(self.inoutengine[0])
         )
+        if deps.array_api_enabled:
+            y = None
+            for iop, oper in enumerate(self.ops):
+                if not isinstance(oper, Zero):
+                    res = ncp.reshape(
+                        oper.matvec(x[self.mmops[iop] : self.mmops[iop + 1]]), (-1,)
+                    )
+                    y = res if y is None else y + res
+            if y is None:
+                return array_zeros(x, self.nops, dtype=self.dtype)
+            return y
         y = ncp.zeros(self.nops, dtype=self.dtype)
         for iop, oper in enumerate(self.ops):
             if not isinstance(oper, Zero):
                 y = inplace_add(
-                    oper.matvec(x[self.mmops[iop] : self.mmops[iop + 1]]).squeeze(),
+                    ncp.reshape(
+                        oper.matvec(x[self.mmops[iop] : self.mmops[iop + 1]]), (-1,)
+                    ),
                     y,
                     slice(None, None),
                 )
@@ -200,17 +218,26 @@ class HStack(MultiOperator):
             if self.inoutengine is None
             else get_module(self.inoutengine[1])
         )
+        if deps.array_api_enabled:
+            ys = [
+                array_zeros(x, int(oper.shape[1]), dtype=self.dtype)
+                if isinstance(oper, Zero)
+                else ncp.reshape(oper.rmatvec(x), (-1,))
+                for oper in self.ops
+            ]
+            return array_concat(ys, axis=0)
         y = ncp.zeros(self.mops, dtype=self.dtype)
         for iop, oper in enumerate(self.ops):
             if not isinstance(oper, Zero):
                 y = inplace_set(
-                    oper.rmatvec(x).squeeze(),
+                    ncp.reshape(oper.rmatvec(x), (-1,)),
                     y,
                     slice(self.mmops[iop], self.mmops[iop + 1]),
                 )
         return y
 
     def _matvec_multiproc(self, x: NDArray) -> NDArray:
+        assert isinstance(self.pool, Pool)
         ys = self.pool.starmap(
             _matvec_rmatvec_map,
             [
@@ -222,6 +249,7 @@ class HStack(MultiOperator):
         return y
 
     def _rmatvec_multiproc(self, x: NDArray) -> NDArray:
+        assert isinstance(self.pool, Pool)
         ys = self.pool.starmap(
             _matvec_rmatvec_map,
             [(oper._rmatvec, x) for iop, oper in enumerate(self.ops)],
@@ -230,6 +258,7 @@ class HStack(MultiOperator):
         return y
 
     def _matvec_multithread(self, x: NDArray) -> NDArray:
+        assert self.pool is not None
         y = np.zeros(self.nops, dtype=self.dtype)
         list(
             self.pool.map(
@@ -248,6 +277,7 @@ class HStack(MultiOperator):
         return y
 
     def _rmatvec_multithread(self, x: NDArray) -> NDArray:
+        assert self.pool is not None
         ys = list(
             self.pool.map(
                 lambda args: _matvec_rmatvec_map(*args),

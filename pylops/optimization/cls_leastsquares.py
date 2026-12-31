@@ -9,13 +9,22 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Optional
 
 import numpy as np
+from array_api_compat import device as _array_device
+from array_api_compat import is_numpy_namespace
 from scipy.sparse.linalg import cg as sp_cg
 from scipy.sparse.linalg import lsqr as sp_lsqr
 
 from pylops.basicoperators import Diagonal, VStack
 from pylops.optimization.basesolver import Solver, _units
 from pylops.optimization.basic import cg, cgls
-from pylops.utils.backend import get_array_module
+from pylops.utils import deps
+from pylops.utils.backend import (
+    array_concat,
+    array_copy,
+    array_zeros,
+    get_array_module,
+    xp_capabilities,
+)
 from pylops.utils.typing import NDArray, Tmemunit, Tsolverengine
 
 if TYPE_CHECKING:
@@ -36,6 +45,11 @@ def _check_regularization_dims(
         raise ValueError(msg)
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="routes non-numpy backends through eager PyLops CG",
+)
 class NormalEquationsInversion(Solver):
     r"""Inversion of normal equations.
 
@@ -215,7 +229,7 @@ class NormalEquationsInversion(Solver):
         # create dataregs and epsRs if not provided
         if dataregs is None and Regs is not None:
             self.dataregs = [
-                self.ncp.zeros(int(Reg.shape[0]), dtype=Reg.dtype) for Reg in Regs
+                array_zeros(y, int(Reg.shape[0]), dtype=Reg.dtype) for Reg in Regs
             ]
         if epsRs is None and Regs is not None:
             self.epsRs = [1] * len(Regs)
@@ -232,8 +246,13 @@ class NormalEquationsInversion(Solver):
 
         # add regularization terms
         if epsI > 0:
+            ones_diag = (
+                self.ncp.ones(self.Op.dims, dtype=y.dtype, device=_array_device(y))
+                if deps.array_api_enabled
+                else self.ncp.ones(self.Op.dims, dtype=self.Op.dtype)
+            )
             self.Op_normal += epsI**2 * Diagonal(
-                self.ncp.ones(self.Op.dims, dtype=self.Op.dtype),
+                ones_diag,
                 dtype=self.Op.dtype,
             )
 
@@ -305,12 +324,12 @@ class NormalEquationsInversion(Solver):
             ``<0``: illegal input or breakdown
 
         """
-        if engine == "scipy" and self.ncp == np:
+        if engine == "scipy" and is_numpy_namespace(self.ncp):
             if "tol" in kwargs_solver:
                 kwargs_solver["atol"] = kwargs_solver["tol"]
                 kwargs_solver.pop("tol")
             xinv, istop = sp_cg(self.Op_normal, self.y_normal, x0=x, **kwargs_solver)
-        elif engine == "pylops" or self.ncp != np:
+        elif engine == "pylops" or not is_numpy_namespace(self.ncp):
             if show:
                 kwargs_solver["show"] = True
             xinv = cg(
@@ -455,6 +474,11 @@ def RegularizedOperator(
     return OpReg
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="routes non-numpy backends through eager PyLops CGLS",
+)
 class RegularizedInversion(Solver):
     r"""Regularized inversion.
 
@@ -629,7 +653,7 @@ class RegularizedInversion(Solver):
         # create regularization data
         if dataregs is None and Regs is not None:
             self.dataregs = [
-                self.ncp.zeros(int(Reg.shape[0]), dtype=Reg.dtype) for Reg in Regs
+                array_zeros(y, int(Reg.shape[0]), dtype=Reg.dtype) for Reg in Regs
             ]
 
         if self.epsRs is None and Regs is not None:
@@ -651,15 +675,16 @@ class RegularizedInversion(Solver):
                 self.RegOp = RegularizedOperator(self.Op, Regs, epsRs=self.epsRs)
 
         # augmented data
+        y_copy = array_copy(self.y)
         if Weight is not None:
-            self.datatot: NDArray = Weight.matvec(self.y.copy())
+            self.datatot: NDArray = Weight.matvec(y_copy)
         else:
-            self.datatot = self.y.copy()
+            self.datatot = y_copy
 
         # augmented operator
         if self.epsRs is not None and self.dataregs is not None:
             for epsR, datareg in zip(self.epsRs, self.dataregs, strict=True):
-                self.datatot = self.ncp.hstack((self.datatot, epsR * datareg))
+                self.datatot = array_concat((self.datatot, epsR * datareg))
 
         # print setup
         if show:
@@ -720,13 +745,13 @@ class RegularizedInversion(Solver):
             Equal to ``r1norm`` if :math:`\epsilon=0`
 
         """
-        if engine == "scipy" and self.ncp == np:
+        if engine == "scipy" and is_numpy_namespace(self.ncp):
             if show:
                 kwargs_solver["show"] = 1
             xinv, istop, itn, r1norm, r2norm = sp_lsqr(
                 self.RegOp, self.datatot, x0=x, **kwargs_solver
             )[0:5]
-        elif engine == "pylops" or self.ncp != np:
+        elif engine == "pylops" or not is_numpy_namespace(self.ncp):
             if show:
                 kwargs_solver["show"] = True
             xinv, istop, itn, r1norm, r2norm = cgls(
@@ -813,6 +838,11 @@ class RegularizedInversion(Solver):
         return x, istop, itn, r1norm, r2norm
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="routes non-numpy backends through eager PyLops CGLS",
+)
 class PreconditionedInversion(Solver):
     r"""Preconditioned inversion.
 
@@ -997,7 +1027,7 @@ class PreconditionedInversion(Solver):
             Equal to ``r1norm`` if :math:`\epsilon=0`
 
         """
-        if engine == "scipy" and self.ncp == np:
+        if engine == "scipy" and is_numpy_namespace(self.ncp):
             if show:
                 kwargs_solver["show"] = 1
             pinv, istop, itn, r1norm, r2norm = sp_lsqr(
@@ -1006,7 +1036,7 @@ class PreconditionedInversion(Solver):
                 x0=x,
                 **kwargs_solver,
             )[0:5]
-        elif engine == "pylops" or self.ncp != np:
+        elif engine == "pylops" or not is_numpy_namespace(self.ncp):
             if show:
                 kwargs_solver["show"] = True
             pinv, istop, itn, r1norm, r2norm = cgls(
@@ -1016,7 +1046,7 @@ class PreconditionedInversion(Solver):
                 **kwargs_solver,
             )[0:5]
             # force it 1d as we decorate this method with disable_ndarray_multiplication
-            pinv = pinv.ravel()
+            pinv = self.ncp.reshape(pinv, (-1,))
         else:
             msg = "`engine` must be scipy or pylops"
             raise NotImplementedError(msg)

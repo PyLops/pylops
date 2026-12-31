@@ -9,6 +9,7 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils import deps
+from pylops.utils.backend import xp_capabilities
 
 if deps.torch_enabled:
     from pylops._torchoperator import _TorchOperator
@@ -21,6 +22,10 @@ else:
 from pylops.utils.typing import TensorTypeLike
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="PyTorch-specific autograd Function wrapper",
+)
 class TorchOperator:
     """Wrap a PyLops operator into a Torch function.
 
@@ -143,7 +148,10 @@ class TorchOperator:
             Output array resulting from the application of the operator to ``x``.
 
         """
-        return self.Top(x, self.matvec, self.rmatvec, self.device, self.devicetorch)
+        res: TensorTypeLike = self.Top(
+            x, self.matvec, self.rmatvec, self.device, self.devicetorch
+        )
+        return res
 
     # alias for forward pass
     forward = apply
@@ -162,4 +170,7 @@ class TorchOperator:
             Output array resulting from the application of the adjoint operator to ``x``.
 
         """
-        return self.Top(x, self.rmatvec, self.matvec, self.device, self.devicetorch)
+        res: TensorTypeLike = self.Top(
+            x, self.rmatvec, self.matvec, self.device, self.devicetorch
+        )
+        return res

@@ -33,6 +33,7 @@ from pylops.utils.backend import (
     get_lstsq,
     get_module_name,
     inplace_set,
+    xp_capabilities,
 )
 from pylops.utils.signalprocessing import convmtx
 from pylops.utils.typing import NDArray, ShapeLike, Tavolinearization
@@ -40,6 +41,12 @@ from pylops.utils.typing import NDArray, ShapeLike, Tavolinearization
 _linearizations = {"akirich": 3, "fatti": 3, "ps": 3}
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "delegates to AVOLinearModelling and Convolve1D"),
+    ),
+    reason="delegates to AVOLinearModelling, FirstDerivative, and Convolve1D",
+)
 def PrestackLinearModelling(
     wav: NDArray,
     theta: NDArray,
@@ -146,7 +153,11 @@ def PrestackLinearModelling(
     theta = theta.astype(dtype)
 
     # create vsvp profile
-    vsvp = vsvp if isinstance(vsvp, ncp.ndarray) else vsvp * ncp.ones(nt0, dtype=dtype)
+    vsvp = (
+        vsvp * ncp.ones(nt0, dtype=dtype)
+        if isinstance(vsvp, (int, float, np.number))
+        else vsvp
+    )
     nt0 = len(vsvp)
     ntheta = len(theta)
 
@@ -237,10 +248,17 @@ def PrestackLinearModelling(
         Dop = FirstDerivative(dimsm, axis=0, sampling=1.0, kind=kind, dtype=dtype)
         Preop = Cop * AVOop * Dop
 
-    Preop.name = name
+    if name is not None:
+        Preop.name = name
     return Preop
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "delegates to AVOLinearModelling and Convolve1D"),
+    ),
+    reason="delegates to AVOLinearModelling, FirstDerivative, and Convolve1D",
+)
 def PrestackWaveletModelling(
     m: NDArray,
     theta: NDArray,
@@ -370,6 +388,17 @@ def PrestackWaveletModelling(
     return Mconv
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=(
+        (
+            "array_api_strict",
+            "delegates to PrestackLinearModelling/regularized_inversion/splitbregman",
+        ),
+    ),
+    reason="eager inversion wrapper using scipy lsqr / regularized_inversion / splitbregman",
+)
 def PrestackInversion(
     data: NDArray,
     theta: NDArray,
@@ -550,10 +579,7 @@ def PrestackInversion(
         )
     else:
         # multiple operators
-        if not isinstance(wav, (list, tuple)):
-            wav = [
-                wav,
-            ] * n_lins
+        wavs = [wav] * n_lins if not isinstance(wav, (list, tuple)) else wav
         PPop = [
             PrestackLinearModelling(
                 w,
@@ -564,7 +590,7 @@ def PrestackInversion(
                 linearization=lin,
                 explicit=explicit,
             )
-            for w, lin in zip(wav, linearization, strict=True)
+            for w, lin in zip(wavs, linearization, strict=True)
         ]
         if explicit:
             PPop = MatrixMult(
@@ -574,13 +600,16 @@ def PrestackInversion(
             PPop = VStack(PPop)
 
     if dottest:
+        backend: Literal["numpy", "cupy"] = (
+            "cupy" if get_module_name(ncp) == "cupy" else "numpy"
+        )
         Dottest(
             PPop,
             n_lins * nt0 * ntheta * nspatprod,
             nt0 * nm * nspatprod,
             raiseerror=True,
             verb=True,
-            backend=get_module_name(ncp),
+            backend=backend,
         )
 
     # swap axes for explicit operator

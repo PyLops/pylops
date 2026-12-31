@@ -6,6 +6,7 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils import deps
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, SamplingLike
 
@@ -22,6 +23,10 @@ else:
 AcousticWaveSolverType = NewType("AcousticWaveSolver", AcousticWaveSolver)
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="wraps external Devito AcousticWaveSolver",
+)
 class AcousticWave2D(LinearOperator):
     """Devito Acoustic propagator.
 

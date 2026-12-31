@@ -7,6 +7,7 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.utils import deps
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, Tengine_nn
 
@@ -23,6 +24,7 @@ if jit_message is None:
 logger = logging.getLogger(__name__)
 
 
+@xp_capabilities(np_only=True, reason="backed by numpy / numba")
 class Spread(LinearOperator):
     r"""Spread operator.
 

@@ -2,6 +2,17 @@ __all__ = [
     "get_module",
     "get_module_name",
     "get_array_module",
+    "array_namespace",
+    "array_copy",
+    "array_concat",
+    "array_pad",
+    "array_swapaxes",
+    "array_vdot",
+    "array_vector_norm",
+    "array_zeros",
+    "supports_preallocate",
+    "xp_float_to_complex",
+    "xp_capabilities",
     "get_normalize_axis_index",
     "get_convolve",
     "get_fftconvolve",
@@ -25,6 +36,7 @@ __all__ = [
     "get_real_dtype",
     "to_cupy",
     "to_numpy",
+    "to_numpy_dtype",
     "to_cupy_conditional",
     "to_numpy_conditional",
     "inplace_set",
@@ -34,11 +46,24 @@ __all__ = [
     "randn",
 ]
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from types import ModuleType
+from typing import Any, TypeVar
 
 import numpy as np
 import scipy.fft as sp_fft
+from array_api_compat import (
+    array_namespace as _compat_array_namespace,
+)
+from array_api_compat import device as _compat_device
+from array_api_compat import (
+    is_cupy_namespace,
+    is_jax_namespace,
+    is_numpy_namespace,
+    is_torch_namespace,
+)
+from array_api_extra import at as _xpx_at
+from array_api_extra import pad as _xpx_pad
 from scipy.linalg import block_diag, eigvals, lstsq, toeplitz
 from scipy.ndimage import gaussian_filter
 from scipy.signal import convolve, correlate, fftconvolve, oaconvolve
@@ -46,7 +71,15 @@ from scipy.sparse import csc_matrix, csr_matrix, dia_matrix, eye
 from scipy.sparse.linalg import eigsh, lobpcg
 
 from pylops.utils import deps
-from pylops.utils.typing import ArrayLike, DTypeLike, NDArray, Tfftengine_ncj
+from pylops.utils.typing import (
+    ArrayLike,
+    ArrayNamespace,
+    ArrayProtocol,
+    ArrayT,
+    DTypeLike,
+    NDArray,
+    Tfftengine_ncj,
+)
 
 if deps.cupy_enabled:
     import cupy as cp
@@ -126,11 +159,11 @@ def get_module_name(mod: ModuleType) -> str:
         parameter will be used to choose how to create the random vectors.
 
     """
-    if mod == np:
+    if is_numpy_namespace(mod):
         backend = "numpy"
-    elif deps.cupy_enabled and mod == cp:
+    elif deps.cupy_enabled and is_cupy_namespace(mod):
         backend = "cupy"
-    elif deps.jax_enabled and mod == jnp:
+    elif deps.jax_enabled and is_jax_namespace(mod):
         backend = "jax"
     else:
         msg = f"The provided module must be numpy, cupy, or jax, got {mod}"
@@ -138,7 +171,143 @@ def get_module_name(mod: ModuleType) -> str:
     return backend
 
 
-def get_array_module(x: ArrayLike) -> ModuleType:
+def array_namespace(*xs: ArrayProtocol) -> ArrayNamespace:
+    """Return the typed Array API namespace for the provided arrays."""
+    raw: Any = _compat_array_namespace(*xs)
+    ns: ArrayNamespace = raw
+    return ns
+
+
+def array_swapaxes(x: ArrayT, axis1: int, axis2: int) -> ArrayT:
+    """Swap two axes of ``x`` using ``permute_dims``."""
+    xp = array_namespace(x)
+    axes = list(range(x.ndim))
+    axes[axis1], axes[axis2] = axes[axis2], axes[axis1]
+    return xp.permute_dims(x, tuple(axes))
+
+
+def array_vdot(a: ArrayProtocol, b: ArrayProtocol) -> Any:
+    """Compute ``sum(a * conj(b))`` using the common Array API namespace."""
+    xp = array_namespace(a, b)
+    return xp.sum(a * xp.conj(b))
+
+
+def array_copy(x: ArrayT) -> ArrayT:
+    """Return a copy of ``x`` across NumPy, CuPy, JAX, and Array API backends."""
+    if deps.array_api_enabled:
+        res: ArrayT = array_namespace(x).asarray(x, copy=True)
+        return res
+    copy: ArrayT = x.copy()  # type: ignore[attr-defined]
+    return copy
+
+
+def array_concat(arrays: Sequence[ArrayT], axis: int = 0) -> ArrayT:
+    """Concatenate ``arrays`` along ``axis`` across NumPy, CuPy, JAX, and Array API backends."""
+    if deps.array_api_enabled:
+        res: ArrayT = array_namespace(*arrays).concat(arrays, axis=axis)
+        return res
+    out: ArrayT = get_array_module(arrays[0]).concatenate(arrays, axis=axis)
+    return out
+
+
+def array_vector_norm(x: ArrayProtocol, order: int | float = 2) -> Any:
+    """Compute vector norm of ``x`` across NumPy, CuPy, JAX, and Array API backends."""
+    if deps.array_api_enabled:
+        return array_namespace(x).linalg.vector_norm(x, ord=order)
+    ncp = get_array_module(x)
+    return ncp.linalg.norm(x) if order == 2 else ncp.linalg.norm(x, ord=order)
+
+
+def array_zeros(
+    x: ArrayT,
+    shape: int | tuple[int, ...] | None = None,
+    dtype: DTypeLike | None = None,
+) -> ArrayT:
+    """Allocate a zero array matching ``x``'s namespace and device.
+
+    When ``PYLOPS_ARRAY_API=1``, uses ``x.dtype`` and ``device(x)`` so
+    allocations stay on the same backend and device as ``x``.
+    When ``PYLOPS_ARRAY_API=0``, uses ``dtype`` if provided, otherwise
+    ``x.dtype``.
+    """
+    if deps.array_api_enabled:
+        xp = array_namespace(x)
+        if shape is None:
+            return xp.zeros_like(x)
+        res: ArrayT = xp.zeros(shape, dtype=x.dtype, device=_compat_device(x))
+        return res
+    out: ArrayT = get_array_module(x).zeros(
+        x.shape if shape is None else shape,
+        dtype=x.dtype if dtype is None else dtype,
+    )
+    return out
+
+
+def array_pad(x: ArrayT, pad_width: Any) -> ArrayT:
+    """Zero-pad ``x`` across NumPy, CuPy, JAX, and Array API backends."""
+    if deps.array_api_enabled:
+        x_any: Any = x
+        padded: Any = _xpx_pad(x_any, pad_width)
+        res: ArrayT = padded
+        return res
+    out: ArrayT = get_array_module(x).pad(x, pad_width)
+    return out
+
+
+def supports_preallocate(x: ArrayProtocol) -> bool:
+    """Return ``True`` if ``x`` supports in-place ``out=`` preallocation."""
+    if deps.array_api_enabled:
+        return False
+    return not (deps.jax_enabled and isinstance(x, jnp.ndarray))
+
+
+def xp_float_to_complex(dtype: DTypeLike, xp: ModuleType | None = None) -> Any:
+    """Return the complex dtype matching the precision of floating ``dtype``."""
+    if xp is not None:
+        return (xp.ones(1, dtype=dtype) + 1j * xp.ones(1, dtype=dtype)).dtype
+    return get_complex_dtype(dtype)
+
+
+_CapT = TypeVar("_CapT")
+_XP_CAPABILITIES_ATTR = "__xp_capabilities__"
+
+
+def xp_capabilities(
+    *,
+    skip_backends: tuple[tuple[str, str], ...] = (),
+    xfail_backends: tuple[tuple[str, str], ...] = (),
+    cpu_only: bool = False,
+    np_only: bool = False,
+    reason: str | None = None,
+    exceptions: tuple[str, ...] = (),
+    allow_dask_compute: bool = False,
+    jax_jit: bool = True,
+) -> Callable[[_CapT], _CapT]:
+    """Attach Array API capability metadata to an operator, solver, or method.
+
+    Adapted from ``scipy._lib._array_api.xp_capabilities``,
+    this decorator records backend/execution metadata on ``obj.__xp_capabilities__``
+    with zero runtime overhead so tests and docs can inspect support declaratively.
+    """
+    capabilities: dict[str, Any] = {
+        "skip_backends": skip_backends,
+        "xfail_backends": xfail_backends,
+        "cpu_only": cpu_only,
+        "np_only": np_only,
+        "reason": reason,
+        "exceptions": exceptions,
+        "allow_dask_compute": allow_dask_compute,
+        "jax_jit": jax_jit,
+    }
+
+    def decorator(obj: _CapT) -> _CapT:
+        setattr(obj, _XP_CAPABILITIES_ATTR, capabilities)
+        return obj
+
+    return decorator
+
+
+def get_array_module(x: Any) -> Any:
     """Returns correct numerical module based on input
 
     Parameters
@@ -153,6 +322,8 @@ def get_array_module(x: ArrayLike) -> ModuleType:
         (:mod:`numpy`, :mod:`cupy`, or , :mod:`jax`)
 
     """
+    if deps.array_api_enabled:
+        return array_namespace(x)
     if deps.cupy_enabled or deps.jax_enabled:
         if deps.jax_enabled and isinstance(x, jnp.ndarray):
             return jnp
@@ -656,6 +827,14 @@ def to_cupy(x: ArrayLike) -> ArrayLike:
     return x
 
 
+def to_numpy_dtype(dtype: Any) -> np.dtype[Any]:
+    """Convert a NumPy or Array API backend dtype to a :class:`numpy.dtype`."""
+    try:
+        return np.dtype(dtype)
+    except TypeError:
+        return np.dtype(str(dtype).split(".")[-1])
+
+
 def to_numpy(x: ArrayLike) -> NDArray:
     """Convert x to numpy array
 
@@ -679,8 +858,12 @@ def to_numpy(x: ArrayLike) -> NDArray:
     return x
 
 
-def to_cupy_conditional(x: ArrayLike, y: ArrayLike) -> ArrayLike:
+def to_cupy_conditional(x: Any, y: Any) -> Any:
     """Convert y to cupy array conditional to x being a cupy array
+
+    When ``PYLOPS_ARRAY_API=1``, silent cross-backend transfers are disabled;
+    mismatched array namespaces raise ``TypeError`` via
+    :func:`array_namespace`.
 
     Parameters
     ----------
@@ -695,6 +878,9 @@ def to_cupy_conditional(x: ArrayLike, y: ArrayLike) -> ArrayLike:
         Converted array
 
     """
+    if deps.array_api_enabled:
+        array_namespace(y, x)
+        return y
     if deps.cupy_enabled:
         if cp.get_array_module(x) == cp and cp.get_array_module(y) != cp:
             with cp.cuda.Device(x.device):
@@ -702,8 +888,12 @@ def to_cupy_conditional(x: ArrayLike, y: ArrayLike) -> ArrayLike:
     return y
 
 
-def to_numpy_conditional(x: ArrayLike, y: ArrayLike) -> ArrayLike:
+def to_numpy_conditional(x: Any, y: Any) -> Any:
     """Convert y to numpy array conditional to x being a numpy array
+
+    When ``PYLOPS_ARRAY_API=1``, silent cross-backend transfers are disabled;
+    mismatched array namespaces raise ``TypeError`` via
+    :func:`array_namespace`.
 
     Parameters
     ----------
@@ -718,6 +908,9 @@ def to_numpy_conditional(x: ArrayLike, y: ArrayLike) -> ArrayLike:
         Converted array
 
     """
+    if deps.array_api_enabled:
+        array_namespace(y, x)
+        return y
     if deps.cupy_enabled:
         if cp.get_array_module(x) == np and cp.get_array_module(y) == cp:
             y = cp.asnumpy(y)
@@ -727,8 +920,11 @@ def to_numpy_conditional(x: ArrayLike, y: ArrayLike) -> ArrayLike:
     return y
 
 
-def inplace_set(x: ArrayLike, y: ArrayLike, idx: list) -> NDArray:
+def inplace_set(x: Any, y: ArrayT, idx: Any) -> ArrayT:
     """Perform inplace set based on input
+
+    Delegates to ``array_api_extra.at`` across NumPy, CuPy, JAX, PyTorch,
+    and other Array API compatible backends.
 
     Parameters
     ----------
@@ -736,7 +932,7 @@ def inplace_set(x: ArrayLike, y: ArrayLike, idx: list) -> NDArray:
         Array whose values are placed at indices ``idx``
     y : :obj:`numpy.ndarray` or :obj:`jax.Array`
         Output array
-    idx : :obj:`list`
+    idx : :obj:`list` or slice/tuple
         Indices where values ``x`` are set
 
     Returns
@@ -745,18 +941,24 @@ def inplace_set(x: ArrayLike, y: ArrayLike, idx: list) -> NDArray:
         Output array
 
     """
-    if deps.jax_enabled and isinstance(x, jnp.ndarray):
-        y = y.at[idx].set(x)
-        return y
-    else:
-        y[idx] = x
-        return y
+    y_any: Any = y
+    out_any: Any = _xpx_at(y_any)[idx].set(x)
+    res: ArrayT = out_any
+    return res
 
 
 def inplace_add(
-    x: ArrayLike, y: ArrayLike, idx: list, accumulate: bool = False
-) -> NDArray:
+    x: Any,
+    y: ArrayT,
+    idx: Any,
+    accumulate: bool = False,
+) -> ArrayT:
     """Perform inplace add based on input
+
+    Delegates to ``array_api_extra.at`` across NumPy, CuPy, JAX, PyTorch,
+    and other Array API compatible backends. When ``accumulate=True``,
+    uses backend-specific unbuffered scatter-add so repeated indices are
+    accumulated rather than overwritten.
 
     Parameters
     ----------
@@ -764,12 +966,11 @@ def inplace_add(
         Array to sum
     y : :obj:`numpy.ndarray` or :obj:`jax.Array`
         Output array
-    idx : :obj:`list`
+    idx : :obj:`list` or slice/tuple
         Indices to sum at
     accumulate : :obj:`bool`, optional
-        Whether to accumulate the values (``True``) or not (``False``).
-        Defaults to ``False``, which is faster. However, select ``True``
-        when ``idx`` has repeated values.
+        Whether to accumulate values at repeated indices (``True``) or not
+        (``False``). Defaults to ``False``.
 
     Returns
     -------
@@ -777,32 +978,37 @@ def inplace_add(
         Output array
 
     """
-    if deps.jax_enabled and isinstance(x, jnp.ndarray):
-        y = y.at[idx].add(x)
-        return y
-    else:
-        if accumulate:
-            ncp = get_array_module(x)
-            ncp.add.at(
-                y,
-                idx,
-                x,
-            )
-        else:
-            y[idx] += x
-        return y
+    y_any: Any = y
+    if accumulate:
+        if isinstance(y, np.ndarray):
+            np.add.at(y, idx, x)
+            return y
+        if deps.cupy_enabled and isinstance(y, cp.ndarray):
+            cp.add.at(y, idx, x)
+            return y
+        xp = array_namespace(y)
+        if is_torch_namespace(xp):
+            idx_tuple = idx if isinstance(idx, tuple) else (idx,)
+            res_t: ArrayT = y_any.index_put_(idx_tuple, x, accumulate=True)
+            return res_t
+    out_any: Any = _xpx_at(y_any)[idx].add(x)
+    res: ArrayT = out_any
+    return res
 
 
-def inplace_multiply(x: ArrayLike, y: ArrayLike, idx: list) -> NDArray:
+def inplace_multiply(x: Any, y: ArrayT, idx: Any) -> ArrayT:
     """Perform inplace multiplication based on input
+
+    Delegates to ``array_api_extra.at`` across NumPy, CuPy, JAX, PyTorch,
+    and other Array API compatible backends.
 
     Parameters
     ----------
     x : :obj:`numpy.ndarray` or :obj:`jax.Array`
-        Array to sum
+        Array to multiply
     y : :obj:`numpy.ndarray` or :obj:`jax.Array`
         Output array
-    idx : :obj:`list`
+    idx : :obj:`list` or slice/tuple
         Indices to multiply at
 
     Returns
@@ -811,24 +1017,25 @@ def inplace_multiply(x: ArrayLike, y: ArrayLike, idx: list) -> NDArray:
         Output array
 
     """
-    if deps.jax_enabled and isinstance(x, jnp.ndarray):
-        y = y.at[idx].multiply(x)
-        return y
-    else:
-        y[idx] *= x
-        return y
+    y_any: Any = y
+    out_any: Any = _xpx_at(y_any)[idx].multiply(x)
+    res: ArrayT = out_any
+    return res
 
 
-def inplace_divide(x: ArrayLike, y: ArrayLike, idx: list) -> NDArray:
+def inplace_divide(x: Any, y: ArrayT, idx: Any) -> ArrayT:
     """Perform inplace division based on input
+
+    Delegates to ``array_api_extra.at`` across NumPy, CuPy, JAX, PyTorch,
+    and other Array API compatible backends.
 
     Parameters
     ----------
     x : :obj:`numpy.ndarray` or :obj:`jax.Array`
-        Array to sum
+        Array to divide by
     y : :obj:`numpy.ndarray` or :obj:`jax.Array`
         Output array
-    idx : :obj:`list`
+    idx : :obj:`list` or slice/tuple
         Indices to divide at
 
     Returns
@@ -837,12 +1044,10 @@ def inplace_divide(x: ArrayLike, y: ArrayLike, idx: list) -> NDArray:
         Output array
 
     """
-    if deps.jax_enabled and isinstance(x, jnp.ndarray):
-        y = y.at[idx].divide(x)
-        return y
-    else:
-        y[idx] /= x
-        return y
+    y_any: Any = y
+    out_any: Any = _xpx_at(y_any)[idx].divide(x)
+    res: ArrayT = out_any
+    return res
 
 
 def randn(*n: int, backend: Tfftengine_ncj = "numpy") -> NDArray:

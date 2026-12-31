@@ -1,12 +1,14 @@
 __all__ = ["Regression"]
 
 import numpy as np
+from array_api_compat import is_array_api_obj
 
 from pylops import LinearOperator
-from pylops.utils.backend import get_array_module
-from pylops.utils.typing import DTypeLike, NDArray
+from pylops.utils.backend import array_namespace, xp_capabilities
+from pylops.utils.typing import ArrayProtocol, DTypeLike
 
 
+@xp_capabilities()
 class Regression(LinearOperator):
     r"""Polynomial regression.
 
@@ -77,34 +79,31 @@ class Regression(LinearOperator):
 
     def __init__(
         self,
-        taxis: NDArray,
+        taxis: ArrayProtocol,
         order: int,
         dtype: DTypeLike = "float64",
         name: str = "R",
     ) -> None:
-        ncp = get_array_module(taxis)
-        if not isinstance(taxis, ncp.ndarray):
+        raw_taxis = taxis
+        if not is_array_api_obj(taxis):
             msg = "t must be ndarray..."
             raise TypeError(msg)
-        else:
-            self.taxis = taxis
+        self.taxis = raw_taxis
         self.order = order
-        shape = (len(self.taxis), self.order + 1)
+        shape = (raw_taxis.shape[0] or 0, self.order + 1)
         super().__init__(dtype=np.dtype(dtype), shape=shape, name=name)
 
-    def _matvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
-        y = ncp.zeros_like(self.taxis, dtype=ncp.result_type(self.taxis.dtype, x.dtype))
-        for i in range(self.order + 1):
-            y += x[i] * self.taxis**i
-        return y
+    def _matvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        return self.apply(self.taxis, x)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        ncp = get_array_module(x)
+    def _rmatvec(self, x: ArrayProtocol) -> ArrayProtocol:
+        xp = array_namespace(self.taxis, x)
+        cols: list[ArrayProtocol] = [
+            xp.sum((self.taxis**i) * x) for i in range(self.order + 1)
+        ]
+        return xp.stack(cols)
 
-        return ncp.vstack([ncp.dot(self.taxis**i, x) for i in range(self.order + 1)])
-
-    def apply(self, t: NDArray, x: NDArray) -> NDArray:
+    def apply(self, t: ArrayProtocol, x: ArrayProtocol) -> ArrayProtocol:
         """Return values along y-axis given certain ``t`` location(s) along
         t-axis and regression coefficients ``x``
 
@@ -121,8 +120,8 @@ class Regression(LinearOperator):
             Values along y-axis
 
         """
-        torig = self.taxis.copy()
-        self.taxis = t
-        y = self._matvec(x)
-        self.taxis = torig
+        xp = array_namespace(t, x)
+        y = xp.zeros_like(t)
+        for i in range(self.order + 1):
+            y = y + x[i] * t**i
         return y

@@ -1,17 +1,26 @@
 __all__ = ["Diagonal"]
 
 
+import math
 from typing import Any
 
 import numpy as np
+from array_api_extra import create_diagonal
 
 from pylops import LinearOperator
 from pylops.utils._internal import _value_or_sized_to_tuple
-from pylops.utils.backend import get_array_module, to_cupy_conditional
+from pylops.utils.backend import array_namespace, to_cupy_conditional, xp_capabilities
 from pylops.utils.decorators import reshaped
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray
+from pylops.utils.typing import (
+    ArrayProtocol,
+    ArrayT,
+    DTypeLike,
+    InputDimsLike,
+    Tfftengine_ncj,
+)
 
 
+@xp_capabilities()
 class Diagonal(LinearOperator):
     r"""Diagonal operator.
 
@@ -87,13 +96,13 @@ class Diagonal(LinearOperator):
 
     def __init__(
         self,
-        diag: NDArray,
+        diag: ArrayProtocol,
         dims: int | InputDimsLike | None = None,
         axis: int = -1,
         dtype: DTypeLike = "float64",
         name: str = "D",
     ) -> None:
-        if diag.size == 1:
+        if math.prod(d for d in diag.shape if d is not None) == 1:
             msg = (
                 "diag must have more than one element; to scale an operator "
                 "by a scalar use scalar * Op (e.g., scalar * Identity(N))"
@@ -102,35 +111,37 @@ class Diagonal(LinearOperator):
         self.diag = diag
         self.axis = axis
         origdims = dims
-        dims = self.diag.shape if dims is None else _value_or_sized_to_tuple(dims)
-        super().__init__(dtype=np.dtype(dtype), dims=dims, dimsd=dims, name=name)
+        dims_t = (
+            tuple(int(d) for d in self.diag.shape if d is not None)
+            if dims is None
+            else _value_or_sized_to_tuple(dims)
+        )
+        super().__init__(dtype=np.dtype(dtype), dims=dims_t, dimsd=dims_t, name=name)
 
-        ncp = get_array_module(diag)
-        self.complex = True if ncp.iscomplexobj(self.diag) else False
+        xp = array_namespace(self.diag)
+        self.complex = bool(xp.isdtype(self.diag.dtype, "complex floating"))
         if origdims is not None:
-            diagdims = np.ones_like(self.dims)
+            diagdims = [1] * len(self.dims)
             diagdims[axis] = self.dims[axis]
-            self.diag = self.diag.reshape(diagdims)
+            self.diag = xp.reshape(self.diag, tuple(diagdims))
 
     @reshaped
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: ArrayT) -> ArrayT:
         if type(self.diag) is not type(x):
             self.diag = to_cupy_conditional(x, self.diag)
-        y = self.diag * x
-        return y
+        res: ArrayT = array_namespace(self.diag, x).multiply(self.diag, x)
+        return res
 
     @reshaped
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
         if type(self.diag) is not type(x):
             self.diag = to_cupy_conditional(x, self.diag)
-        if self.complex:
-            diagadj = self.diag.conj()
-        else:
-            diagadj = self.diag
-        y = diagadj * x
-        return y
+        xp = array_namespace(self.diag, x)
+        diagadj = xp.conj(self.diag) if self.complex else self.diag
+        res: ArrayT = xp.multiply(diagadj, x)
+        return res
 
-    def matrix(self) -> NDArray:
+    def matrix(self) -> ArrayProtocol:
         """Return diagonal matrix as dense :obj:`numpy.ndarray`
 
         Returns
@@ -139,11 +150,11 @@ class Diagonal(LinearOperator):
             Dense matrix.
 
         """
-        ncp = get_array_module(self.diag)
-        densemat = ncp.diag(self.diag.ravel())
-        return densemat
+        xp = array_namespace(self.diag)
+        diag_flat: Any = xp.reshape(self.diag, (-1,))
+        return create_diagonal(diag_flat)
 
-    def todense(self) -> NDArray:
+    def todense(self, backend: Tfftengine_ncj = "numpy") -> Any:
         """Fast implementation of todense based on known structure of the
         operator
 
@@ -152,9 +163,14 @@ class Diagonal(LinearOperator):
         densemat : :obj:`numpy.ndarray`
             Dense matrix.
         """
-        ncp = get_array_module(self.diag)
-        densemat = ncp.diag(ncp.broadcast_to(self.diag, self.dims).ravel())
-        return densemat
+        if self.diag.ndim == 1 or self.diag.shape == self.dims:
+            return self.matrix()
+        else:
+            dims = list(self.dims)
+            dims[self.axis] = 1
+            xp = array_namespace(self.diag)
+            diag_flat: Any = xp.reshape(xp.tile(self.diag, tuple(dims)), (-1,))
+            return create_diagonal(diag_flat)
 
     def lipschitz(
         self,
@@ -191,6 +207,6 @@ class Diagonal(LinearOperator):
             Lipschitz constant (or its square if ``square=True``).
 
         """
-        ncp = get_array_module(self.diag)
-        maxeig = ncp.abs(self.diag).max()
-        return float(maxeig**2) if square else float(maxeig)
+        xp = array_namespace(self.diag)
+        maxeig = float(xp.max(xp.abs(self.diag)))
+        return maxeig**2 if square else maxeig

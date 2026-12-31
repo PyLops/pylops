@@ -6,9 +6,17 @@ __all__ = [
 
 from pylops import LinearOperator
 from pylops.basicoperators import Diagonal, Gradient, Sum
-from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, Tderivkind
+from pylops.utils.backend import array_namespace, xp_capabilities
+from pylops.utils.typing import (
+    ArrayProtocol,
+    ArrayT,
+    DTypeLike,
+    InputDimsLike,
+    Tderivkind,
+)
 
 
+@xp_capabilities()
 class FirstDirectionalDerivative(LinearOperator):
     r"""First Directional derivative.
 
@@ -78,7 +86,7 @@ class FirstDirectionalDerivative(LinearOperator):
     def __init__(
         self,
         dims: InputDimsLike,
-        v: NDArray,
+        v: ArrayProtocol,
         sampling: float | InputDimsLike = 1.0,
         edge: bool = False,
         kind: Tderivkind = "centered",
@@ -99,30 +107,35 @@ class FirstDirectionalDerivative(LinearOperator):
         )
         super().__init__(Op=Op, name=name)
 
-    def _matvec(self, x: NDArray) -> NDArray:
-        return super()._matvec(x)
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = super()._matvec(x)
+        return res
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        return super()._rmatvec(x)
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = super()._rmatvec(x)
+        return res
 
     @staticmethod
     def _calc_first_ddop(
         dims: InputDimsLike,
-        v: NDArray,
+        v: ArrayProtocol,
         sampling: float | InputDimsLike,
         edge: bool,
         kind: Tderivkind,
         dtype: DTypeLike,
-    ):
+    ) -> LinearOperator:
         Gop = Gradient(dims, sampling=sampling, edge=edge, kind=kind, dtype=dtype)
+        dims_t = tuple(int(d) for d in dims)
+        gdims = (len(dims_t), *dims_t)
         if v.ndim == 1:
-            Dop = Diagonal(v, dims=[len(dims)] + list(dims), axis=0, dtype=dtype)
+            Dop = Diagonal(v, dims=gdims, axis=0, dtype=dtype)
         else:
-            Dop = Diagonal(v.ravel(), dtype=dtype)
-        Sop = Sum(dims=[len(dims)] + list(dims), axis=0, dtype=dtype)
+            Dop = Diagonal(array_namespace(v).reshape(v, (-1,)), dtype=dtype)
+        Sop = Sum(dims=gdims, axis=0, dtype=dtype)
         return Sop * Dop * Gop
 
 
+@xp_capabilities()
 class SecondDirectionalDerivative(LinearOperator):
     r"""Second Directional derivative.
 
@@ -186,7 +199,7 @@ class SecondDirectionalDerivative(LinearOperator):
     def __init__(
         self,
         dims: InputDimsLike,
-        v: NDArray,
+        v: ArrayProtocol,
         sampling: float | InputDimsLike = 1.0,
         edge: bool = False,
         kind: Tderivkind = "centered",
@@ -202,23 +215,24 @@ class SecondDirectionalDerivative(LinearOperator):
         )
         super().__init__(Op=Op, name=name)
 
-    def _matvec(self, x: NDArray) -> NDArray:
-        return super()._matvec(x)
+    def _matvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = super()._matvec(x)
+        return res
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
-        return super()._rmatvec(x)
+    def _rmatvec(self, x: ArrayT) -> ArrayT:
+        res: ArrayT = super()._rmatvec(x)
+        return res
 
     @staticmethod
     def _calc_second_ddop(
         dims: InputDimsLike,
-        v: NDArray,
-        sampling: int,
+        v: ArrayProtocol,
+        sampling: float | InputDimsLike,
         edge: bool,
         kind: Tderivkind,
         dtype: DTypeLike,
-    ):
+    ) -> LinearOperator:
         Dop = FirstDirectionalDerivative(
             dims=dims, v=v, sampling=sampling, edge=edge, kind=kind, dtype=dtype
         )
-        ddop = -Dop.H * Dop
-        return ddop
+        return -Dop.H * Dop

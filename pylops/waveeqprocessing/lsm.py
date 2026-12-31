@@ -6,11 +6,20 @@ from typing import Literal
 from scipy.sparse.linalg import lsqr
 
 from pylops.utils import dottest as Dottest
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.typing import NDArray
 from pylops.waveeqprocessing.kirchhoff import Kirchhoff
 from pylops.waveeqprocessing.twoway import AcousticWave2D
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=(
+        ("array_api_strict", "delegates to Kirchhoff/AcousticWave2D and scipy lsqr"),
+    ),
+    reason="eager inversion wrapper over Kirchhoff/AcousticWave2D",
+)
 class LSM:
     r"""Least-squares Migration (LSM).
 

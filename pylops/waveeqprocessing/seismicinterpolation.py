@@ -19,10 +19,22 @@ from pylops.signalprocessing import (
     Sliding2D,
     Sliding3D,
 )
+from pylops.utils.backend import xp_capabilities
 from pylops.utils.dottest import dottest as Dottest
 from pylops.utils.typing import InputDimsLike, NDArray, Tengine_nn
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=(
+        (
+            "array_api_strict",
+            "delegates to Restriction/Interp/Sliding*/Radon*/ChirpRadon*",
+        ),
+    ),
+    reason="eager seismic interpolation wrapper",
+)
 def SeismicInterpolation(
     data: NDArray,
     nrec: int | tuple[int, int],

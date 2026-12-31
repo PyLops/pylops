@@ -6,13 +6,24 @@ import numpy as np
 
 from pylops import LinearOperator
 from pylops.signalprocessing._interp_utils import _ensure_iava_is_unique
-from pylops.utils.backend import get_add_at, get_array_module, to_numpy
+from pylops.utils.backend import (
+    get_add_at,
+    get_array_module,
+    to_numpy,
+    xp_capabilities,
+)
 from pylops.utils.decorators import reshaped
 from pylops.utils.typing import DTypeLike, InputDimsLike, NDArray, SamplingLike
 
 logger = logging.getLogger(__name__)
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "uses fancy-index scatter accumulation in _rmatvec"),
+    ),
+    reason="uses get_add_at in _rmatvec",
+)
 class Bilinear(LinearOperator):
     r"""Bilinear interpolation operator.
 

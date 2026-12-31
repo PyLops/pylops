@@ -14,6 +14,8 @@ from math import sqrt
 from typing import Any, Optional
 
 import numpy as np
+from array_api_compat import device as _array_device
+from array_api_compat import is_numpy_namespace
 from scipy.sparse.linalg import lsqr
 
 from pylops import LinearOperator
@@ -25,10 +27,17 @@ from pylops.optimization.eigs import power_iteration
 from pylops.optimization.leastsquares import regularized_inversion
 from pylops.utils import deps
 from pylops.utils.backend import (
+    array_concat,
+    array_copy,
+    array_namespace,
+    array_vector_norm,
+    array_zeros,
     get_array_module,
     get_module_name,
     get_real_dtype,
     inplace_set,
+    supports_preallocate,
+    xp_capabilities,
 )
 from pylops.utils.typing import (
     InputDimsLike,
@@ -71,9 +80,8 @@ def _hardthreshold(x: NDArray, thresh: float) -> NDArray:
         Thresholded vector
 
     """
-    x1 = x.copy()
-    x1[np.abs(x) <= sqrt(2 * thresh)] = 0.0
-    return x1
+    xp = array_namespace(x)
+    return xp.where(xp.abs(x) <= sqrt(2 * thresh), xp.zeros_like(x), x)
 
 
 def _softthreshold(x: NDArray, thresh: float | NDArray) -> NDArray:
@@ -99,12 +107,14 @@ def _softthreshold(x: NDArray, thresh: float | NDArray) -> NDArray:
         Thresholded vector
 
     """
-    if np.iscomplexobj(x):
+    xp = array_namespace(x)
+    if xp.isdtype(x.dtype, "complex floating"):
         # https://stats.stackexchange.com/questions/357339/soft-thresholding-
         # for-the-lasso-with-complex-valued-data
-        x1 = np.maximum(np.abs(x) - thresh, 0.0) * np.exp(1j * np.angle(x))
+        phase = xp.atan2(xp.imag(x), xp.real(x))
+        x1 = xp.maximum(xp.abs(x) - thresh, 0.0) * xp.exp(1j * phase)
     else:
-        x1 = np.maximum(np.abs(x) - thresh, 0.0) * np.sign(x)
+        x1 = xp.maximum(xp.abs(x) - thresh, 0.0) * xp.sign(x)
     return x1
 
 
@@ -134,18 +144,25 @@ def _halfthreshold(x: NDArray, thresh: float) -> NDArray:
             Since version 1.17.0 does not produce ``np.nan`` on bad input.
 
     """
-    ncp = get_array_module(x)
-    arg = ncp.ones_like(x)
-    arg[x != 0] = (thresh / 8.0) * (ncp.abs(x[x != 0.0]) / 3.0) ** (-1.5)
-    if ncp.iscomplexobj(arg):
-        arg.real = ncp.clip(arg.real, -1.0, 1.0)
-        arg.imag = ncp.clip(arg.imag, -1.0, 1.0)
+    xp = array_namespace(x)
+    nonzero = x != 0
+    safe_x = xp.where(nonzero, x, xp.ones_like(x))
+    arg = xp.where(
+        nonzero,
+        (thresh / 8.0) * (xp.abs(safe_x) / 3.0) ** (-1.5),
+        xp.ones_like(x),
+    )
+    if xp.isdtype(arg.dtype, "complex floating"):
+        arg = xp.clip(xp.real(arg), -1.0, 1.0) + 1j * xp.clip(xp.imag(arg), -1.0, 1.0)
     else:
-        arg = ncp.clip(arg, -1.0, 1.0)
-    phi = 2.0 / 3.0 * ncp.arccos(arg)
-    x1 = 2.0 / 3.0 * x * (1.0 + ncp.cos(2.0 * np.pi / 3.0 - phi))
-    x1[ncp.abs(x) <= (54.0 ** (1.0 / 3.0) / 4.0) * thresh ** (2.0 / 3.0)] = 0
-    return x1
+        arg = xp.clip(arg, -1.0, 1.0)
+    phi = 2.0 / 3.0 * xp.acos(arg)
+    x1 = 2.0 / 3.0 * x * (1.0 + xp.cos(2.0 * np.pi / 3.0 - phi))
+    return xp.where(
+        xp.abs(x) <= (54.0 ** (1.0 / 3.0) / 4.0) * thresh ** (2.0 / 3.0),
+        xp.zeros_like(x1),
+        x1,
+    )
 
 
 def _hardthreshold_percentile(x: NDArray, perc: float) -> NDArray:
@@ -230,6 +247,11 @@ def _halfthreshold_percentile(x: NDArray, perc: float) -> NDArray:
     return _halfthreshold(x, (4.0 / 54 ** (1.0 / 3.0) * thresh) ** 1.5)
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="eager Python control flow; routes non-numpy backends through PyLops CGLS/CG",
+)
 class IRLS(Solver):
     r"""Iteratively reweighted least squares.
 
@@ -258,8 +280,9 @@ class IRLS(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
-    isjax : :obj:`bool`
-        Whether the input data is a JAX array or not.
+    can_preallocate : :obj:`bool`
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``).
     r : :obj:`numpy.ndarray`
         Residual vector of size :math:`[N \times 1]` used in the
         solver when ``preallocate=True``. Available only after ``setup``
@@ -365,9 +388,10 @@ class IRLS(Solver):
         print(head1)
 
     def _print_step(self, x: NDArray) -> None:
-        strx = f"{x[0]:1.2e}   " if np.iscomplexobj(x) else f"{x[0]:11.4e}"
+        is_c = array_namespace(x).isdtype(x.dtype, "complex floating")
+        strx = f"{complex(x[0]):1.2e}   " if is_c else f"{float(x[0]):11.4e}"
         str1 = f"{self.iiter:6g}        " + strx
-        str2 = f"         {self.rnorm:10.3e}"
+        str2 = f"         {float(self.rnorm):10.3e}"
         print(str1 + str2)
 
     def memory_usage(
@@ -487,7 +511,7 @@ class IRLS(Solver):
         self.kind = kind
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         # choose step to use
@@ -495,13 +519,13 @@ class IRLS(Solver):
             self._step = self._step_data
         elif self.kind == "model":
             self._step = self._step_model
-            self.Iop = Identity(y.size, dtype=y.dtype)
+            self.Iop = Identity(int(self.Op.shape[0]), dtype=self.Op.dtype)
         elif self.kind == "datamodel":
             self._step = self._step_data
             # augment Op and y
             self.Op = VStack([self.Op, epsI * Identity(self.Op.shape[1])])
             self.epsI = 0.0  # as epsI is added to the augmented system already
-            self.y = self.ncp.hstack([self.y, self.ncp.zeros(self.Op.shape[1])])
+            self.y = array_concat([self.y, array_zeros(self.y, int(self.Op.shape[1]))])
         else:
             msg = f"`kind` must be model, data or datamodel, got {kind}"
             raise NotImplementedError(msg)
@@ -515,7 +539,7 @@ class IRLS(Solver):
 
         # create variables to track the residual norm and iterations
         self.cost = [
-            float(np.linalg.norm(self.y)),
+            float(array_vector_norm(self.y)),
         ]
         self.iiter = 0
 
@@ -528,7 +552,9 @@ class IRLS(Solver):
     ) -> NDArray:
         r"""Run one step of solver with L1 data term"""
         # add preallocate to keywords of solver
-        if self.preallocate and (engine == "pylops" or self.ncp != np):
+        if self.preallocate and (
+            engine == "pylops" or not is_numpy_namespace(self.ncp)
+        ):
             kwargs_solver["preallocate"] = True
         if self.iiter == 0:
             # first iteration (standard least-squares)
@@ -551,7 +577,7 @@ class IRLS(Solver):
                     self.rw = 1.0 / self.ncp.maximum(self.ncp.abs(self.r), self.epsR)
                 else:
                     self.rw = 1.0 / (self.ncp.abs(self.r) + self.epsR)
-                self.rw = self.rw / self.rw.max()
+                self.rw = self.rw / self.ncp.max(self.rw)
             else:
                 if self.threshR:
                     self.ncp.divide(
@@ -563,7 +589,7 @@ class IRLS(Solver):
                     self.ncp.divide(
                         1.0, (self.ncp.abs(self.r) + self.epsR), out=self.rw
                     )
-                self.ncp.divide(self.rw, self.rw.max(), out=self.rw)
+                self.ncp.divide(self.rw, self.ncp.max(self.rw), out=self.rw)
 
             R = Diagonal(self.ncp.sqrt(self.rw))
             x = regularized_inversion(
@@ -583,11 +609,13 @@ class IRLS(Solver):
     ) -> NDArray:
         r"""Run one step of solver with L1 model term"""
         # add preallocate to keywords of solver
-        if self.preallocate and (engine == "pylops" or self.ncp != np):
+        if self.preallocate and (
+            engine == "pylops" or not is_numpy_namespace(self.ncp)
+        ):
             kwargs_solver["preallocate"] = True
         if self.iiter == 0:
             # first iteration (unweighted least-squares)
-            if engine == "scipy" and self.ncp == np:
+            if engine == "scipy" and is_numpy_namespace(self.ncp):
                 x = self.Op.rmatvec(
                     lsqr(
                         self.Op @ self.Op.H + (self.epsI**2) * self.Iop,
@@ -595,12 +623,12 @@ class IRLS(Solver):
                         **kwargs_solver,
                     )[0]
                 )
-            elif engine == "pylops" or self.ncp != np:
+            elif engine == "pylops" or not is_numpy_namespace(self.ncp):
                 x = self.Op.rmatvec(
                     cgls(
                         self.Op @ self.Op.H + (self.epsI**2) * self.Iop,
                         self.y,
-                        self.ncp.zeros(int(self.Op.shape[0]), dtype=self.Op.dtype),
+                        array_zeros(self.y, int(self.Op.shape[0]), dtype=self.Op.dtype),
                         **kwargs_solver,
                     )[0]
                 )
@@ -610,13 +638,16 @@ class IRLS(Solver):
                 self.rw = self.ncp.zeros_like(x)
             if not self.preallocate:
                 self.rw = self.ncp.abs(x)
-                self.rw = self.rw / self.rw.max()
+                self.rw = self.rw / self.ncp.max(self.rw)
             else:
                 self.ncp.abs(x, out=self.rw)
-                self.ncp.divide(self.rw, self.rw.max(), out=self.rw)
+                self.ncp.divide(self.rw, self.ncp.max(self.rw), out=self.rw)
 
-            R = Diagonal(self.rw, dtype=self.rw.dtype)
-            if engine == "scipy" and self.ncp == np:
+            R = Diagonal(
+                self.rw,
+                dtype=self.Op.dtype if deps.array_api_enabled else self.rw.dtype,
+            )
+            if engine == "scipy" and is_numpy_namespace(self.ncp):
                 x = R.matvec(
                     self.Op.rmatvec(
                         lsqr(
@@ -626,13 +657,15 @@ class IRLS(Solver):
                         )[0]
                     )
                 )
-            elif engine == "pylops" or self.ncp != np:
+            elif engine == "pylops" or not is_numpy_namespace(self.ncp):
                 x = R.matvec(
                     self.Op.rmatvec(
                         cgls(
                             self.Op @ R @ self.Op.H + self.epsI**2 * self.Iop,
                             self.y,
-                            self.ncp.zeros(int(self.Op.shape[0]), dtype=self.Op.dtype),
+                            array_zeros(
+                                self.y, int(self.Op.shape[0]), dtype=self.Op.dtype
+                            ),
                             **kwargs_solver,
                         )[0]
                     )
@@ -681,7 +714,7 @@ class IRLS(Solver):
             self.r: NDArray = self.y - self.Op.matvec(x)
         else:
             self.ncp.subtract(self.y, self.Op.matvec(x), out=self.r)
-        self.rnorm = self.ncp.linalg.norm(self.r)
+        self.rnorm = array_vector_norm(self.r)
 
         self.iiter += 1
         self.cost.append(float(self.rnorm))
@@ -734,12 +767,14 @@ class IRLS(Solver):
         """
         nouter = nouter if self.nouter is None else self.nouter
         if x is not None:
-            self.x0 = x.copy()
+            self.x0 = array_copy(x)
             self.y = self.y - self.Op.matvec(x)
+        else:
+            x = array_zeros(self.y, int(self.Op.shape[1]))
 
         # choose xold to ensure tolerance test is passed initially
-        xold = x.copy() + np.inf
-        while self.iiter < nouter and self.ncp.linalg.norm(x - xold) >= self.tolIRLS:
+        xold = array_copy(x) + np.inf
+        while self.iiter < nouter and array_vector_norm(x - xold) >= self.tolIRLS:
             showstep = (
                 True
                 if show
@@ -750,7 +785,7 @@ class IRLS(Solver):
                 )
                 else False
             )
-            xold = x.copy()
+            xold = array_copy(x)
             x = self.step(x, engine, showstep, **kwargs_solver)
             self.callback(x)
             # check if any callback has raised a stop flag
@@ -794,7 +829,7 @@ class IRLS(Solver):
         show: bool = False,
         itershow: tuple[int, int, int] = (10, 10, 10),
         **kwargs_solver,
-    ) -> NDArray:
+    ) -> tuple[NDArray, int]:
         r"""Run entire solver
 
         Parameters
@@ -848,6 +883,8 @@ class IRLS(Solver):
         -------
         x : :obj:`numpy.ndarray`
             Estimated model of size :math:`[N \times 1]`
+        nouter : :obj:`int`
+            Number of effective outer iterations
 
         """
         self.setup(
@@ -862,7 +899,7 @@ class IRLS(Solver):
             show=show,
         )
         if x0 is None:
-            x0 = self.ncp.zeros(self.Op.shape[1], dtype=self.y.dtype)
+            x0 = array_zeros(self.y, int(self.Op.shape[1]))
         x = self.run(
             x0,
             nouter=nouter,
@@ -872,9 +909,20 @@ class IRLS(Solver):
             **kwargs_solver,
         )
         self.finalize(show)
-        return x, self.nouter
+        return x, self.iiter
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    skip_backends=(
+        (
+            "array_api_strict",
+            "fancy-index scatter in _ColumnLinearOperator._matvec and OMP.finalize is unsupported",
+        ),
+    ),
+    reason="eager Python control flow with data-dependent column selection and fancy-index scatter (unsupported by array_api_strict)",
+)
 class OMP(Solver):
     r"""Orthogonal Matching Pursuit (OMP).
 
@@ -894,8 +942,9 @@ class OMP(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
-    isjax : :obj:`bool`
-        Whether the input data is a JAX array or not.
+    can_preallocate : :obj:`bool`
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``).
     norms : :obj:`numpy.ndarray`
         Vector of size :math:`[Nbasis \times 1]` containing the
         norms of each column of the ``Opbasis`` operator. Available
@@ -988,9 +1037,10 @@ class OMP(Solver):
         print(head1)
 
     def _print_step(self, x: NDArray) -> None:
-        strx = f"{x[0]:1.2e}   " if np.iscomplexobj(x) else f"{x[0]:11.4e}"
+        is_c = array_namespace(x).isdtype(x.dtype, "complex floating")
+        strx = f"{complex(x[0]):1.2e}   " if is_c else f"{float(x[0]):11.4e}"
         str1 = f"{self.iiter:6g}        " + strx
-        str2 = f"         {self.cost[-1]:10.3e}"
+        str2 = f"         {float(self.cost[-1]):10.3e}"
         print(str1 + str2)
 
     def memory_usage(
@@ -1098,22 +1148,24 @@ class OMP(Solver):
         self.optimal_coeff = optimal_coeff
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         # find normalization factor for each column
         if self.normalizecols:
-            ncols = self.Opbasis.shape[1]
-            self.norms = self.ncp.zeros(ncols)
+            ncols = int(self.Opbasis.shape[1])
+            unit_dtype = y.dtype if deps.array_api_enabled else self.Opbasis.dtype
+            norms = []
             for icol in range(ncols):
-                unit = self.ncp.zeros(ncols, dtype=self.Opbasis.dtype)
-                unit[icol] = 1
-                self.norms[icol] = self.ncp.linalg.norm(self.Opbasis.matvec(unit))
+                unit = array_zeros(y, ncols, dtype=self.Opbasis.dtype)
+                unit = inplace_set(self.ncp.asarray(1, dtype=unit_dtype), unit, icol)
+                norms.append(array_vector_norm(self.Opbasis.matvec(unit)))
+            self.norms = self.ncp.stack(norms)
 
         # create variables to track the residual norm and iterations
-        self.res = self.y.copy()
+        self.res = array_copy(self.y)
         self.cost = [
-            float(np.linalg.norm(self.res)),
+            float(array_vector_norm(self.res)),
         ]
         self.iiter = 0
 
@@ -1158,7 +1210,9 @@ class OMP(Solver):
 
         """
         # add preallocate to keywords of solver
-        if self.preallocate and (engine == "pylops" or self.ncp != np):
+        if self.preallocate and (
+            engine == "pylops" or not is_numpy_namespace(self.ncp)
+        ):
             kwargs_solver["preallocate"] = True
 
         # compute inner products
@@ -1168,66 +1222,75 @@ class OMP(Solver):
         cres_abs = self.ncp.abs(cres)
         # choose column with max cres
         cres_max = self.ncp.max(cres_abs)
-        imax = self.ncp.argwhere(cres_abs == cres_max).ravel()
-        nimax = len(imax)
-        if nimax > 0:
-            imax = imax[np.random.permutation(nimax)[0]]
+        imax = self.ncp.nonzero(cres_abs == cres_max)[0]
+        nimax = imax.shape[0]
+        if nimax > 1:
+            imax = imax[int(np.random.permutation(nimax)[0])]
         else:
             imax = imax[0]
+        imax_int = int(imax)
         # update active set
-        if imax not in cols:
+        if imax_int not in cols:
             addnew = True
-            cols.append(int(imax))
+            cols.append(imax_int)
         else:
             addnew = False
-            imax_in_cols = cols.index(imax)
+            imax_in_cols = cols.index(imax_int)
 
         # estimate model for current set of columns
         if self.niter_inner == 0:
             # MP update
             Opcol = self.Op.apply_columns(
                 [
-                    int(imax),
+                    imax_int,
                 ]
             )
             if not self.optimal_coeff:
                 # update with coefficient that maximizes the inner product
+                coeff = cres[imax_int]
                 if not self.preallocate:
-                    self.res -= Opcol.matvec(cres[imax] * self.ncp.ones(1))
+                    self.res = self.res - Opcol.matvec(
+                        coeff * self.ncp.ones(1, dtype=self.res.dtype)
+                    )
                 else:
                     self.ncp.subtract(
                         self.res,
-                        Opcol.matvec(cres[imax] * self.ncp.ones(1)),
+                        Opcol.matvec(coeff * self.ncp.ones(1, dtype=self.res.dtype)),
                         out=self.res,
                     )
                 if addnew:
-                    x.append(cres[imax])
+                    x.append(coeff)
                 else:
-                    x[imax_in_cols] += cres[imax]
+                    x[imax_in_cols] = x[imax_in_cols] + coeff
             else:
                 # find optimal coefficient that minimizes the residual (r - cres * col)
-                col = Opcol.matvec(self.ncp.ones(1, dtype=Opcol.dtype))
+                col_dtype = self.y.dtype if deps.array_api_enabled else Opcol.dtype
+                col = Opcol.matvec(self.ncp.ones(1, dtype=col_dtype))
                 cresopt = (Opcol.rmatvec(self.res) / Opcol.rmatvec(col))[0]
                 if not self.preallocate:
-                    self.res -= Opcol.matvec(cresopt * self.ncp.ones(1))
+                    self.res = self.res - Opcol.matvec(
+                        cresopt * self.ncp.ones(1, dtype=self.res.dtype)
+                    )
                 else:
                     self.ncp.subtract(
-                        self.res, Opcol.matvec(cresopt * self.ncp.ones(1)), out=self.res
+                        self.res,
+                        Opcol.matvec(cresopt * self.ncp.ones(1, dtype=self.res.dtype)),
+                        out=self.res,
                     )
                 if addnew:
                     x.append(cresopt)
                 else:
-                    x[imax_in_cols] += cresopt
+                    x[imax_in_cols] = x[imax_in_cols] + cresopt
         else:
             # OMP update
             Opcol = self.Op.apply_columns(cols)
-            if engine == "scipy" and self.ncp == np:
+            if engine == "scipy" and is_numpy_namespace(self.ncp):
                 x = lsqr(Opcol, self.y, iter_lim=self.niter_inner, **kwargs_solver)[0]
-            elif engine == "pylops" or self.ncp != np:
+            elif engine == "pylops" or not is_numpy_namespace(self.ncp):
                 x = cgls(
                     Opcol,
                     self.y,
-                    self.ncp.zeros(int(Opcol.shape[1]), dtype=Opcol.dtype),
+                    array_zeros(self.y, int(Opcol.shape[1]), dtype=Opcol.dtype),
                     niter=self.niter_inner,
                     **kwargs_solver,
                 )[0]
@@ -1238,7 +1301,7 @@ class OMP(Solver):
                 self.ncp.subtract(self.res, self.y, out=self.res)
 
         self.iiter += 1
-        self.cost.append(float(self.ncp.linalg.norm(self.res)))
+        self.cost.append(float(array_vector_norm(self.res)))
         if show:
             self._print_step(x)
         return x, cols
@@ -1325,8 +1388,13 @@ class OMP(Solver):
         self.cost = np.array(self.cost)
         self.nouter = self.iiter
 
-        xfin = self.ncp.zeros(int(self.Op.shape[1]), dtype=self.Op.dtype)
-        xfin = inplace_set(self.ncp.array(x), xfin, self.ncp.array(cols))
+        xfin = array_zeros(self.y, int(self.Op.shape[1]), dtype=self.Op.dtype)
+        x_arr = (
+            self.ncp.stack(x)
+            if isinstance(x, list) and len(x) > 0 and hasattr(x[0], "ndim")
+            else self.ncp.asarray(x)
+        )
+        xfin = inplace_set(x_arr, xfin, self.ncp.asarray(cols))
 
         if show:
             self._print_finalize(nbar=55)
@@ -1418,6 +1486,11 @@ class OMP(Solver):
         return x, self.nouter, self.cost
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="eager Python control flow; pass alpha explicitly on generic backends",
+)
 class ISTA(Solver):
     r"""Iterative Shrinkage-Thresholding Algorithm (ISTA).
 
@@ -1437,8 +1510,9 @@ class ISTA(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
-    isjax : :obj:`bool`
-        Whether the input data is a JAX array or not.
+    can_preallocate : :obj:`bool`
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``).
     Opmatvec : :obj:`callable`
         Function handle to ``Op.matvec`` or ``Op.matmat``
         depending on the number of dimensions of ``y``.
@@ -1603,13 +1677,16 @@ class ISTA(Solver):
         costreg: float,
         xupdate: float,
     ) -> None:
+        is_c = array_namespace(x).isdtype(x.dtype, "complex floating")
         strx = (
-            f"  {x[0]:1.2e}   " if np.iscomplexobj(x) else f"     {x[0]:11.4e}        "
+            f"  {complex(x[0]):1.2e}   "
+            if is_c
+            else f"     {float(x[0]):11.4e}        "
         )
         msg = (
             f"{self.iiter:6g} "
             + strx
-            + f"{costdata:10.3e}   {costdata + costreg:9.3e}  {xupdate:10.3e}"
+            + f"{float(costdata):10.3e}   {float(costdata + costreg):9.3e}  {float(xupdate):10.3e}"
         )
         print(msg)
 
@@ -1768,7 +1845,7 @@ class ISTA(Solver):
         self.monitorres = monitorres
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         # choose matvec/rmatvec or matmat/rmatmat based on R
@@ -1834,11 +1911,21 @@ class ISTA(Solver):
 
         # prepare decay (if not passed)
         if perc is None and decay is None:
-            self.decay = (
-                1.0
-                if niter is None
-                else self.ncp.ones(niter, dtype=get_real_dtype(self.Op.dtype))
-            )
+            if deps.array_api_enabled:
+                y_dev = _array_device(y)
+                decay_dtype = self.ncp.real(
+                    self.ncp.ones(1, dtype=y.dtype, device=y_dev)
+                ).dtype
+                self.decay = (
+                    1.0
+                    if niter is None
+                    else self.ncp.ones(niter, dtype=decay_dtype, device=y_dev)
+                )
+            else:
+                decay_dtype = get_real_dtype(self.Op.dtype)
+                self.decay = (
+                    1.0 if niter is None else self.ncp.ones(niter, dtype=decay_dtype)
+                )
 
         # step size
         if alpha is not None:
@@ -1871,10 +1958,10 @@ class ISTA(Solver):
         # initialize model and cost function
         if x0 is None:
             if y.ndim == 1:
-                x = self.ncp.zeros(int(self.Op.shape[1]), dtype=self.Op.dtype)
+                x = array_zeros(y, int(self.Op.shape[1]), dtype=self.Op.dtype)
             else:
-                x = self.ncp.zeros(
-                    (int(self.Op.shape[1]), y.shape[1]), dtype=self.Op.dtype
+                x = array_zeros(
+                    y, (int(self.Op.shape[1]), y.shape[1]), dtype=self.Op.dtype
                 )
         else:
             if y.ndim != x0.ndim:
@@ -1886,7 +1973,7 @@ class ISTA(Solver):
                 msg = "Operator and input vector have different shapes"
                 raise ValueError(msg)
             else:
-                x = x0.copy()
+                x = array_copy(x0)
 
         # initialize other internal variables
         if self.preallocate:
@@ -1943,7 +2030,7 @@ class ISTA(Solver):
         if self.adaptive:
             reg = self.ncp.sum(self.ncp.log1p(self.ncp.abs(x) / self.adaptive_damp))
         elif "hard" in self.threshkind:
-            reg = self.ncp.count_nonzero(x)
+            reg = float(self.ncp.count_nonzero(x))
         elif "half" in self.threshkind:
             reg = 0.5 * self.ncp.sum(self.ncp.sqrt(self.ncp.abs(x)))
         else:
@@ -1972,7 +2059,7 @@ class ISTA(Solver):
         if self.preallocate:
             self.xold[:] = x[:]
         else:
-            xold = x.copy()
+            xold = array_copy(x)
 
         # compute residual
         if not self.preallocate:
@@ -1981,7 +2068,7 @@ class ISTA(Solver):
             self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
 
         if self.monitorres:
-            self.normres = np.linalg.norm(self.res if self.preallocate else res)
+            self.normres = array_vector_norm(self.res if self.preallocate else res)
             if self.normres > self.normresold:
                 msg = (
                     f"ISTA stopped at iteration {self.iiter} due to "
@@ -2038,21 +2125,21 @@ class ISTA(Solver):
 
         # compute model update norm
         if not self.preallocate:
-            xupdate = np.linalg.norm(x - xold)
+            xupdate = array_vector_norm(x - xold)
         else:
             self.ncp.subtract(
                 x,
                 self.xold,
                 out=self.xold,
             )
-            xupdate = np.linalg.norm(self.xold)
+            xupdate = array_vector_norm(self.xold)
 
         # compute cost functions
         if not self.preallocate:
             res = self.y - self.Opmatvec(x)
         else:
             self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
-        costdata = 0.5 * np.linalg.norm(self.res if self.preallocate else res) ** 2
+        costdata = 0.5 * array_vector_norm(self.res if self.preallocate else res) ** 2
         costreg = self._regularization_cost(x_thresh)
         self.cost.append(float(costdata + costreg))
 
@@ -2255,6 +2342,11 @@ class ISTA(Solver):
         return x, self.iiter, self.cost
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="eager Python control flow; pass alpha explicitly on generic backends",
+)
 class FISTA(ISTA):
     r"""Fast Iterative Shrinkage-Thresholding Algorithm (FISTA).
 
@@ -2274,8 +2366,9 @@ class FISTA(ISTA):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
-    isjax : :obj:`bool`
-        Whether the input data is a JAX array or not.
+    can_preallocate : :obj:`bool`
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``).
     Opmatvec : :obj:`callable`
         Function handle to ``Op.matvec`` or ``Op.matmat``
         depending on the number of dimensions of ``y``.
@@ -2412,7 +2505,9 @@ class FISTA(ISTA):
 
         return memuse
 
-    def step(self, x: NDArray, z: NDArray, show: bool = False) -> NDArray:
+    def step(
+        self, x: NDArray, z: NDArray, show: bool = False
+    ) -> tuple[NDArray, NDArray, float]:
         r"""Run one step of solver
 
         Parameters
@@ -2438,7 +2533,7 @@ class FISTA(ISTA):
         if self.preallocate:
             self.xold[:] = x[:]
         else:
-            xold = x.copy()
+            xold = array_copy(x)
 
         # compute residual
         if not self.preallocate:
@@ -2447,7 +2542,7 @@ class FISTA(ISTA):
             self.ncp.subtract(self.y, self.Opmatvec(z), out=self.res)
 
         if self.monitorres:
-            self.normres = np.linalg.norm(self.res if self.preallocate else res)
+            self.normres = array_vector_norm(self.res if self.preallocate else res)
             if self.normres > self.normresold:
                 msg = (
                     f"FISTA stopped at iteration {self.iiter} due to "
@@ -2516,18 +2611,18 @@ class FISTA(ISTA):
 
         # check model update
         if not self.preallocate:
-            xupdate = np.linalg.norm(x - xold)
+            xupdate = array_vector_norm(x - xold)
         else:
             # note that x - xold has been already computed as part of the
             # intermediate calculation of x in model update step
-            xupdate = np.linalg.norm(self.xold)
+            xupdate = array_vector_norm(self.xold)
 
         # cost functions
         if not self.preallocate:
             res = self.y - self.Opmatvec(x)
         else:
             self.ncp.subtract(self.y, self.Opmatvec(x), out=self.res)
-        costdata = 0.5 * np.linalg.norm(self.res if self.preallocate else res) ** 2
+        costdata = 0.5 * array_vector_norm(self.res if self.preallocate else res) ** 2
         costreg = self._regularization_cost(x_thresh)
         self.cost.append(float(costdata + costreg))
 
@@ -2565,7 +2660,7 @@ class FISTA(ISTA):
             Estimated model of size :math:`[M \times 1]`
 
         """
-        z = x.copy()
+        z = array_copy(x)
         xupdate = np.inf
         niter = self.niter if niter is None else niter
         if niter is None:
@@ -2595,6 +2690,10 @@ class FISTA(ISTA):
         return x
 
 
+@xp_capabilities(
+    np_only=True,
+    reason="delegates to external spgl1.spgl1 solver",
+)
 class SPGL1(Solver):
     r"""Spectral Projected-Gradient for L1 norm.
 
@@ -2887,6 +2986,11 @@ class SPGL1(Solver):
         return xinv, pinv, info
 
 
+@xp_capabilities(
+    jax_jit=False,
+    allow_dask_compute=False,
+    reason="eager Python control flow; routes non-numpy backends through PyLops CGLS",
+)
 class SplitBregman(Solver):
     r"""Split Bregman for mixed L2-L1 norms.
 
@@ -2906,8 +3010,9 @@ class SplitBregman(Solver):
         Array module used by the solver (obtained via
         :func:`pylops.utils.backend.get_array_module`).
         Available only after ``setup`` is called.
-    isjax : :obj:`bool`
-        Whether the input data is a JAX array or not.
+    can_preallocate : :obj:`bool`
+        Whether the input data supports in-place preallocation (``False`` for
+        JAX arrays or when ``PYLOPS_ARRAY_API=1``).
     nregsL1 : :obj:`int`
         Number of L1 regularization terms.
     b : :obj:`list`
@@ -3030,9 +3135,10 @@ class SplitBregman(Solver):
         print(head1)
 
     def _print_step(self, x: NDArray) -> None:
-        strx = f"{x[0]:1.2e}   " if np.iscomplexobj(x) else f"{x[0]:11.4e}      "
+        is_c = array_namespace(x).isdtype(x.dtype, "complex floating")
+        strx = f"{complex(x[0]):1.2e}   " if is_c else f"{float(x[0]):11.4e}      "
         str1 = f"{self.iiter:6g}    " + strx
-        str2 = f"{self.costdata:10.3e}        {self.costtot:9.3e}"
+        str2 = f"{float(self.costdata):10.3e}        {float(self.costtot):9.3e}"
         print(str1 + str2)
 
     def memory_usage(
@@ -3200,7 +3306,7 @@ class SplitBregman(Solver):
         self.restart = restart
 
         self.ncp = get_array_module(y)
-        self.isjax = get_module_name(self.ncp) == "jax"
+        self.can_preallocate = supports_preallocate(y)
         self._setpreallocate(preallocate)
 
         # L1 regularizations
@@ -3220,10 +3326,10 @@ class SplitBregman(Solver):
             for epsRL1, lambdaRL1 in zip(self.epsRL1s, self.lambdaRL1s, strict=True)
         ]
         self.b = [
-            self.ncp.zeros(RegL1.shape[0], dtype=self.Op.dtype) for RegL1 in RegsL1
+            array_zeros(y, int(RegL1.shape[0]), dtype=self.Op.dtype) for RegL1 in RegsL1
         ]
         self.d = [
-            self.ncp.zeros(RegL1.shape[0], dtype=self.Op.dtype) for RegL1 in RegsL1
+            array_zeros(y, int(RegL1.shape[0]), dtype=self.Op.dtype) for RegL1 in RegsL1
         ]
 
         # L2 regularizations
@@ -3232,7 +3338,8 @@ class SplitBregman(Solver):
             self.Regs = RegsL2 + RegsL1
             if dataregsL2 is None:
                 self.dataregsL2 = [
-                    self.ncp.zeros(Reg.shape[0], dtype=self.Op.dtype) for Reg in RegsL2
+                    array_zeros(y, int(Reg.shape[0]), dtype=self.Op.dtype)
+                    for Reg in RegsL2
                 ]
         else:
             self.Regs = RegsL1
@@ -3249,14 +3356,18 @@ class SplitBregman(Solver):
         ]
 
         self.x0 = x0
-        x = self.ncp.zeros(self.Op.shape[1], dtype=self.Op.dtype) if x0 is None else x0
+        x = (
+            array_zeros(y, int(self.Op.shape[1]), dtype=self.Op.dtype)
+            if x0 is None
+            else x0
+        )
 
         # create variables to track the residual norm and iterations
         self.cost: list[float] = []
         self.iiter = 0
 
         if show:
-            self._print_setup(np.iscomplexobj(x))
+            self._print_setup(array_namespace(x).isdtype(x.dtype, "complex floating"))
         return x
 
     def step(
@@ -3296,7 +3407,9 @@ class SplitBregman(Solver):
 
         """
         # add preallocate to keywords of solver
-        if self.preallocate and (engine == "pylops" or self.ncp != np):
+        if self.preallocate and (
+            engine == "pylops" or not is_numpy_namespace(self.ncp)
+        ):
             kwargs_solver["preallocate"] = True
 
         for _ in range(self.niter_inner):
@@ -3338,31 +3451,34 @@ class SplitBregman(Solver):
 
         # Bregman update
         for ireg in range(self.nregsL1):
-            self.b[ireg] += self.tau * (self.RegsL1[ireg].matvec(x) - self.d[ireg])
+            self.b[ireg] = self.b[ireg] + self.tau * (
+                self.RegsL1[ireg].matvec(x) - self.d[ireg]
+            )
 
         # compute residual norms
         self.costdata = (
-            self.mu / 2.0 * self.ncp.linalg.norm(self.y - self.Op.matvec(x)) ** 2
+            self.mu / 2.0 * array_vector_norm(self.y - self.Op.matvec(x)) ** 2
         )
         self.costregL2 = (
             0
             if self.RegsL2 is None
             else [
-                epsRL2 / 2.0 * self.ncp.linalg.norm(dataregL2 - RegL2.matvec(x)) ** 2
+                epsRL2 / 2.0 * array_vector_norm(dataregL2 - RegL2.matvec(x)) ** 2
                 for epsRL2, RegL2, dataregL2 in zip(
                     self.epsRL2s, self.RegsL2, self.dataregsL2, strict=True
                 )
             ]
         )
         self.costregL1 = [
-            epsRL1**2 * self.ncp.linalg.norm(RegL1.matvec(x), ord=1)
+            epsRL1**2 * array_vector_norm(RegL1.matvec(x), order=1)
             for epsRL1, RegL1 in zip(self.epsRL1s, self.RegsL1, strict=True)
         ]
-        self.costtot = (
-            self.costdata
-            + self.ncp.sum(self.ncp.array(self.costregL2))
-            + self.ncp.sum(self.ncp.array(self.costregL1))
+        reg_l2_sum = (
+            self.costregL2
+            if isinstance(self.costregL2, (int, float))
+            else sum(self.costregL2)
         )
+        self.costtot = self.costdata + reg_l2_sum + sum(self.costregL1)
 
         # update history parameters
         self.iiter += 1
@@ -3414,7 +3530,7 @@ class SplitBregman(Solver):
         """
         xupdate = np.inf
         while xupdate > self.tol and self.iiter < self.niter_outer:
-            xold = x.copy()
+            xold = array_copy(x)
             showstep = (
                 True
                 if show
@@ -3426,7 +3542,7 @@ class SplitBregman(Solver):
                 else False
             )
             x = self.step(x, engine, showstep, show_inner, **kwargs_lsqr)
-            xupdate = self.ncp.linalg.norm(x - xold)
+            xupdate = array_vector_norm(x - xold)
             self.callback(x)
             # check if any callback has raised a stop flag
             stop = _callback_stop(self.callbacks)

@@ -7,13 +7,22 @@ import numpy as np
 from pylops.basicoperators import Diagonal
 from pylops.signalprocessing import FFT
 from pylops.utils._internal import _value_or_sized_to_array
-from pylops.utils.backend import get_normalize_axis_index
+from pylops.utils.backend import get_normalize_axis_index, xp_capabilities
 from pylops.utils.typing import DTypeLike, NDArray, Tfftengine_nfsm
 
 if TYPE_CHECKING:
     from pylops.linearoperator import LinearOperator
 
 
+@xp_capabilities(
+    skip_backends=(
+        ("array_api_strict", "constructs NumPy phase-shift diagonal"),
+        ("torch", "constructs NumPy phase-shift diagonal"),
+    ),
+    reason=(
+        "constructs phase-shift diagonal with NumPy; FFT backend supports Array API"
+    ),
+)
 def Shift(
     dims: tuple,
     shift: float | NDArray,
@@ -104,22 +113,24 @@ def Shift(
         dimsdiag = list(dims)
         dimsdiag[axis] = len(Fop.f)
 
-    shift = _value_or_sized_to_array(shift)
+    shift_arr = _value_or_sized_to_array(shift)
 
-    if shift.size == 1:
-        shift = np.exp(-1j * 2 * np.pi * Fop.f * shift).astype(Fop.cdtype)
-        Sop = Diagonal(shift, dims=dimsdiag, axis=axis, dtype=Fop.cdtype)
+    if shift_arr.size == 1:
+        shift_diag = np.exp(-1j * 2 * np.pi * Fop.f * shift_arr).astype(Fop.cdtype)
+        Sop = Diagonal(shift_diag, dims=dimsdiag, axis=axis, dtype=Fop.cdtype)
     else:
         # add dimensions to shift to match dimensions of model and data
         axis = get_normalize_axis_index()(axis, len(dims))
-        fdims = np.ones(shift.ndim + 1, dtype=int)
+        fdims = np.ones(shift_arr.ndim + 1, dtype=int)
         fdims[axis] = Fop.f.size
         f = Fop.f.reshape(fdims)
-        sdims = np.ones(shift.ndim + 1, dtype=int)
-        sdims[:axis] = shift.shape[:axis]
-        sdims[axis + 1 :] = shift.shape[axis:]
-        shift = np.exp(-1j * 2 * np.pi * f * shift.reshape(sdims)).astype(Fop.cdtype)
-        Sop = Diagonal(shift, dtype=Fop.cdtype)
+        sdims = np.ones(shift_arr.ndim + 1, dtype=int)
+        sdims[:axis] = shift_arr.shape[:axis]
+        sdims[axis + 1 :] = shift_arr.shape[axis:]
+        shift_diag = np.exp(-1j * 2 * np.pi * f * shift_arr.reshape(sdims)).astype(
+            Fop.cdtype
+        )
+        Sop = Diagonal(shift_diag, dtype=Fop.cdtype)
     Op = Fop.H * Sop * Fop
     Op.dims = Op.dimsd = Fop.dims
     # force dtype to that of input (FFT always upcasts it to complex)

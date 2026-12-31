@@ -1,19 +1,23 @@
 __all__ = ["Laplacian"]
 
+from typing import Any
+
 import numpy as np
 
 from pylops import LinearOperator
 from pylops.basicoperators import SecondDerivative
-from pylops.utils.backend import get_normalize_axis_index
+from pylops.utils import deps
+from pylops.utils.backend import get_normalize_axis_index, xp_capabilities
 from pylops.utils.typing import (
+    ArrayProtocol,
     DTypeLike,
     InputDimsLike,
-    NDArray,
     SamplingLike,
     Tderivkind,
 )
 
 
+@xp_capabilities()
 class Laplacian(LinearOperator):
     r"""Laplacian.
 
@@ -109,10 +113,10 @@ class Laplacian(LinearOperator):
         )
         super().__init__(Op=Op, name=name)
 
-    def _matvec(self, x: NDArray) -> NDArray:
+    def _matvec(self, x: ArrayProtocol) -> Any:
         return super()._matvec(x)
 
-    def _rmatvec(self, x: NDArray) -> NDArray:
+    def _rmatvec(self, x: ArrayProtocol) -> Any:
         return super()._rmatvec(x)
 
     @staticmethod
@@ -124,16 +128,24 @@ class Laplacian(LinearOperator):
         edge: bool,
         kind: Tderivkind,
         dtype: DTypeLike,
-    ):
-        weights = np.array(weights, dtype=dtype)
-        sampling = np.array(sampling, dtype=dtype)
-        l2op = SecondDerivative(
-            dims, axis=axes[0], sampling=sampling[0], edge=edge, kind=kind, dtype=dtype
+    ) -> LinearOperator:
+        w_vals: Any = (
+            [float(w) for w in weights]
+            if deps.array_api_enabled
+            else np.array(weights, dtype=dtype)
+        )
+        s_vals: Any = (
+            [float(s) for s in sampling]
+            if deps.array_api_enabled
+            else np.array(sampling, dtype=dtype)
+        )
+        l2op: LinearOperator = SecondDerivative(
+            dims, axis=axes[0], sampling=s_vals[0], edge=edge, kind=kind, dtype=dtype
         )
         dims = l2op.dims
-        if weights[0] != 1.0:
-            l2op *= weights[0]
-        for ax, samp, weight in zip(axes[1:], sampling[1:], weights[1:], strict=True):
+        if w_vals[0] != 1.0:
+            l2op *= w_vals[0]
+        for ax, samp, weight in zip(axes[1:], s_vals[1:], w_vals[1:], strict=True):
             tmpop = SecondDerivative(
                 dims, axis=ax, sampling=samp, edge=edge, kind=kind, dtype=dtype
             )
