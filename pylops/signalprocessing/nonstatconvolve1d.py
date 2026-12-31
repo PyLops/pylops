@@ -316,7 +316,7 @@ class NonStationaryFilters1D(LinearOperator):
 
     .. math::
         \mathbf{h} =
-        \mathbf{L}^*
+        \mathbf{L}^T
         \begin{bmatrix}
            \mathbf{X}_0^* \\ \mathbf{X}_1^* \\ \vdots \\ \mathbf{X}_4^*
         \end{bmatrix}
