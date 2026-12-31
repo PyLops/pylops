@@ -36,6 +36,8 @@ Changelog
   `twosided=False`, where it has no effect
 * Fixed use of `damp` in `pylops.optimization.cls_basic.CGLS` setup
 * Fixed print of `tol` in `pylops.optimization.cls_sparsity.IRLS`
+* Fixed an out-of-bounds error in linear `pylops.signalprocessing.Interp` when
+  `float16` or `float32` indices reach or exceed the last sample
 * Fixed `pylops.utils.trace_hutchpp` (and `pylops.LinearOperator.trace` with
   `method="hutch++"`) for complex-valued operators, where the transpose instead of the
   conjugate transpose of the range basis was used and the estimate was incorrect
