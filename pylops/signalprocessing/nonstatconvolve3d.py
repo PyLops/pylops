@@ -168,6 +168,7 @@ class NonStationaryConvolve3D(LinearOperator):
             raise ValueError(msg)
 
         self.hs = hs
+        self.hsstar = hs.conj()
         self.hshape = hs.shape[3:]
         self.ohx, self.dhx, self.nhx = ihx[0], ihx[1] - ihx[0], len(ihx)
         self.ohy, self.dhy, self.nhy = ihy[0], ihy[1] - ihy[0], len(ihy)
@@ -390,7 +391,7 @@ class NonStationaryConvolve3D(LinearOperator):
         y = self._mvrmv(
             x,
             y,
-            self.hs,
+            self.hsstar,
             self.hshape,
             self.dims,
             self.ohx,

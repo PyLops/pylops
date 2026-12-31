@@ -177,6 +177,7 @@ class NonStationaryConvolve2D(LinearOperator):
             )
             raise ValueError(msg)
         self.hs = hs
+        self.hsstar = hs.conj()
         self.hshape = hs.shape[2:]
         self.ohx, self.dhx, self.nhx = ihx[0], ihx[1] - ihx[0], len(ihx)
         self.ohz, self.dhz, self.nhz = ihz[0], ihz[1] - ihz[0], len(ihz)
@@ -336,7 +337,7 @@ class NonStationaryConvolve2D(LinearOperator):
         y = self._mvrmv(
             x,
             y,
-            self.hs,
+            self.hsstar,
             self.hshape,
             self.dims,
             self.ohx,
@@ -443,6 +444,7 @@ class NonStationaryFilters2D(LinearOperator):
             )
             raise ValueError(msg)
         self.inp = inp
+        self.inpstar = inp.conj()
         self.inpdims = inp.shape
         self.hshape = hshape
         self.ohx, self.dhx, self.nhx = ihx[0], ihx[1] - ihx[0], len(ihx)
@@ -616,7 +618,7 @@ class NonStationaryFilters2D(LinearOperator):
         ncp = get_array_module(x)
         hs = ncp.zeros(self.dims, dtype=self.dtype)
         hs = self._rmv(
-            self.inp,
+            self.inpstar,
             x,
             hs,
             self.hshape,

@@ -34,6 +34,8 @@ Changelog
 * `pylops.Diagonal` now raises an error for a single-element `diag`
 * `pylops.waveeqprocessing.MDD` now warns when `causality_precond=True` is used with
   `twosided=False`, where it has no effect
+* Fixed the adjoints of non-stationary convolution (1D, 2D and 3D) and filter
+  estimation (1D and 2D) for complex filters and inputs
 * Fixed use of `damp` in `pylops.optimization.cls_basic.CGLS` setup
 * Fixed print of `tol` in `pylops.optimization.cls_sparsity.IRLS`
 * Fixed `pylops.utils.trace_hutchpp` (and `pylops.LinearOperator.trace` with
