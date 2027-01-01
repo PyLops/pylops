@@ -78,12 +78,15 @@ def test_Restriction_iava_out_of_bounds(par):
 
 
 @pytest.mark.parametrize("par", [(par1), (par1s), (par1j), (par2), (par2s), (par2j)])
-def test_Restriction_1dsignal(par):
+@pytest.mark.parametrize("index_dtype", ["int64", "uint64"])
+def test_Restriction_1dsignal(par, index_dtype):
     """Dot-test, forward and adjoint for Restriction operator for 1d signal"""
     dtype = np.empty(0, dtype=par["dtype"]).real.dtype
 
     Nsub = int(np.round(par["nx"] * perc_subsampling))
-    iava = np.sort(np.random.permutation(np.arange(par["nx"]))[:Nsub])
+    iava = np.sort(np.random.permutation(np.arange(par["nx"]))[:Nsub]).astype(
+        index_dtype
+    )
 
     Rop = Restriction(par["nx"], iava, inplace=par["inplace"], dtype=par["dtype"])
     assert dottest(
