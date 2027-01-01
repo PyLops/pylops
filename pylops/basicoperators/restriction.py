@@ -150,6 +150,9 @@ class Restriction(OrthogonalOperator):
         if iava.size > 0 and (int(iava.min()) < -n or int(iava.max()) >= n):
             msg = f"iava contains indices out of bounds for axis with size {n}"
             raise IndexError(msg)
+        # Adding a signed axis length to uint64 indices promotes them to float64.
+        if iava.dtype.kind == "u":
+            iava = iava.astype(np.intp, copy=False)
         self.iava = ncp.where(iava < 0, iava + n, iava)
 
         # check whether any index in iava is repeated
