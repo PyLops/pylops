@@ -549,6 +549,24 @@ def test_lsqr_zero_data(par, preallocate):
     assert_array_almost_equal(xinv, np.zeros(par["nx"]))
 
 
+@pytest.mark.parametrize("par", [(par1), (par3), (par1j), (par3j)])
+@pytest.mark.parametrize("preallocate", [False, True])
+def test_lsqr_niter(par, preallocate):
+    """LSQR stopped by the maximum number of iterations"""
+    A = np.random.normal(0, 10, (par["ny"], par["nx"])) + par[
+        "imag"
+    ] * np.random.normal(0, 10, (par["ny"], par["nx"]))
+    Aop = MatrixMult(A, dtype=par["dtype"])
+    y = np.random.normal(0, 10, par["ny"]) + par["imag"] * np.random.normal(
+        0, 10, par["ny"]
+    )
+
+    niter = par["nx"] // 2
+    _, istop, iiter = lsqr(Aop, y, niter=niter, preallocate=preallocate)[:3]
+    assert istop == 7
+    assert iiter == niter
+
+
 @pytest.mark.skipif(
     int(os.environ.get("TEST_CUPY_PYLOPS", 0)) == 1, reason="Not CuPy enabled"
 )

@@ -73,6 +73,8 @@ Changelog
   format does not expose a numeric `data` attribute (e.g. LIL and DOK)
 * Fixed `pylops.optimization.cls_basic.LSQR` returning NaN when the initial residual is
   zero (e.g., zero data)
+* Fixed `istop` of `pylops.optimization.cls_basic.LSQR` when the iteration limit is
+  reached, which was 0 instead of 7
 * Fixed coefficients of `pylops.avo.avo.ps`, which were approximately `vsvp` times the
   correct ones.
 * Fixed `pylops.signalprocessing.NonStationaryFilters1D` to raise a `ValueError` when
