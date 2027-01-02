@@ -1376,6 +1376,8 @@ class LSQR(Solver):
         t1 = self.test1 / (1.0 + self.anorm * self.xnorm / self.bnorm)
         self.rtol = self.btol + self.atol * self.anorm * self.xnorm / self.bnorm
 
+        self.iiter += 1
+
         # set reason for termination.
         # The following tests guard against extremely small values of
         # atol, btol  or ctol. The effect is equivalent to the normal tests
@@ -1397,7 +1399,6 @@ class LSQR(Solver):
         if self.test1 <= self.rtol:
             self.istop = 1
 
-        self.iiter += 1
         if show:
             self._print_step(x)
         return x
